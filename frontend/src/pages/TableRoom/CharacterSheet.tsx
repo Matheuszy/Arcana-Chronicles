@@ -9,6 +9,8 @@ import {
   DEATH_SAVE_MARKS,
   DEFAULT_HIT_DIE,
   equipmentPackName,
+  carriedLoad,
+  EMPTY_APPEARANCE,
   itemLabel,
   itemTotalWeight,
   totalArmorClass,
@@ -84,6 +86,16 @@ export default function CharacterSheet({
   const savingThrows = character.savingThrows ?? {};
   const skills = character.skills ?? {};
   const items = character.items ?? [];
+  const appearance = character.aparencia ?? EMPTY_APPEARANCE;
+  const load = character.carga ?? carriedLoad(character);
+  const appearanceFacts = [
+    { label: 'Idade', value: appearance.idade },
+    { label: 'Altura', value: appearance.alturaM != null ? `${appearance.alturaM.toLocaleString('pt-BR')} m` : '' },
+    { label: 'Peso', value: appearance.pesoKg != null ? formatWeight(appearance.pesoKg) : '' },
+    { label: 'Olhos', value: appearance.olhos },
+    { label: 'Pele', value: appearance.pele },
+    { label: 'Cabelo', value: appearance.cabelo },
+  ].filter(({ value }) => Boolean(value));
   const equipment = character.equipamentos ?? [];
   const weapons = equipment.filter((entry) => entry.tipo === 'ARMA');
   const armors = equipment.filter((entry) => entry.tipo === 'ARMADURA');
@@ -465,6 +477,48 @@ export default function CharacterSheet({
                 </div>
             </>
 
+          )}
+          {tab === 'aparencia' && (
+            <>
+              <h3 className="paper-title">Aparência</h3>
+              {appearanceFacts.length > 0 ? (
+                <dl className="paper-appearance">
+                  {appearanceFacts.map(({ label, value }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                !appearance.descricao && <p className="paper-text paper-empty">Nenhuma descrição física registrada.</p>
+              )}
+              {appearance.descricao && <p className="paper-text">{appearance.descricao}</p>}
+
+              <h3 className="paper-title">Carga</h3>
+              <p className="paper-text">
+                <strong>{formatWeight(load.totalKg)}</strong> de {formatWeight(load.capacidadeKg)} (Força{' '}
+                {character.attributes.forca} × 7,5 kg)
+              </p>
+              <p className="paper-text paper-hint">
+                Armas e armaduras {formatWeight(load.equipamentosKg)} · Itens {formatWeight(load.itensKg)} · Moedas{' '}
+                {formatWeight(load.moedasKg)}
+                {appearance.pesoKg != null &&
+                  ` · Com o personagem: ${formatWeight(Math.round((appearance.pesoKg + load.totalKg) * 100) / 100)}`}
+              </p>
+              {load.acimaDaCapacidade && (
+                <p className="paper-text paper-warning" role="status">
+                  Acima da capacidade de carga. Empurrar, arrastar ou erguer vai até{' '}
+                  {formatWeight(load.limiteParaEmpurrarKg)}, com deslocamento de no máximo 1,5 m.
+                </p>
+              )}
+              {load.semPeso > 0 && (
+                <p className="paper-text paper-hint">
+                  {load.semPeso === 1 ? '1 entrada sem peso não entra' : `${load.semPeso} entradas sem peso não entram`} na
+                  conta.
+                </p>
+              )}
+            </>
           )}
         </SwipeTabs>
       </article>

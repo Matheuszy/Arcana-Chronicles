@@ -17,6 +17,7 @@ import com.arcana.backend.character.repository.EquipamentoCatalogoRepository;
 import com.arcana.backend.character.repository.MagiaCatalogoRepository;
 import com.arcana.backend.character.repository.PacoteEquipamentoRepository;
 import com.arcana.backend.character.repository.PersonagemRepository;
+import com.arcana.backend.character.secao.SecaoAparenciaRequestDto;
 import com.arcana.backend.character.secao.SecaoAtributosRequestDto;
 import com.arcana.backend.character.secao.SecaoEquipamentoRequestDto;
 import com.arcana.backend.character.secao.SecaoHabilidadesRequestDto;
@@ -492,6 +493,79 @@ class PersonagemSecoesServiceTest {
                 () -> service.atualizarSecaoEquipamento(10L, abaDeItens(
                         new PersonagemRequestDto.ItemDto("Flechas", 20, null, "arrow")), 1L));
         assertEquals("Item do catálogo não encontrado: arrow", erro.getMessage());
+        verify(personagemRepository, never()).save(any());
+    }
+
+    @Test
+    void deveGuardarAAparenciaLimpandoTextosVazios() {
+        Personagem personagem = fichaCompletaDeAlice();
+        prepararFicha(personagem);
+        salvarDevolvendoAFicha();
+
+        var resposta = service.atualizarSecaoAparencia(10L, new SecaoAparenciaRequestDto(
+                new PersonagemRequestDto.AparenciaDto(" 27 anos ", new BigDecimal("1.68"), new BigDecimal("61.50"),
+                        "Âmbar", " ", "Ruivo, trançado", "Cicatriz no queixo")), 1L);
+
+        assertEquals(new PersonagemResponseDto.AparenciaDto("27 anos", new BigDecimal("1.68"), new BigDecimal("61.5"),
+                "Âmbar", null, "Ruivo, trançado", "Cicatriz no queixo"), resposta.aparencia());
+        assertEquals(1, personagem.getItens().size());
+        assertEquals("Lyra", personagem.getName());
+    }
+
+    @Test
+    void deveLimparAAparenciaQuandoElaVemVazia() {
+        Personagem personagem = fichaCompletaDeAlice();
+        personagem.setPesoKg(new BigDecimal("70"));
+        personagem.setOlhos("Verdes");
+        prepararFicha(personagem);
+        salvarDevolvendoAFicha();
+
+        service.atualizarSecaoAparencia(10L, new SecaoAparenciaRequestDto(null), 1L);
+
+        assertNull(personagem.getPesoKg());
+        assertNull(personagem.getOlhos());
+    }
+
+    @Test
+    void deveSomarACargaDeEquipamentosItensEMoedasContraForcaVezesSeteEMeio() {
+        Personagem personagem = fichaCompletaDeAlice();
+        personagem.getEquipamentos().get(0).setPesoKg(new BigDecimal("2"));
+        personagem.getItens().add(new ItemDaFicha("Tocha", 10, new BigDecimal("0.5"), null));
+        personagem.setMoedasPrata(35);
+        prepararFicha(personagem);
+
+        var carga = service.buscarSecaoAparencia(10L, 1L).carga();
+
+        assertEquals(0, new BigDecimal("2").compareTo(carga.equipamentosKg()));
+        assertEquals(0, new BigDecimal("5").compareTo(carga.itensKg()));
+        assertEquals(0, new BigDecimal("0.5").compareTo(carga.moedasKg()));
+        assertEquals(0, new BigDecimal("7.5").compareTo(carga.totalKg()));
+        assertEquals(0, new BigDecimal("75").compareTo(carga.capacidadeKg()));
+        assertEquals(0, new BigDecimal("150").compareTo(carga.limiteParaEmpurrarKg()));
+        assertEquals(1, carga.semPeso());
+        assertFalse(carga.acimaDaCapacidade());
+    }
+
+    @Test
+    void deveAvisarQuandoACargaPassaDaCapacidade() {
+        Personagem personagem = fichaCompletaDeAlice();
+        personagem.setAttributes(new Atributos(8, 14, 12, 10, 16, 8));
+        personagem.getItens().add(new ItemDaFicha("Barril", 2, new BigDecimal("35"), null));
+        prepararFicha(personagem);
+
+        var carga = service.buscarSecaoAparencia(10L, 1L).carga();
+
+        assertEquals(0, new BigDecimal("60").compareTo(carga.capacidadeKg()));
+        assertTrue(carga.acimaDaCapacidade());
+    }
+
+    @Test
+    void deveNegarAAbaDeAparenciaDeOutroUsuario() {
+        prepararFicha(fichaCompletaDeAlice());
+
+        assertThrows(AccessDeniedException.class, () -> service.buscarSecaoAparencia(10L, 2L));
+        assertThrows(AccessDeniedException.class,
+                () -> service.atualizarSecaoAparencia(10L, new SecaoAparenciaRequestDto(null), 2L));
         verify(personagemRepository, never()).save(any());
     }
 

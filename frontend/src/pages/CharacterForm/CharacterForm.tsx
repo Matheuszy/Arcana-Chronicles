@@ -73,6 +73,14 @@ import {
   MAX_EQUIPMENT_PROPERTIES_LENGTH,
   MAX_ITEM_LENGTH,
   MAX_ITEM_QUANTITY,
+  Appearance,
+  carriedLoad,
+  EMPTY_APPEARANCE,
+  MAX_AGE_LENGTH,
+  MAX_APPEARANCE_DESCRIPTION_LENGTH,
+  MAX_APPEARANCE_TRAIT_LENGTH,
+  MAX_CHARACTER_WEIGHT_KG,
+  MAX_HEIGHT_M,
   MAX_ITEMS,
   itemFromCatalog,
   itemTotalWeight,
@@ -130,6 +138,12 @@ const NEW_EQUIPMENT: Equipment = {
   editada: false,
 };
 
+const APPEARANCE_TRAITS: ReadonlyArray<{ key: 'olhos' | 'pele' | 'cabelo'; label: string; placeholder: string }> = [
+  { key: 'olhos', label: 'Olhos', placeholder: 'ex: Verdes' },
+  { key: 'pele', label: 'Pele', placeholder: 'ex: Morena' },
+  { key: 'cabelo', label: 'Cabelo', placeholder: 'ex: Ruivo, trançado' },
+];
+
 const NEW_ITEM: SheetItem = { nome: '', quantidade: 1, pesoKg: null, catalogKey: null, editado: false };
 
 const EMPTY_CHARACTER: Character = {
@@ -155,6 +169,7 @@ const EMPTY_CHARACTER: Character = {
   proficiencyBonus: DEFAULT_PROFICIENCY_BONUS,
   savingThrows: {},
   items: [],
+  aparencia: { ...EMPTY_APPEARANCE },
   inspiracao: false,
   sucessosContraMorte: 0,
   falhasContraMorte: 0,
@@ -206,6 +221,18 @@ const normalizeSheet = (data: Partial<Character>): Partial<Character> => {
     normalized.classes = loaded.length > 0 ? loaded : [newClassEntry(Math.min(MAX_CLASS_LEVEL, data.level ?? 1))];
   }
   if ('equipamentos' in data) normalized.equipamentos = data.equipamentos ?? [];
+  if ('aparencia' in data) {
+    const loaded = data.aparencia ?? EMPTY_APPEARANCE;
+    normalized.aparencia = {
+      idade: loaded.idade ?? '',
+      alturaM: loaded.alturaM ?? null,
+      pesoKg: loaded.pesoKg ?? null,
+      olhos: loaded.olhos ?? '',
+      pele: loaded.pele ?? '',
+      cabelo: loaded.cabelo ?? '',
+      descricao: loaded.descricao ?? '',
+    };
+  }
   if ('spellSlots' in data) normalized.spellSlots = { ...EMPTY_SPELL_SLOTS, ...(data.spellSlots ?? {}) };
   return normalized;
 };
@@ -299,6 +326,12 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
   );
 
   useEffect(() => loadTab(tab), [tab, loadTab]);
+
+  useEffect(() => {
+    if (tab !== 'aparencia') return;
+    loadTab('atributos');
+    loadTab('equipamento');
+  }, [tab, loadTab]);
 
   const loadRollHistory = useCallback(() => characterService.rollHistory(String(id)), [id]);
 
@@ -1869,8 +1902,170 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     </>
   );
 
-  const renderTab = () => {
-    const status = tabStatus[tab];
+  const appearance = form.aparencia ?? EMPTY_APPEARANCE;
+  const setAppearance = (changes: Partial<Appearance>) =>
+    setField('aparencia', { ...(form.aparencia ?? EMPTY_APPEARANCE), ...changes });
+  const heightInvalid = appearance.alturaM !== null && !(appearance.alturaM > 0 && appearance.alturaM <= MAX_HEIGHT_M);
+  const bodyWeightInvalid =
+    appearance.pesoKg !== null && !(appearance.pesoKg > 0 && appearance.pesoKg <= MAX_CHARACTER_WEIGHT_KG);
+
+  const renderAparencia = () => {
+    const liveLoad = tabStatus.atributos === 'loaded' && tabStatus.equipamento === 'loaded';
+    const load = liveLoad || !form.carga ? carriedLoad(form) : form.carga;
+    const usage = load.capacidadeKg > 0 ? Math.min(100, (load.totalKg / load.capacidadeKg) * 100) : 100;
+    const overPushLimit = load.totalKg > load.limiteParaEmpurrarKg;
+    return (
+      <>
+        <h3 className="section-title">Descrição física</h3>
+        <div className="row">
+          <div className="field">
+            <label htmlFor="appearance-age">Idade</label>
+            <input
+              id="appearance-age"
+              type="text"
+              maxLength={MAX_AGE_LENGTH}
+              value={appearance.idade}
+              onChange={(e) => setAppearance({ idade: e.target.value })}
+              placeholder="ex: 27 anos"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="appearance-height">Altura (m)</label>
+            <NumberInput
+              id="appearance-height"
+              min={0}
+              max={MAX_HEIGHT_M}
+              step={0.01}
+              inputMode="decimal"
+              placeholder="ex: 1,75"
+              value={appearance.alturaM ?? undefined}
+              onChange={(alturaM) => setAppearance({ alturaM })}
+              onClear={() => setAppearance({ alturaM: null })}
+              aria-invalid={heightInvalid}
+              aria-describedby={heightInvalid ? 'appearance-height-error' : undefined}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="appearance-weight">Peso (kg)</label>
+            <NumberInput
+              id="appearance-weight"
+              min={0}
+              max={MAX_CHARACTER_WEIGHT_KG}
+              step={0.5}
+              inputMode="decimal"
+              placeholder="ex: 70"
+              value={appearance.pesoKg ?? undefined}
+              onChange={(pesoKg) => setAppearance({ pesoKg })}
+              onClear={() => setAppearance({ pesoKg: null })}
+              aria-invalid={bodyWeightInvalid}
+              aria-describedby={bodyWeightInvalid ? 'appearance-weight-error' : undefined}
+            />
+          </div>
+        </div>
+        {heightInvalid && (
+          <p id="appearance-height-error" className="form-error">
+            A altura deve ser maior que zero e no máximo {MAX_HEIGHT_M.toLocaleString('pt-BR')} m.
+          </p>
+        )}
+        {bodyWeightInvalid && (
+          <p id="appearance-weight-error" className="form-error">
+            O peso deve ser maior que zero e no máximo {MAX_CHARACTER_WEIGHT_KG.toLocaleString('pt-BR')} kg.
+          </p>
+        )}
+        <div className="row">
+          {APPEARANCE_TRAITS.map(({ key, label, placeholder }) => (
+            <div key={key} className="field">
+              <label htmlFor={`appearance-${key}`}>{label}</label>
+              <input
+                id={`appearance-${key}`}
+                type="text"
+                maxLength={MAX_APPEARANCE_TRAIT_LENGTH}
+                value={appearance[key]}
+                onChange={(e) => setAppearance({ [key]: e.target.value })}
+                placeholder={placeholder}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="field">
+          <label htmlFor="appearance-description">Aparência</label>
+          <textarea
+            id="appearance-description"
+            rows={4}
+            maxLength={MAX_APPEARANCE_DESCRIPTION_LENGTH}
+            value={appearance.descricao}
+            onChange={(e) => setAppearance({ descricao: e.target.value })}
+            placeholder="Marcas, cicatrizes, tatuagens, roupas, postura, voz..."
+          />
+          <span className="muted">
+            {appearance.descricao.length}/{MAX_APPEARANCE_DESCRIPTION_LENGTH}
+          </span>
+        </div>
+
+        <h3 className="section-title">Carga</h3>
+        <ul className="load-summary">
+          <li>
+            <span>Armas e armaduras</span>
+            <strong>{formatWeight(load.equipamentosKg)}</strong>
+          </li>
+          <li>
+            <span>Itens</span>
+            <strong>{formatWeight(load.itensKg)}</strong>
+          </li>
+          <li>
+            <span>Moedas (50 moedas pesam 0,5 kg)</span>
+            <strong>{formatWeight(load.moedasKg)}</strong>
+          </li>
+          <li className="load-summary-total">
+            <span>Total carregado</span>
+            <strong>{formatWeight(load.totalKg)}</strong>
+          </li>
+          <li>
+            <span>Capacidade de carga (Força {form.attributes.forca} × 7,5 kg)</span>
+            <strong>{formatWeight(load.capacidadeKg)}</strong>
+          </li>
+          {appearance.pesoKg !== null && !bodyWeightInvalid && (
+            <li>
+              <span>Personagem com tudo o que carrega</span>
+              <strong>{formatWeight(Math.round((appearance.pesoKg + load.totalKg) * 100) / 100)}</strong>
+            </li>
+          )}
+        </ul>
+        <div
+          className={`load-meter ${load.acimaDaCapacidade ? 'load-meter--over' : ''}`}
+          role="meter"
+          aria-label="Carga em relação à capacidade"
+          aria-valuemin={0}
+          aria-valuemax={load.capacidadeKg}
+          aria-valuenow={load.totalKg}
+        >
+          <span style={{ width: `${usage}%` }} />
+        </div>
+        {load.acimaDaCapacidade ? (
+          <p className="text-list-warning" role="status">
+            {overPushLimit
+              ? `A carga passou também do limite para empurrar, arrastar ou erguer (${formatWeight(load.limiteParaEmpurrarKg)}).`
+              : `A carga passou da capacidade. Até ${formatWeight(load.limiteParaEmpurrarKg)} o personagem ainda consegue empurrar, arrastar ou erguer, mas com deslocamento de no máximo 1,5 m.`}
+          </p>
+        ) : (
+          <p className="muted-hint">
+            Dentro da capacidade. O personagem consegue empurrar, arrastar ou erguer até{' '}
+            {formatWeight(load.limiteParaEmpurrarKg)}.
+          </p>
+        )}
+        {load.semPeso > 0 && (
+          <p className="muted-hint">
+            {load.semPeso === 1
+              ? '1 arma, armadura ou item está sem peso e não entra na conta.'
+              : `${load.semPeso} armas, armaduras ou itens estão sem peso e não entram na conta.`}{' '}
+            Informe o peso na aba Equipamento.
+          </p>
+        )}
+      </>
+    );
+  };
+
+  const renderTab = () => {    const status = tabStatus[tab];
     if (status === 'error') {
       return (
         <LoadError
@@ -1896,6 +2091,8 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
         return renderMagias();
       case 'rolagens':
         return renderRolagens();
+      case 'aparencia':
+        return renderAparencia();
     }
   };
 

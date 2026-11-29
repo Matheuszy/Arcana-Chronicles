@@ -175,9 +175,37 @@ public record PersonagemRequestDto(
 
         @Min(value = -10, message = "O bônus de iniciativa não pode ser menor que -10")
         @Max(value = 20, message = "O bônus de iniciativa não pode passar de 20")
-        Integer bonusIniciativa
+        Integer bonusIniciativa,
+
+        @Valid
+        AparenciaDto aparencia
 
 ) {
+    public record AparenciaDto(
+            @Size(max = 30, message = "A idade não pode ter mais de 30 caracteres")
+            String idade,
+
+            @DecimalMin(value = "0.01", message = "A altura deve ser maior que zero")
+            @Digits(integer = 2, fraction = 2, message = "A altura deve ter no máximo 2 dígitos inteiros e 2 decimais")
+            BigDecimal alturaM,
+
+            @DecimalMin(value = "0.01", message = "O peso do personagem deve ser maior que zero")
+            @Digits(integer = 4, fraction = 2, message = "O peso do personagem deve ter no máximo 4 dígitos inteiros e 2 decimais")
+            BigDecimal pesoKg,
+
+            @Size(max = 40, message = "A cor dos olhos não pode ter mais de 40 caracteres")
+            String olhos,
+
+            @Size(max = 40, message = "A pele não pode ter mais de 40 caracteres")
+            String pele,
+
+            @Size(max = 40, message = "O cabelo não pode ter mais de 40 caracteres")
+            String cabelo,
+
+            @Size(max = 2000, message = "A descrição da aparência não pode ter mais de 2000 caracteres")
+            String descricao
+    ) {}
+
     public record ClasseDto(
             @NotBlank(message = "Toda classe precisa de um nome")
             @Size(max = 60, message = "Classe não pode ter mais de 60 caracteres")

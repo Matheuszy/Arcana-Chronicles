@@ -20,6 +20,8 @@ import com.arcana.backend.character.repository.EquipamentoCatalogoRepository;
 import com.arcana.backend.character.repository.MagiaCatalogoRepository;
 import com.arcana.backend.character.repository.PacoteEquipamentoRepository;
 import com.arcana.backend.character.repository.PersonagemRepository;
+import com.arcana.backend.character.secao.SecaoAparenciaDto;
+import com.arcana.backend.character.secao.SecaoAparenciaRequestDto;
 import com.arcana.backend.character.secao.SecaoAtributosDto;
 import com.arcana.backend.character.secao.SecaoAtributosRequestDto;
 import com.arcana.backend.character.secao.SecaoEquipamentoDto;
@@ -169,6 +171,18 @@ public class PersonagemService {
     }
 
     @Transactional
+    public SecaoAparenciaDto buscarSecaoAparencia(Long id, Long ownerId) {
+        return SecaoAparenciaDto.from(findAndValidateOwner(id, ownerId));
+    }
+
+    @Transactional
+    public SecaoAparenciaDto atualizarSecaoAparencia(Long id, SecaoAparenciaRequestDto dto, Long ownerId) {
+        Personagem personagem = findAndValidateOwner(id, ownerId);
+        aplicarAparencia(dto, personagem);
+        return SecaoAparenciaDto.from(personagemRepository.save(personagem));
+    }
+
+    @Transactional
     public SecaoRolagensDto buscarSecaoRolagens(Long id, Long ownerId) {
         return SecaoRolagensDto.from(findAndValidateOwner(id, ownerId));
     }
@@ -247,6 +261,18 @@ public class PersonagemService {
         aplicarHabilidades(SecaoHabilidadesRequestDto.de(dto), personagem);
         aplicarEquipamento(SecaoEquipamentoRequestDto.de(dto), personagem);
         aplicarMagias(SecaoMagiasRequestDto.de(dto), personagem);
+        aplicarAparencia(SecaoAparenciaRequestDto.de(dto), personagem);
+    }
+
+    private void aplicarAparencia(SecaoAparenciaRequestDto dto, Personagem personagem) {
+        PersonagemRequestDto.AparenciaDto aparencia = dto.aparencia();
+        personagem.setIdade(aparencia == null ? null : textoOuNulo(aparencia.idade()));
+        personagem.setAlturaM(aparencia == null ? null : aparencia.alturaM());
+        personagem.setPesoKg(aparencia == null ? null : aparencia.pesoKg());
+        personagem.setOlhos(aparencia == null ? null : textoOuNulo(aparencia.olhos()));
+        personagem.setPele(aparencia == null ? null : textoOuNulo(aparencia.pele()));
+        personagem.setCabelo(aparencia == null ? null : textoOuNulo(aparencia.cabelo()));
+        personagem.setDescricaoAparencia(aparencia == null ? null : textoOuNulo(aparencia.descricao()));
     }
 
     private void aplicarPersonagem(SecaoPersonagemRequestDto dto, Personagem personagem) {

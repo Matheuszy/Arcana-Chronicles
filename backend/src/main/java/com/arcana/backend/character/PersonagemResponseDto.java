@@ -1,6 +1,7 @@
 package com.arcana.backend.character;
 
 import com.arcana.backend.character.model.Atributo;
+import com.arcana.backend.character.model.Carga;
 import com.arcana.backend.character.model.Habilidade;
 import com.arcana.backend.character.model.ItemDaFicha;
 import com.arcana.backend.character.model.Pericia;
@@ -74,9 +75,32 @@ public record PersonagemResponseDto(
         Integer caAdicional,
         int classeArmaduraTotal,
         boolean moedasRoladas,
-        Integer bonusIniciativa
+        Integer bonusIniciativa,
+        AparenciaDto aparencia,
+        CargaDto carga
 
 ) {
+    public record AparenciaDto(
+            String idade,
+            BigDecimal alturaM,
+            BigDecimal pesoKg,
+            String olhos,
+            String pele,
+            String cabelo,
+            String descricao
+    ) {}
+
+    public record CargaDto(
+            BigDecimal equipamentosKg,
+            BigDecimal itensKg,
+            BigDecimal moedasKg,
+            BigDecimal totalKg,
+            BigDecimal capacidadeKg,
+            BigDecimal limiteParaEmpurrarKg,
+            int semPeso,
+            boolean acimaDaCapacidade
+    ) {}
+
     public record ClasseDto(
             String classe,
             String subclasse,
@@ -202,7 +226,9 @@ public record PersonagemResponseDto(
                 p.getCaAdicional(),
                 p.getArmorClass() + p.getCaAdicional(),
                 p.isMoedasRoladas(),
-                p.getBonusIniciativa()
+                p.getBonusIniciativa(),
+                aparencia(p),
+                carga(p)
         );
     }
 
@@ -252,6 +278,24 @@ public record PersonagemResponseDto(
                         e.getCatalogo() != null ? e.getCatalogo().getChave() : null,
                         e.editadaEmRelacaoAoCatalogo()))
                 .toList();
+    }
+
+    public static AparenciaDto aparencia(Personagem p) {
+        return new AparenciaDto(p.getIdade(), semZerosAMais(p.getAlturaM()), semZerosAMais(p.getPesoKg()),
+                p.getOlhos(), p.getPele(), p.getCabelo(), p.getDescricaoAparencia());
+    }
+
+    public static CargaDto carga(Personagem p) {
+        Carga carga = p.calcularCarga();
+        return new CargaDto(semZerosAMais(carga.equipamentosKg()), semZerosAMais(carga.itensKg()),
+                semZerosAMais(carga.moedasKg()), semZerosAMais(carga.totalKg()), semZerosAMais(carga.capacidadeKg()),
+                semZerosAMais(carga.limiteParaEmpurrarKg()), carga.semPeso(), carga.acimaDaCapacidade());
+    }
+
+    private static BigDecimal semZerosAMais(BigDecimal valor) {
+        if (valor == null) return null;
+        BigDecimal limpo = valor.stripTrailingZeros();
+        return limpo.scale() < 0 ? limpo.setScale(0) : limpo;
     }
 
     public static List<ItemDto> itens(List<ItemDaFicha> itens) {
