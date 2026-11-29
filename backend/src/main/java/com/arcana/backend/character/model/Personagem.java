@@ -5,11 +5,14 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Entity
 @Getter
@@ -45,6 +48,27 @@ public class Personagem {
 
     @Column(name = "vida_temporaria")
     private Integer vidaTemporaria;
+
+    @Column(length = 30)
+    private String idade;
+
+    @Column(name = "altura_m", precision = 4, scale = 2)
+    private BigDecimal alturaM;
+
+    @Column(name = "peso_kg", precision = 6, scale = 2)
+    private BigDecimal pesoKg;
+
+    @Column(length = 40)
+    private String olhos;
+
+    @Column(length = 40)
+    private String pele;
+
+    @Column(length = 40)
+    private String cabelo;
+
+    @Column(name = "descricao_aparencia", columnDefinition = "TEXT")
+    private String descricaoAparencia;
 
     @Column(name = "ca_adicional", nullable = false)
     private Integer caAdicional = 0;
@@ -276,6 +300,23 @@ public class Personagem {
             case OURO -> moedasOuro = quantidade;
             case PLATINA -> moedasPlatina = quantidade;
         }
+    }
+
+    public Carga calcularCarga() {
+        BigDecimal equipamentosKg = equipamentos.stream()
+                .map(Equipamento::getPesoKg)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal itensKg = itens.stream()
+                .filter(item -> item.getPesoKg() != null)
+                .map(item -> item.getPesoKg().multiply(BigDecimal.valueOf(item.getQuantidade())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        long totalDeMoedas = Arrays.stream(Moeda.values()).mapToLong(this::moedas).sum();
+        int semPeso = (int) (equipamentos.stream().filter(e -> e.getPesoKg() == null).count()
+                + itens.stream().filter(i -> i.getPesoKg() == null).count());
+        int forca = attributes != null && attributes.getForca() != null ? attributes.getForca() : 10;
+        return new Carga(equipamentosKg, itensKg, Carga.PESO_POR_MOEDA_KG.multiply(BigDecimal.valueOf(totalDeMoedas)),
+                semPeso, forca);
     }
 
     public int calcularPercepcaoPassiva() {

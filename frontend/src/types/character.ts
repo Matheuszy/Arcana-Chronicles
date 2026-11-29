@@ -329,8 +329,70 @@ export function equipmentPackName(chave: string): string {
   return chave.charAt(0) + chave.slice(1).toLowerCase();
 }
 
-export interface Character {
-  id?: string;
+export interface Appearance {
+  idade: string;
+  alturaM: number | null;
+  pesoKg: number | null;
+  olhos: string;
+  pele: string;
+  cabelo: string;
+  descricao: string;
+}
+
+export const EMPTY_APPEARANCE: Appearance = {
+  idade: '',
+  alturaM: null,
+  pesoKg: null,
+  olhos: '',
+  pele: '',
+  cabelo: '',
+  descricao: '',
+};
+
+export const MAX_AGE_LENGTH = 30;
+export const MAX_APPEARANCE_TRAIT_LENGTH = 40;
+export const MAX_APPEARANCE_DESCRIPTION_LENGTH = 2000;
+export const MAX_HEIGHT_M = 99.99;
+export const MAX_CHARACTER_WEIGHT_KG = 9999.99;
+
+export interface CarriedLoad {
+  equipamentosKg: number;
+  itensKg: number;
+  moedasKg: number;
+  totalKg: number;
+  capacidadeKg: number;
+  limiteParaEmpurrarKg: number;
+  semPeso: number;
+  acimaDaCapacidade: boolean;
+}
+
+const WEIGHT_PER_COIN_KG = 0.01;
+const CARRYING_CAPACITY_PER_STRENGTH_KG = 7.5;
+const roundKg = (kg: number) => Math.round(kg * 100) / 100;
+
+export function carriedLoad(character: Character): CarriedLoad {
+  const equipment = character.equipamentos ?? [];
+  const items = character.items ?? [];
+  const equipamentosKg = equipment.reduce((sum, entry) => sum + (entry.pesoKg ?? 0), 0);
+  const itensKg = items.reduce((sum, item) => sum + (itemTotalWeight(item) ?? 0), 0);
+  const coins = COINS.reduce((sum, { field }) => sum + (character[field] ?? 0), 0);
+  const moedasKg = coins * WEIGHT_PER_COIN_KG;
+  const totalKg = roundKg(equipamentosKg + itensKg + moedasKg);
+  const capacidadeKg = character.attributes.forca * CARRYING_CAPACITY_PER_STRENGTH_KG;
+  return {
+    equipamentosKg: roundKg(equipamentosKg),
+    itensKg: roundKg(itensKg),
+    moedasKg: roundKg(moedasKg),
+    totalKg,
+    capacidadeKg,
+    limiteParaEmpurrarKg: capacidadeKg * 2,
+    semPeso:
+      equipment.filter((entry) => entry.pesoKg == null).length + items.filter((item) => item.pesoKg == null).length,
+    acimaDaCapacidade: totalKg > capacidadeKg,
+  };
+}
+
+export interface Character {  id?: string;
   ownerId?: string;
   name: string;
   kind: CharacterKind;
@@ -395,9 +457,11 @@ export interface Character {
   proficiencyBonus?: number;
   savingThrows?: AttributeBonuses;
   items?: SheetItem[];
+  aparencia?: Appearance;
+  carga?: CarriedLoad;
 }
 
-export type SheetSection = 'personagem' | 'atributos' | 'habilidades' | 'equipamento' | 'magias';
+export type SheetSection = 'personagem' | 'atributos' | 'habilidades' | 'equipamento' | 'magias' | 'aparencia';
 
 export type SheetTab = SheetSection | 'rolagens';
 
@@ -445,6 +509,7 @@ export const SHEET_SECTION_FIELDS: Record<SheetSection, ReadonlyArray<keyof Char
   ],
   equipamento: ['equipamentos', 'items', 'moedasCobre', 'moedasPrata', 'moedasElectro', 'moedasOuro', 'moedasPlatina'],
   magias: ['spells', 'spellSlots', 'spellSlotsCurrent'],
+  aparencia: ['aparencia'],
 };
 
 export const SHEET_SECTIONS = Object.keys(SHEET_SECTION_FIELDS) as SheetSection[];
@@ -459,9 +524,10 @@ export const SHEET_TAB_LABEL: Record<SheetTab, string> = {
   equipamento: 'Equipamento',
   magias: 'Magias',
   rolagens: 'Rolagens',
+  aparencia: 'Aparência',
 };
 
-export const SHEET_TABS: SheetTab[] = ['personagem', 'atributos', 'habilidades', 'equipamento', 'magias', 'rolagens'];
+export const SHEET_TABS: SheetTab[] = ['personagem', 'atributos', 'habilidades', 'equipamento', 'magias', 'rolagens', 'aparencia'];
 
 export const DEATH_SAVE_MARKS = 3;
 export const MAX_ATTRIBUTE_ROLLS = 3;

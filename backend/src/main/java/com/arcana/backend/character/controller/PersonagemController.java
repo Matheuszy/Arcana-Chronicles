@@ -11,6 +11,8 @@ import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.character.RolagemDeMoedasRequestDto;
 import com.arcana.backend.character.RolagemDeVidaRequestDto;
 import com.arcana.backend.character.model.TipoJogador;
+import com.arcana.backend.character.secao.SecaoAparenciaDto;
+import com.arcana.backend.character.secao.SecaoAparenciaRequestDto;
 import com.arcana.backend.character.secao.SecaoAtributosDto;
 import com.arcana.backend.character.secao.SecaoAtributosRequestDto;
 import com.arcana.backend.character.secao.SecaoEquipamentoDto;
@@ -123,6 +125,20 @@ public class PersonagemController {
     public ResponseEntity<SecaoRolagensDto> buscarSecaoRolagens(
             @PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(personagemService.buscarSecaoRolagens(id, usuario.getId()));
+    }
+
+    @GetMapping("/{id}/ficha/aparencia")
+    public ResponseEntity<SecaoAparenciaDto> buscarSecaoAparencia(
+            @PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(personagemService.buscarSecaoAparencia(id, usuario.getId()));
+    }
+
+    @PutMapping("/{id}/ficha/aparencia")
+    public ResponseEntity<SecaoAparenciaDto> atualizarSecaoAparencia(
+            @PathVariable Long id,
+            @Valid @RequestBody SecaoAparenciaRequestDto dto,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(personagemService.atualizarSecaoAparencia(id, dto, usuario.getId()));
     }
 
     @PostMapping("/{id}/moedas")
