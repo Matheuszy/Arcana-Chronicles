@@ -18,7 +18,8 @@ class UnificacaoDeContasIT extends IntegracaoTest {
     }
 
     private void mesmoEmail(Conta contaQueRecebe, Conta contaDeReferencia) {
-        jdbcTemplate.update("UPDATE usuarios SET email = ? WHERE id = ?", emailDe(contaDeReferencia), contaQueRecebe.id());
+        jdbcTemplate.update("UPDATE usuarios SET email = ?, papel = 'MESTRE' WHERE id = ?",
+                emailDe(contaDeReferencia), contaQueRecebe.id());
     }
 
     private void amizade(Conta remetente, Conta destinatario, String status) {
@@ -137,7 +138,7 @@ class UnificacaoDeContasIT extends IntegracaoTest {
         assertEquals(0L, contar("SELECT COUNT(*) FROM convites_mesa WHERE convidado_id = ?", jogador.id()));
 
         postComo(null, "/api/users/register", Map.of("username", nomeUnico("novo"), "email", emailDe(jogador),
-                "password", "senha-secreta", "papel", "MESTRE"))
+                "password", "senha-secreta"))
                 .andExpect(status().isConflict());
     }
 

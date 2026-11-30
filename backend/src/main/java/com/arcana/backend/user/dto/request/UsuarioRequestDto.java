@@ -1,8 +1,6 @@
 package com.arcana.backend.user.dto.request;
 
-import com.arcana.backend.user.model.PapelUsuario;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -19,10 +17,7 @@ public record UsuarioRequestDto(
 
         @NotBlank(message = "Senha não pode ser vazia")
         @Size(min = 6, max = 72, message = "Senha deve ter entre 6 e 72 caracteres")
-        String password,
-
-        @NotNull(message = "Papel é obrigatório: MESTRE ou JOGADOR")
-        PapelUsuario papel
+        String password
 ) {
 
     public UsuarioRequestDto {

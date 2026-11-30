@@ -114,14 +114,21 @@ abstract class IntegracaoTest {
         postComo(null, "/api/users/register", Map.of(
                 "username", username,
                 "email", username + "@arcana.test",
-                "password", "senha-secreta",
-                "papel", papel))
+                "password", "senha-secreta"))
                 .andExpect(status().isCreated());
 
         JsonNode login = corpo(postComo(null, "/api/users/login", Map.of(
                 "username", username, "password", "senha-secreta"))
                 .andExpect(status().isOk()));
-        return new Conta(login.get("id").asLong(), username, login.get("token").asText());
+        Conta conta = new Conta(login.get("id").asLong(), username, login.get("token").asText());
+        if (!"JOGADOR".equals(papel)) {
+            trocarPapel(conta, papel);
+        }
+        return conta;
+    }
+
+    protected void trocarPapel(Conta conta, String papel) throws Exception {
+        putComo(conta.token(), "/api/users/papel-ativo", Map.of("papel", papel)).andExpect(status().isOk());
     }
 
     protected Map<String, Object> fichaDoTipo(String kind) {

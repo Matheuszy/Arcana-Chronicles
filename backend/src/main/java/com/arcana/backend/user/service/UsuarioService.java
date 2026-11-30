@@ -11,6 +11,7 @@ import com.arcana.backend.user.dto.request.LoginRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
 import com.arcana.backend.user.dto.response.LoginResponseDto;
 import com.arcana.backend.user.dto.response.UsuarioResponseDto;
+import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
 import org.springframework.security.access.AccessDeniedException;
@@ -59,7 +60,7 @@ public class UsuarioService {
         }
 
         String encodedPassword = passwordEncoder.encode(dto.password());
-        Usuario usuario = new Usuario(dto.username(), dto.email(), encodedPassword, dto.papel());
+        Usuario usuario = new Usuario(dto.username(), dto.email(), encodedPassword);
         usuario.setCodigoAmigo(gerarCodigoAmigoUnico());
         return UsuarioResponseDto.from(usuarioRepositorie.save(usuario));
     }
@@ -121,6 +122,17 @@ public class UsuarioService {
                 .isPresent();
         return new LoginResponseDto(usuario.getId(), usuario.getUsername(), usuario.getEmail(),
                 usuario.getPapelAtivo(), tokenService.gerarToken(usuario), unificacaoPendente);
+    }
+
+    @Transactional
+    public LoginResponseDto trocarPapelAtivo(Long usuarioId, PapelUsuario papel) {
+        if (sessoesAtivas.usuarioEmSessao(usuarioId)) {
+            throw new RegraDeNegocioException("Você está em uma mesa. Saia da mesa para trocar de papel.");
+        }
+        Usuario usuario = usuarioRepositorie.findById(usuarioId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + usuarioId));
+        usuario.setPapelAtivo(papel);
+        return respostaDeLogin(usuarioRepositorie.save(usuario));
     }
 
     /** Remove o usuário e todos os seus personagens (cascade) */
