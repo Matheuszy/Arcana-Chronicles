@@ -68,6 +68,13 @@ public class MesaController {
         return ResponseEntity.ok(mesaService.buscarMinhaSolicitacao(id, usuario.getId()));
     }
 
+    @GetMapping("/solicitacoes/pendentes")
+    public ResponseEntity<List<SolicitacaoEntradaResponseDto>> listarSolicitacoesPendentesDoMestre(
+            @AuthenticationPrincipal Usuario usuario) {
+
+        return ResponseEntity.ok(mesaService.listarSolicitacoesPendentesDoMestre(usuario.getId()));
+    }
+
     @GetMapping("/{id}/solicitacoes")
     public ResponseEntity<List<SolicitacaoEntradaResponseDto>> listarSolicitacoesPendentes(
             @PathVariable Long id,

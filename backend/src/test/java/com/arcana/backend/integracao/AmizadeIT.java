@@ -182,7 +182,6 @@ class AmizadeIT extends IntegracaoTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].usuarioId").value(brom.id()))
-                .andExpect(jsonPath("$[0].papel").value("MESTRE"))
                 .andExpect(jsonPath("$[0].presenca").value("OFFLINE"));
         getComo(cael.token(), "/api/amigos").andExpect(jsonPath("$", hasSize(0)));
 

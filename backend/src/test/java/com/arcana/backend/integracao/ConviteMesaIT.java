@@ -90,8 +90,7 @@ class ConviteMesaIT extends IntegracaoTest {
         postComo(mestre.token(), "/api/tables/" + mesaId + "/convites", Map.of("convidadoId", estranho.id()))
                 .andExpect(status().isConflict());
         postComo(mestre.token(), "/api/tables/" + mesaId + "/convites", Map.of("convidadoId", outroMestre.id()))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("Contas de mestre não entram em mesas como jogador."));
+                .andExpect(status().isCreated());
 
         convidar(mestre, mesaId, jogador);
         postComo(mestre.token(), "/api/tables/" + mesaId + "/convites", Map.of("convidadoId", jogador.id()))

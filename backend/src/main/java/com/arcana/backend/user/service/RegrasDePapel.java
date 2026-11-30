@@ -25,7 +25,7 @@ public class RegrasDePapel {
 
     public void exigirReceberConviteDeMesa(Usuario convidado) {
         if (!ehJogador(convidado)) {
-            throw new RegraDeNegocioException("Contas de mestre não entram em mesas como jogador.");
+            throw new RegraDeNegocioException("Para aceitar este convite, troque para o papel Jogador.");
         }
     }
 

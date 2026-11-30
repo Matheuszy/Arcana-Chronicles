@@ -17,8 +17,6 @@ import { useToast } from '../../components/ui/Toast';
 
 const errorMessage = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
-const roleLabel = (papel: FoundUser['papel']) => (papel === 'MESTRE' ? 'Mestre' : 'Jogador');
-
 export default function FriendsPanel() {
   const { notify } = useToast();
   const confirm = useConfirm();
@@ -233,9 +231,6 @@ export default function FriendsPanel() {
                 <li key={user.id}>
                   <span className="account-friend-info">
                     <strong className="account-friend-username">{user.username}</strong>
-                    <span className="account-friend-meta">
-                      <Badge tone={user.papel === 'MESTRE' ? 'gold' : 'info'}>{roleLabel(user.papel)}</Badge>
-                    </span>
                   </span>
                   {renderResultAction(user)}
                 </li>
@@ -262,7 +257,6 @@ export default function FriendsPanel() {
                     <span className="account-friend-info">
                       <strong className="account-friend-username">{friend.username}</strong>
                       <span className="account-friend-meta">
-                        <Badge tone={friend.papel === 'MESTRE' ? 'gold' : 'info'}>{roleLabel(friend.papel)}</Badge>
                         <PresenceCandle state={friend.presenca} />
                       </span>
                     </span>

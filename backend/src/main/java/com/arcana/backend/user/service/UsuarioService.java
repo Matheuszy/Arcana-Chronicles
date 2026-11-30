@@ -1,15 +1,18 @@
 package com.arcana.backend.user.service;
 
+import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.config.exception.CredenciaisInvalidasException;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.config.security.TokenService;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
+import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.service.MesaService;
 import com.arcana.backend.user.dto.request.AtualizarUsuarioRequestDto;
 import com.arcana.backend.user.dto.request.LoginRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
 import com.arcana.backend.user.dto.response.LoginResponseDto;
+import com.arcana.backend.user.dto.response.ResumoDeExclusaoDto;
 import com.arcana.backend.user.dto.response.UsuarioResponseDto;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
@@ -32,6 +35,8 @@ public class UsuarioService {
     private final MesaService mesaService;
     private final SessoesAtivasDeMesa sessoesAtivas;
     private final GeradorCodigoAmigo geradorCodigoAmigo;
+    private final PersonagemRepository personagemRepository;
+    private final MesaRepository mesaRepository;
     private final String hashParaComparacaoFalsa;
 
     public UsuarioService(UsuarioRepositorie usuarioRepositorie,
@@ -39,13 +44,17 @@ public class UsuarioService {
                           TokenService tokenService,
                           MesaService mesaService,
                           SessoesAtivasDeMesa sessoesAtivas,
-                          GeradorCodigoAmigo geradorCodigoAmigo) {
+                          GeradorCodigoAmigo geradorCodigoAmigo,
+                          PersonagemRepository personagemRepository,
+                          MesaRepository mesaRepository) {
         this.usuarioRepositorie = usuarioRepositorie;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.mesaService = mesaService;
         this.sessoesAtivas = sessoesAtivas;
         this.geradorCodigoAmigo = geradorCodigoAmigo;
+        this.personagemRepository = personagemRepository;
+        this.mesaRepository = mesaRepository;
         this.hashParaComparacaoFalsa = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -136,6 +145,14 @@ public class UsuarioService {
     }
 
     /** Remove o usuário e todos os seus personagens (cascade) */
+    @Transactional(readOnly = true)
+    public ResumoDeExclusaoDto resumoDaExclusao(Long id, Long usuarioAutenticadoId) {
+        validarDonoDoRecurso(id, usuarioAutenticadoId);
+        return new ResumoDeExclusaoDto(
+                personagemRepository.findByOwnerId(id).size(),
+                mesaRepository.findByMasterId(id).size());
+    }
+
     @Transactional
     public void deletar(Long id, Long usuarioAutenticadoId) {
         validarDonoDoRecurso(id, usuarioAutenticadoId);

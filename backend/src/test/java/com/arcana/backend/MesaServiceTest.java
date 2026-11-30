@@ -1,5 +1,7 @@
 package com.arcana.backend;
 
+import com.arcana.backend.presence.NotificacaoDeUsuarioEvent;
+import com.arcana.backend.presence.model.TipoMensagemDoCanal;
 import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.Atributos;
@@ -141,6 +143,9 @@ class MesaServiceTest {
 
         var resultado = service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L);
 
+        assertTrue(eventosPublicados.stream().anyMatch(evento -> evento instanceof NotificacaoDeUsuarioEvent notificacao
+                && notificacao.usuarioIds().equals(List.of(1L))
+                && notificacao.mensagem().type() == TipoMensagemDoCanal.SOLICITACAO_ENTRADA_RECEBIDA));
         assertEquals(StatusSolicitacao.PENDENTE, resultado.status());
     }
 
@@ -612,6 +617,19 @@ class MesaServiceTest {
     }
 
     @Test
+    void deveListarAsSolicitacoesPendentesDasMesasDoMestre() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        when(mesaRepository.findByMasterId(1L)).thenReturn(List.of(mesa));
+        when(solicitacaoRepository.findByMesaIdAndStatusOrderByCreatedAtAsc(mesa.getId(), StatusSolicitacao.PENDENTE))
+                .thenReturn(List.of(new SolicitacaoEntrada(mesa.getId(), 2L, "joao", 100L)));
+
+        var pendentes = service.listarSolicitacoesPendentesDoMestre(1L);
+
+        assertEquals(1, pendentes.size());
+        assertEquals("joao", pendentes.get(0).displayName());
+    }
+
+    @Test
     void deveCriarSolicitacaoPendenteSemAdicionarParticipante() {
         Mesa mesa = mesaAbertaDoMestre(1L);
 
@@ -622,6 +640,9 @@ class MesaServiceTest {
 
         var resultado = service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L);
 
+        assertTrue(eventosPublicados.stream().anyMatch(evento -> evento instanceof NotificacaoDeUsuarioEvent notificacao
+                && notificacao.usuarioIds().equals(List.of(1L))
+                && notificacao.mensagem().type() == TipoMensagemDoCanal.SOLICITACAO_ENTRADA_RECEBIDA));
         assertEquals(StatusSolicitacao.PENDENTE, resultado.status());
         assertEquals(100L, resultado.characterId());
         assertTrue(mesa.getParticipants().isEmpty());

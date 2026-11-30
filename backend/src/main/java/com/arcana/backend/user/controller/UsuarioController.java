@@ -6,6 +6,7 @@ import com.arcana.backend.user.dto.request.TrocarPapelRequestDto;
 import com.arcana.backend.user.dto.request.UnificarContasRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
 import com.arcana.backend.user.dto.response.LoginResponseDto;
+import com.arcana.backend.user.dto.response.ResumoDeExclusaoDto;
 import com.arcana.backend.user.dto.response.UnificacaoPendenteDto;
 import com.arcana.backend.user.dto.response.UsuarioResponseDto;
 import com.arcana.backend.user.model.Usuario;
@@ -96,6 +97,14 @@ public class UsuarioController {
             @AuthenticationPrincipal Usuario usuarioAutenticado) {
 
         return ResponseEntity.ok(usuarioService.regenerarCodigoAmigo(id, usuarioAutenticado.getId()));
+    }
+
+    @GetMapping("/{id}/exclusao")
+    public ResponseEntity<ResumoDeExclusaoDto> resumoDaExclusao(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Usuario usuarioAutenticado) {
+
+        return ResponseEntity.ok(usuarioService.resumoDaExclusao(id, usuarioAutenticado.getId()));
     }
 
     /** DELETE /api/users/{id} */

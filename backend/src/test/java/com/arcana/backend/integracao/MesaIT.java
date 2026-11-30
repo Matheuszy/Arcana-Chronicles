@@ -19,6 +19,11 @@ class MesaIT extends IntegracaoTest {
     }
 
     @Test
+    void deveExigirAutenticacaoParaListarSolicitacoesDasMesasDoMestre() throws Exception {
+        getComo(null, "/api/tables/solicitacoes/pendentes").andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void deveCriarMesaComOMestreComoParticipante() throws Exception {
         Conta mestre = registrar("MESTRE");
         Long mesaId = criarMesa(mestre);

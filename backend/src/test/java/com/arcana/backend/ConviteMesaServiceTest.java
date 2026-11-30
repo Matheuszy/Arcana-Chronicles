@@ -144,14 +144,32 @@ class ConviteMesaServiceTest {
     }
 
     @Test
-    void deveRecusarConviteParaContaDeMestre() {
+    void devePermitirConvidarAmigoComPapelMestreSemExigirPapelNoConvite() {
         when(mesaRepository.findById(10L)).thenReturn(Optional.of(mesa));
+        when(usuarioRepositorie.findById(1L)).thenReturn(Optional.of(mestre));
         when(usuarioRepositorie.findById(4L)).thenReturn(Optional.of(outroMestre));
         when(amizadeService.saoAmigos(1L, 4L)).thenReturn(true);
+        when(presencaService.online(4L)).thenReturn(true);
+        when(conviteRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            ConviteMesa convite = invocation.getArgument(0);
+            convite.setId(51L);
+            return convite;
+        });
+
+        assertEquals(51L, service.convidar(10L, 1L, 4L).id());
+    }
+
+    @Test
+    void deveRecusarAceiteQuandoOConvidadoEstaComPapelMestre() {
+        amigo.setPapelAtivo(PapelUsuario.MESTRE);
+        when(conviteRepository.findById(50L)).thenReturn(Optional.of(convite(mestre)));
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
-                () -> service.convidar(10L, 1L, 4L));
-        assertEquals("Contas de mestre não entram em mesas como jogador.", erro.getMessage());
+                () -> service.aceitar(50L, 3L, 300L));
+
+        assertEquals("Para aceitar este convite, troque para o papel Jogador.", erro.getMessage());
+        verify(mesaService, never()).incluirJogadorConvidadoPeloMestre(anyLong(), anyLong(), any(), anyLong());
+        verify(mesaService, never()).solicitarEntrada(anyLong(), any(), anyLong());
     }
 
     @Test

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useSession } from '../context/SessionContext';
 import { useUserChannel } from '../context/UserChannelContext';
 import { characterService } from '../services/characterService';
+import { useRoleSwitch } from '../hooks/useRoleSwitch';
 import { inviteService } from '../services/inviteService';
 import { Character } from '../types/character';
 import { TableInvite } from '../types/invite';
@@ -18,6 +20,8 @@ const tableName = (invite: TableInvite) => invite.mesaNome ?? 'uma mesa';
 export default function TableInvites() {
   const navigate = useNavigate();
   const { notify } = useToast();
+  const { role } = useSession();
+  const { switchTo, switching } = useRoleSwitch();
 
   const [invites, setInvites] = useState<TableInvite[]>([]);
   const [postponed, setPostponed] = useState<number[]>([]);
@@ -121,7 +125,12 @@ export default function TableInvites() {
           <button type="button" className="btn btn-ghost" onClick={decline} disabled={busy}>
             Recusar
           </button>
-          <button type="button" className="btn btn-primary" onClick={accept} disabled={busy || !characterId}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={accept}
+            disabled={busy || !characterId || role !== 'JOGADOR'}
+          >
             {busy ? 'Enviando...' : 'Aceitar'}
           </button>
         </>
@@ -132,6 +141,14 @@ export default function TableInvites() {
       </p>
       {!current.convitePeloMestre && (
         <p className="muted">Como o convite veio de um jogador, o mestre ainda precisa aprovar sua entrada.</p>
+      )}
+      {role !== 'JOGADOR' && (
+        <p className="form-error" role="alert">
+          Para aceitar este convite, troque para o papel Jogador.{' '}
+          <button type="button" className="btn btn-ghost" onClick={() => switchTo('JOGADOR')} disabled={switching}>
+            Trocar para Jogador
+          </button>
+        </p>
       )}
       {characters === null && !charactersError ? (
         <LoadingState label="Carregando suas fichas..." />

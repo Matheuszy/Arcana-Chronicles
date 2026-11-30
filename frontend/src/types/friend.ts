@@ -1,5 +1,3 @@
-import { AccountRole } from '../services/authService';
-
 export type FriendRelation = 'NENHUMA' | 'AMIGOS' | 'PEDIDO_ENVIADO' | 'PEDIDO_RECEBIDO';
 
 export type FriendRequestStatus = 'PENDENTE' | 'ACEITA' | 'RECUSADA' | 'CANCELADA';
@@ -15,7 +13,6 @@ export const PRESENCE_LABEL: Record<PresenceState, string> = {
 export interface FoundUser {
   id: number;
   username: string;
-  papel: AccountRole;
   relacao: FriendRelation;
   solicitacaoId: number | null;
 }
@@ -34,7 +31,6 @@ export interface FriendRequest {
 export interface Friend {
   usuarioId: number;
   username: string;
-  papel: AccountRole;
   presenca: PresenceState;
   desde: string | null;
 }

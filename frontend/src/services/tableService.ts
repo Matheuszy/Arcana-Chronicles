@@ -20,6 +20,10 @@ export const tableService = {
     });
   },
 
+  pendingRequestsForMaster(): Promise<JoinRequest[]> {
+    return apiRequest<JoinRequest[]>(`${BASE_PATH}/solicitacoes/pendentes`);
+  },
+
   requestJoin(tableId: string, characterId: string): Promise<JoinRequest> {
     return apiRequest<JoinRequest>(`${BASE_PATH}/${tableId}/solicitacoes`, {
       method: 'POST',
