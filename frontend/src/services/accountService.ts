@@ -17,6 +17,22 @@ export interface AccountUpdate {
 
 export const MIN_PASSWORD_LENGTH = 6;
 
+export interface MergeAccount {
+  username: string;
+  papel: AccountRole;
+}
+
+export interface PendingMerge {
+  contaAtual: MergeAccount;
+  outraConta: MergeAccount;
+}
+
+export interface MergeRequest {
+  senhaDaOutraConta: string;
+  username: string;
+  novaSenha: string;
+}
+
 export const accountService = {
   get(id: number): Promise<AccountProfile> {
     return apiRequest<AccountProfile>(`/users/${id}`);
@@ -31,6 +47,14 @@ export const accountService = {
 
   regenerateFriendCode(id: number): Promise<AccountProfile> {
     return apiRequest<AccountProfile>(`/users/${id}/codigo-amigo`, { method: 'POST' });
+  },
+
+  pendingMerge(): Promise<PendingMerge | null> {
+    return apiRequest<PendingMerge | undefined>('/users/unificacao').then((pending) => pending ?? null);
+  },
+
+  merge(request: MergeRequest): Promise<LoginResponse> {
+    return apiRequest<LoginResponse>('/users/unificacao', { method: 'POST', body: JSON.stringify(request) });
   },
 
   delete(id: number): Promise<void> {

@@ -11,6 +11,7 @@ import CharacterForm from './pages/CharacterForm/CharacterForm';
 import TableList from './pages/TableList/TableList';
 import TableRoom from './pages/TableRoom/TableRoom';
 import Account from './pages/Account/Account';
+import AccountMerge from './pages/Account/AccountMerge';
 import ReleaseNotesPage from './pages/ReleaseNotes/ReleaseNotes';
 import './App.css';
 
@@ -100,6 +101,9 @@ function Shell() {
           } />
           <Route path="/conta" element={
             <PrivateRoute><Account /></PrivateRoute>
+          } />
+          <Route path="/conta/unificar" element={
+            <PrivateRoute><AccountMerge /></PrivateRoute>
           } />
           <Route path="/notas" element={
             <PrivateRoute><ReleaseNotesPage /></PrivateRoute>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSession } from '../../context/SessionContext';
-import { MIN_PASSWORD_LENGTH, accountService } from '../../services/accountService';
+import { MIN_PASSWORD_LENGTH, PendingMerge, accountService } from '../../services/accountService';
 import { INVALID_EMAIL_MESSAGE, MAX_EMAIL_LENGTH, isValidEmail } from '../../services/authService';
 import { characterService } from '../../services/characterService';
 import { tableService } from '../../services/tableService';
@@ -36,6 +36,22 @@ export default function Account() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    accountService
+      .pendingMerge()
+      .then((found) => {
+        if (active) setPendingMerge(found);
+      })
+      .catch(() => {
+        if (active) setPendingMerge(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   const load = useCallback(() => {
     if (userId === null) return;
@@ -159,6 +175,18 @@ export default function Account() {
 
       <div className="account-layout">
         <div className="account-stack">
+          {pendingMerge && (
+            <section className="card account-merge-notice" aria-labelledby="accountMergeNotice">
+              <h2 id="accountMergeNotice">Você tem outra conta</h2>
+              <p className="muted">
+                A conta <strong>{pendingMerge.outraConta.username}</strong> usa o mesmo e-mail. Unifique as duas para
+                usar uma única conta como jogador e como mestre.
+              </p>
+              <Link to="/conta/unificar" className="btn btn-primary">
+                Unificar contas
+              </Link>
+            </section>
+          )}
           <form
             className="card account-form"
             onSubmit={(e) => {

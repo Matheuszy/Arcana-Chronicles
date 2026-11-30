@@ -7,5 +7,6 @@ public record LoginResponseDto(
         String username,
         String email,
         PapelUsuario papel,
-        String token
+        String token,
+        boolean unificacaoPendente
 ) {}
