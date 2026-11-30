@@ -15,6 +15,110 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '1.4.0',
+    capa: 'Códice das Duas Faces',
+    title: 'Uma só jornada',
+    date: '2026-11-30',
+    prologue: [
+      'Dizem que todo aventureiro tem duas faces: a de quem enfrenta o perigo e a de quem o narra à mesa.',
+      'Por muito tempo, a guilda exigiu um nome para cada uma. Este códice conta o dia em que as duas faces passaram a caber num só viajante.',
+    ],
+    chapters: [
+      {
+        title: 'Um só nome',
+        paragraphs: [
+          'Agora cada pessoa tem uma única conta. Ao lado do botão Sair, um selo mostra o papel do momento: fora da mesa, basta tocá-lo para trocar entre Jogador e Mestre. A troca também fica em Minha conta.',
+          'Quem chega à guilda não precisa mais escolher um lado. Toda conta nova começa como Jogador, e o último papel escolhido é lembrado no próximo acesso.',
+        ],
+      },
+      {
+        title: 'Duas contas, um destino',
+        paragraphs: [
+          'Quem tinha uma conta de mestre e outra de jogador com o mesmo e-mail é convidado, ao entrar, a uni-las. Basta confirmar a senha da outra conta, escolher o nome e criar uma nova senha.',
+          'Fichas, mesas e amigos das duas seguem juntos para a conta que fica. Daqui em diante, cada e-mail pertence a uma só conta.',
+        ],
+      },
+      {
+        title: 'Todas as fichas no mesmo baú',
+        paragraphs: [
+          'Personagens e NPCs agora moram na mesma lista. Em qualquer papel, fora da mesa, você cria e edita os dois tipos de ficha.',
+          'Na mesa, cada um vê o que lhe cabe: o jogador escolhe entre os seus personagens, e o mestre, entre os seus NPCs.',
+        ],
+      },
+      {
+        title: 'Convites e chamados',
+        paragraphs: [
+          'O mestre pode convidar qualquer amigo para a mesa. Para aceitar, é preciso estar como Jogador, e o próprio convite oferece a troca.',
+          'Quando alguém pede para entrar numa mesa, o aviso chega a quem a conduz, seja qual for o papel do momento. E, antes de apagar uma conta, a guilda mostra quantas fichas e mesas partirão com ela.',
+        ],
+      },
+      {
+        title: 'Retratos de heróis',
+        paragraphs: [
+          'Todo herói merece um rosto. A ficha ganhou espaço para um retrato, que pode ser escolhido antes mesmo de salvar. Ele é opcional e pode ser trocado ou removido quando você quiser.',
+          'O retrato aparece no cartão da ficha e, na mesa, para o dono e para o mestre.',
+        ],
+      },
+      {
+        title: 'O rosto do viajante',
+        paragraphs: [
+          'Você também pode mostrar o seu. Em Minha conta, escolha uma foto de perfil, se quiser.',
+          'Ela aparece no topo da tela, ao lado do seu nome, e na lista dos seus amigos. Sem foto, ficam as suas iniciais.',
+        ],
+      },
+      {
+        title: 'Diante do espelho',
+        paragraphs: [
+          'Uma nova aba, Aparência, guarda idade, altura, peso, olhos, pele, cabelo e uma descrição livre do personagem. Tudo aparece também na ficha da mesa.',
+          'Ali mora a balança: armas, armaduras, itens e moedas somam a carga, que é comparada à capacidade de Força × 7,5 kg. Se passar do limite, a ficha avisa, sem impedir nada.',
+        ],
+      },
+      {
+        title: 'O arsenal dos ferreiros',
+        paragraphs: [
+          'Armas e armaduras agora saem de um catálogo do SRD 5.1 em português. Escolha uma peça, e dano, tipo de dano, propriedades, CA e peso se preenchem sozinhos.',
+          'Tudo pode ser ajustado: a peça recebe o selo "Editada" e pode voltar ao original. Na mesa, a ficha mostra o tipo de dano e o peso.',
+        ],
+      },
+      {
+        title: 'A mochila contada',
+        paragraphs: [
+          'Cada item da mochila tem quantidade e peso, e pode ser escolhido do catálogo de equipamentos de aventura e ferramentas.',
+          'O que você já carregava foi arrumado sozinho: "Vela (5)" virou Vela ×5, e os pacotes de equipamento seguiram o mesmo caminho.',
+        ],
+      },
+      {
+        title: 'A língua comum',
+        paragraphs: [
+          'As 319 magias do grimório foram traduzidas para o português: nomes, descrições, classes e distâncias, agora em metros.',
+          'Quem lembra do nome em inglês ainda encontra a magia, que aparece com o nome original entre parênteses. As magias da ficha que você editou ou criou continuam como estavam.',
+        ],
+      },
+      {
+        title: 'Por suas próprias mãos',
+        paragraphs: [
+          'O antigo desafio agora se chama teste. E nele você pode ajudar a si mesmo com vantagem, dado bônus ou cancelando uma desvantagem, uma vez por tentativa e sem gastar a reação.',
+          'A percepção passiva passou a seguir a perícia Percepção: 10, mais o modificador de Sabedoria, mais a proficiência, só se você for proficiente, e em dobro com especialização.',
+        ],
+      },
+      {
+        title: 'Os dados do nascimento',
+        paragraphs: [
+          'As rolagens de atributos feitas na criação da ficha agora ficam no histórico: cada atributo com os seus quatro dados, e o descartado riscado.',
+          'O histórico se dividiu em três listas: Atributos, Vida e Moedas. Fichas criadas antes desta versão não têm essas rolagens para mostrar.',
+        ],
+      },
+      {
+        title: 'A biblioteca',
+        paragraphs: [
+          'Os pergaminhos do mural deram lugar a uma biblioteca. Em Notas de atualização, cada versão é um livro na estante, pronto para ser folheado.',
+          'Os livros coloridos podem ser lidos. Os cinzentos ainda esperam ser escritos.',
+        ],
+      },
+    ],
+    epilogue: 'Este é o quarto volume da estante. Devolva-o ao seu lugar quando terminar: outros ainda virão.',
+  },
+  {
     version: '1.3.0',
     capa: 'Grimório das Runas Esquecidas',
     title: 'O grimório',
