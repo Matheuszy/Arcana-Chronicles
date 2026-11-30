@@ -163,7 +163,10 @@ export default function SpellEditor({
                       onMouseEnter={() => setActive(index)}
                       onClick={() => void choose(summary)}
                     >
-                      <span className="spell-suggestion-name">{summary.nome}</span>
+                      <span className="spell-suggestion-name">
+                        {summary.nome}
+                        {summary.nomeIngles && <span className="spell-suggestion-alias"> ({summary.nomeIngles})</span>}
+                      </span>
                       <span className="spell-suggestion-meta">
                         {circleLabel(summary.nivel)} · {summary.escola} · {summary.classes.join(', ')}
                       </span>

@@ -588,6 +588,7 @@
 .spell-suggestion--active { background: rgba(201, 150, 47, 0.14); }
 .spell-suggestion--taken { cursor: not-allowed; opacity: 0.55; }
 .spell-suggestion-name { font-weight: 600; }
+.spell-suggestion-alias { font-weight: 400; color: var(--parchment-dim); font-size: 0.85em; }
 .spell-suggestion-meta { font-size: 0.75rem; color: var(--parchment-dim); }
 .spell-suggestion-state { padding: 0.5rem 0.6rem; font-size: 0.82rem; color: var(--parchment-dim); }
 .spell-suggestion-error { color: var(--seal, #c0392b); }

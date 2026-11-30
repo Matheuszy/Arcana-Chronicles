@@ -30,14 +30,17 @@ class MagiaCatalogoIT extends IntegracaoTest {
     void deveSugerirMagiasPorParteDoNomePriorizandoAClasseDaFicha() throws Exception {
         Conta jogador = registrar("JOGADOR");
 
-        getComo(jogador.token(), URL + "?nome=fire&classes=Clérigo")
+        getComo(jogador.token(), URL + "?nome=fogo&classes=Clérigo")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nome").value("Fire Storm"))
-                .andExpect(jsonPath("$[0].classes", contains("Cleric", "Druid", "Sorcerer")));
+                .andExpect(jsonPath("$[0].nome").value("Tempestade de Fogo"))
+                .andExpect(jsonPath("$[0].nomeIngles").value("Fire Storm"))
+                .andExpect(jsonPath("$[0].classes", contains("Clérigo", "Druida", "Feiticeiro")));
         getComo(jogador.token(), URL + "?nome=fire&nivel=0")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].nome").value("Fire Bolt"));
+                .andExpect(jsonPath("$[0].nome").value("Raio de Fogo"));
+        getComo(jogador.token(), URL + "?nome=misseis")
+                .andExpect(jsonPath("$[0].nome").value("Mísseis Mágicos"));
         getComo(jogador.token(), URL + "?nome=zzz").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
     }
 
@@ -47,14 +50,16 @@ class MagiaCatalogoIT extends IntegracaoTest {
 
         getComo(mestre.token(), URL + "/fireball")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.nome").value("Fireball"))
+                .andExpect(jsonPath("$.nome").value("Bola de Fogo"))
+                .andExpect(jsonPath("$.nomeIngles").value("Fireball"))
                 .andExpect(jsonPath("$.nivel").value(3))
-                .andExpect(jsonPath("$.escola").value("Evocation"))
-                .andExpect(jsonPath("$.tempoConjuracao").value("1 action"))
-                .andExpect(jsonPath("$.alcance").value("150 feet"))
+                .andExpect(jsonPath("$.escola").value("Evocação"))
+                .andExpect(jsonPath("$.tempoConjuracao").value("1 ação"))
+                .andExpect(jsonPath("$.alcance").value("45 m"))
                 .andExpect(jsonPath("$.componentes").value("V, S, M"))
-                .andExpect(jsonPath("$.material").value("A tiny ball of bat guano and sulfur."))
-                .andExpect(jsonPath("$.duracao").value("Instantaneous"))
+                .andExpect(jsonPath("$.material").value("Uma pequena bola de guano de morcego e enxofre."))
+                .andExpect(jsonPath("$.duracao").value("Instantânea"))
+                .andExpect(jsonPath("$.classes", contains("Feiticeiro", "Mago")))
                 .andExpect(jsonPath("$.concentracao").value(false))
                 .andExpect(jsonPath("$.ritual").value(false))
                 .andExpect(jsonPath("$.versaoRegras").value("SRD 5.1"));
@@ -66,19 +71,19 @@ class MagiaCatalogoIT extends IntegracaoTest {
 
     private Map<String, Object> copiaDaBolaDeFogo(String descricao) {
         Map<String, Object> magia = new HashMap<>();
-        magia.put("name", "Fireball");
+        magia.put("name", campoDoCatalogo("nome"));
         magia.put("level", 3);
         magia.put("description", descricao);
-        magia.put("school", "Evocation");
-        magia.put("castingTime", "1 action");
-        magia.put("range", "150 feet");
+        magia.put("school", campoDoCatalogo("escola"));
+        magia.put("castingTime", campoDoCatalogo("tempo_conjuracao"));
+        magia.put("range", campoDoCatalogo("alcance"));
         magia.put("components", "V, S, M");
-        magia.put("material", "A tiny ball of bat guano and sulfur.");
-        magia.put("duration", "Instantaneous");
+        magia.put("material", campoDoCatalogo("material"));
+        magia.put("duration", campoDoCatalogo("duracao"));
         magia.put("concentration", false);
         magia.put("ritual", false);
         magia.put("higherLevels", campoDoCatalogo("niveis_superiores"));
-        magia.put("classes", "Sorcerer, Wizard");
+        magia.put("classes", "Feiticeiro, Mago");
         magia.put("catalogKey", "fireball");
         return magia;
     }
@@ -102,7 +107,7 @@ class MagiaCatalogoIT extends IntegracaoTest {
         putComo(dono.token(), url, abaDeMagias(copiaDaBolaDeFogo(descricaoOriginal)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.spells[0].catalogKey").value("fireball"))
-                .andExpect(jsonPath("$.spells[0].range").value("150 feet"))
+                .andExpect(jsonPath("$.spells[0].range").value("45 m"))
                 .andExpect(jsonPath("$.spells[0].editada").value(false));
 
         putComo(dono.token(), url, abaDeMagias(copiaDaBolaDeFogo("Minha bola de fogo.")))

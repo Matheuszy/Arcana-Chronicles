@@ -132,7 +132,7 @@ class PersonagemSecoesServiceTest {
     private static final MagiaCatalogo BOLA_DE_FOGO = new MagiaCatalogo("fireball", "Fireball", "fireball", "SRD 5.1", 3,
             "Evocation", "1 action", "150 feet", "V, S, M", "A tiny ball of bat guano and sulfur.", "Instantaneous",
             false, false, "A bright streak flashes.", "The damage increases by 1d6.",
-            new ArrayList<>(List.of("Sorcerer", "Wizard")));
+            new ArrayList<>(List.of("Sorcerer", "Wizard")), null, null);
 
     private PersonagemRequestDto.SpellDto copiaDaBolaDeFogo(String descricao) {
         return new PersonagemRequestDto.SpellDto("Fireball", 3, descricao, "Evocation", "1 action", "150 feet",

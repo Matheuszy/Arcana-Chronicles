@@ -51,6 +51,7 @@ export interface Spell {
 export interface CatalogSpellSummary {
   chave: string;
   nome: string;
+  nomeIngles: string;
   nivel: number;
   escola: string;
   classes: string[];

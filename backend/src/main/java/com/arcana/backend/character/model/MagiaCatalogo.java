@@ -19,10 +19,10 @@ public class MagiaCatalogo {
     @Column(length = 60)
     private String chave;
 
-    @Column(nullable = false, length = 60)
+    @Column(nullable = false, length = 80)
     private String nome;
 
-    @Column(name = "nome_busca", nullable = false, length = 60)
+    @Column(name = "nome_busca", nullable = false, length = 80)
     private String nomeBusca;
 
     @Column(name = "versao_regras", nullable = false, length = 20)
@@ -67,5 +67,15 @@ public class MagiaCatalogo {
     @OrderBy
     private List<String> classes = new ArrayList<>();
 
+    @Column(name = "nome_ingles", nullable = false, length = 60)
+    private String nomeIngles;
+
+    @Column(name = "nome_ingles_busca", nullable = false, length = 60)
+    private String nomeInglesBusca;
+
     protected MagiaCatalogo() {}
+
+    public boolean nomeComecaCom(String busca) {
+        return nomeBusca.startsWith(busca) || nomeInglesBusca.startsWith(busca);
+    }
 }
