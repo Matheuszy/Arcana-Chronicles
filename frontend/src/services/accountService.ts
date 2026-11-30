@@ -1,5 +1,5 @@
 import { AccountRole, LoginResponse } from './authService';
-import { apiRequest } from './httpClient';
+import { apiBlobRequest, apiRequest } from './httpClient';
 
 export interface AccountProfile {
   id: number;
@@ -63,6 +63,18 @@ export const accountService = {
 
   deletionSummary(id: number): Promise<{ fichas: number; mesas: number }> {
     return apiRequest<{ fichas: number; mesas: number }>(`/users/${id}/exclusao`);
+  },
+
+  photo(id: number): Promise<Blob | null> {
+    return apiBlobRequest(`/users/${id}/foto`);
+  },
+
+  savePhoto(id: number, photo: Blob): Promise<void> {
+    return apiRequest<void>(`/users/${id}/foto`, { method: 'PUT', body: photo });
+  },
+
+  removePhoto(id: number): Promise<void> {
+    return apiRequest<void>(`/users/${id}/foto`, { method: 'DELETE' });
   },
 
   delete(id: number): Promise<void> {

@@ -3,6 +3,7 @@ import { SessionProvider, useSession } from './context/SessionContext';
 import { UserChannelProvider } from './context/UserChannelContext';
 import TableInvites from './components/TableInvites';
 import MasterRequestNotices from './components/MasterRequestNotices';
+import ProfileAvatar from './components/ui/ProfileAvatar';
 import Scenery, { sceneryForPath } from './components/Scenery';
 import { D20Icon, HelmIcon, PosterIcon, QuillIcon } from './components/ui/Icons';
 import ReleaseNotesGate from './components/releaseNotes/ReleaseNotesGate';
@@ -82,6 +83,7 @@ function Shell() {
                   {ROLE_NAME[activeRole]} <span aria-hidden="true">⇄</span>
                 </button>
               )}
+              <ProfileAvatar userId={userId} name={displayName} size="sm" />
               <span className="who-name">{displayName}</span>
               <button
                 className="btn btn-ghost who-logout"

@@ -8,5 +8,6 @@ public record AmigoDto(
         Long usuarioId,
         String username,
         EstadoPresenca presenca,
-        LocalDateTime desde
+        LocalDateTime desde,
+        LocalDateTime fotoAtualizadaEm
 ) {}

@@ -12,6 +12,8 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { ErrorState, LoadingState } from '../../components/ui/States';
 import { useToast } from '../../components/ui/Toast';
 import FriendsPanel from './FriendsPanel';
+import CharacterPhoto from '../../components/sheet/CharacterPhoto';
+import { announceProfilePhotoChange } from '../../components/ui/ProfileAvatar';
 import './Account.css';
 import { SwordShieldIcon } from '../../components/ui/Icons';
 import { ROLE_NAME, otherRole, useRoleSwitch } from '../../hooks/useRoleSwitch';
@@ -40,6 +42,23 @@ export default function Account() {
   const [resumoDeExclusao, setResumoDeExclusao] = useState<{ fichas: number; mesas: number } | null>(null);
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
   const { switchTo, switching } = useRoleSwitch();
+  const loadProfilePhoto = useCallback(
+    () => (userId === null ? Promise.resolve(null) : accountService.photo(userId)),
+    [userId],
+  );
+  const saveProfilePhoto = useCallback(
+    async (photo: Blob) => {
+      if (userId === null) return;
+      await accountService.savePhoto(userId, photo);
+      announceProfilePhotoChange(userId);
+    },
+    [userId],
+  );
+  const removeProfilePhoto = useCallback(async () => {
+    if (userId === null) return;
+    await accountService.removePhoto(userId);
+    announceProfilePhotoChange(userId);
+  }, [userId]);
   const activeRole = role === 'MESTRE' ? 'MESTRE' : 'JOGADOR';
 
   useEffect(() => {
@@ -257,6 +276,17 @@ export default function Account() {
               </button>
             </div>
           </form>
+
+          <section className="card account-photo" aria-labelledby="accountPhoto">
+            <h2 id="accountPhoto">Foto de perfil</h2>
+            <p className="muted">Opcional. Aparece no topo da tela e para os seus amigos.</p>
+            <CharacterPhoto
+              name="seu perfil"
+              load={loadProfilePhoto}
+              onSave={saveProfilePhoto}
+              onRemove={removeProfilePhoto}
+            />
+          </section>
 
           <section className="card account-role" aria-labelledby="accountRole">
             <h2 id="accountRole">Papel</h2>

@@ -90,8 +90,8 @@ class AmizadeServiceTest {
         List<AmigoDto> amigos = service.listarAmigos(1L);
 
         assertEquals(List.of(
-                new AmigoDto(2L, "brom", EstadoPresenca.EM_MESA, AGORA.minusHours(2)),
-                new AmigoDto(3L, "cael", EstadoPresenca.OFFLINE, null)), amigos);
+                new AmigoDto(2L, "brom", EstadoPresenca.EM_MESA, AGORA.minusHours(2), null),
+                new AmigoDto(3L, "cael", EstadoPresenca.OFFLINE, null, null)), amigos);
     }
 
     @Test

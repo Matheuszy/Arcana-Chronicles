@@ -5,10 +5,12 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -46,6 +48,10 @@ public class Usuario implements UserDetails {
 
     @Column(name = "ultima_nota_vista", length = 20)
     private String ultimaNotaVista;
+
+    @Formula("(select f.atualizada_em from usuario_fotos f where f.usuario_id = id)")
+    @JsonIgnore
+    private LocalDateTime fotoAtualizadaEm;
 
     @OneToMany(mappedBy = "owner", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
