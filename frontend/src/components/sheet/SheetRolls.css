@@ -53,7 +53,7 @@
   overflow-y: auto;
   font-size: 0.85rem;
 }
-.sheet-roll-history li {
+.sheet-roll-history > li {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.6rem;
@@ -78,3 +78,34 @@
 .extra-armor-class .number-input { width: 5.5rem; }
 .extra-armor-class .btn { padding: 0.35em 0.9em; font-size: 0.85rem; }
 .extra-armor-class .hit-point-error { flex-basis: 100%; }
+
+.sheet-roll-groups {
+  display: grid;
+  gap: 0.85rem;
+}
+.sheet-roll-group {
+  display: grid;
+  gap: 0.35rem;
+}
+.sheet-roll-group-title {
+  margin: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+.sheet-roll-attributes {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: 0.15rem 0.75rem;
+}
+.sheet-roll-dice {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+.sheet-roll-dice s { opacity: 0.6; }

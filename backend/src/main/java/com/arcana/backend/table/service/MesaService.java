@@ -234,7 +234,7 @@ public class MesaService {
 
     public List<RolagemDeFichaDto> buscarRolagensDeFichaDeParticipante(Long mesaId, Long characterId, Long masterId) {
         Long personagemId = buscarPersonagemDeParticipante(mesaId, characterId, masterId).getId();
-        return rolagemDeFichaRepository.findTop50ByPersonagemIdOrderByCreatedAtDescIdDesc(personagemId).stream()
+        return rolagemDeFichaRepository.historico(personagemId).stream()
                 .map(RolagemDeFichaDto::from)
                 .toList();
     }

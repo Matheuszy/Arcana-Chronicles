@@ -17,6 +17,7 @@ import com.arcana.backend.character.repository.EquipamentoCatalogoRepository;
 import com.arcana.backend.character.repository.MagiaCatalogoRepository;
 import com.arcana.backend.character.repository.PacoteEquipamentoRepository;
 import com.arcana.backend.character.repository.PersonagemRepository;
+import com.arcana.backend.character.repository.RolagemDeFichaRepository;
 import com.arcana.backend.character.secao.SecaoAparenciaRequestDto;
 import com.arcana.backend.character.secao.SecaoAtributosRequestDto;
 import com.arcana.backend.character.secao.SecaoEquipamentoRequestDto;
@@ -35,6 +36,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -72,12 +76,16 @@ class PersonagemSecoesServiceTest {
     @Mock
     private EquipamentoCatalogoRepository equipamentoCatalogoRepository;
 
+    @Mock
+    private RolagemDeFichaRepository rolagemDeFichaRepository;
+
     private PersonagemService service;
 
     @BeforeEach
     void setUp() {
         service = new PersonagemService(personagemRepository, usuarioRepositorie, new ObjectMapper(), sessoesAtivas,
-                pacoteRepository, magiaCatalogoRepository, equipamentoCatalogoRepository);
+                pacoteRepository, magiaCatalogoRepository, equipamentoCatalogoRepository, rolagemDeFichaRepository,
+                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC));
     }
 
     private Personagem fichaCompletaDeAlice() {

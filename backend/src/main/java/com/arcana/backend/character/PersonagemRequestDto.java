@@ -1,5 +1,6 @@
 package com.arcana.backend.character;
 
+import com.arcana.backend.character.model.RolagemDeAtributos;
 import com.arcana.backend.character.model.TipoDeslocamento;
 import com.arcana.backend.character.model.TipoEquipamento;
 import com.arcana.backend.character.model.TipoJogador;
@@ -178,9 +179,42 @@ public record PersonagemRequestDto(
         Integer bonusIniciativa,
 
         @Valid
-        AparenciaDto aparencia
+        AparenciaDto aparencia,
+
+        @Size(max = 3, message = "A ficha pode guardar no máximo 3 rolagens de atributos")
+        List<@NotNull(message = "Rolagem de atributos inválida") @Valid RolagemDeAtributosDto> rolagensDeAtributos
 
 ) {
+    public record RolagemDeAtributosDto(
+            @NotNull(message = "Faltam os dados de Força")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> forca,
+
+            @NotNull(message = "Faltam os dados de Destreza")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> destreza,
+
+            @NotNull(message = "Faltam os dados de Constituição")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> constituicao,
+
+            @NotNull(message = "Faltam os dados de Inteligência")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> inteligencia,
+
+            @NotNull(message = "Faltam os dados de Sabedoria")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> sabedoria,
+
+            @NotNull(message = "Faltam os dados de Carisma")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> carisma
+    ) {
+        public RolagemDeAtributos paraModelo() {
+            return new RolagemDeAtributos(List.of(forca, destreza, constituicao, inteligencia, sabedoria, carisma));
+        }
+    }
+
     public record AparenciaDto(
             @Size(max = 30, message = "A idade não pode ter mais de 30 caracteres")
             String idade,

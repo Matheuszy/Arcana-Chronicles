@@ -175,7 +175,7 @@ class MesaServiceTest {
         Personagem personagem = personagemDoJogador(2L, TipoJogador.PLAYER);
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
         when(personagemRepository.findById(100L)).thenReturn(Optional.of(personagem));
-        when(rolagemDeFichaRepository.findTop50ByPersonagemIdOrderByCreatedAtDescIdDesc(100L)).thenReturn(List.of(
+        when(rolagemDeFichaRepository.historico(100L)).thenReturn(List.of(
                 new RolagemDeFicha(personagem, TipoRolagemFicha.VIDA, "Vida máxima +7", "1d8+2", "5", 7, AGORA)));
 
         var historico = service.buscarRolagensDeFichaDeParticipante(1L, 100L, 1L);

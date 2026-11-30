@@ -112,7 +112,7 @@ export const DEFAULT_HIT_DIE = 8;
 export const MAX_SHEET_ROLL_DICE = 20;
 export const MAX_SHEET_ROLL_MODIFIER = 20;
 
-export type SheetRollType = 'VIDA' | 'DADOS_DE_VIDA' | 'MOEDAS';
+export type SheetRollType = 'VIDA' | 'DADOS_DE_VIDA' | 'MOEDAS' | 'ATRIBUTOS';
 
 export type Coin = 'COBRE' | 'PRATA' | 'ELECTRO' | 'OURO' | 'PLATINA';
 
@@ -429,6 +429,7 @@ export interface Character {  id?: string;
   classeArmaduraTotal?: number;
   itensDoPacote?: SheetItem[];
   attributes: Attributes;
+  rolagensDeAtributos?: AttributeRollDice[];
   backstory?: string;
   /** usado pela IA para incorporar o NPC no chat da mesa */
   personalityPrompt?: string;
@@ -735,11 +736,16 @@ export function formatModifier(value: number): string {
   return value >= 0 ? `+${value}` : String(value);
 }
 
-/** Rola 4d6 e descarta o menor — método padrão D&D 5e, resultado entre 3 e 18 */
-export function rollAttribute(): number {
-  const rolls = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6) + 1);
-  rolls.sort((a, b) => a - b);
-  const sum = rolls.slice(1).reduce((a, b) => a + b, 0);
-  // Garante o range solicitado: mínimo 8, máximo 20
-  return Math.min(20, Math.max(8, sum));
+export const ATTRIBUTE_DICE_PER_ROLL = 4;
+const MIN_ROLLED_ATTRIBUTE = 8;
+
+export type AttributeRollDice = Record<keyof Attributes, number[]>;
+
+export function rollAttributeDice(): number[] {
+  return Array.from({ length: ATTRIBUTE_DICE_PER_ROLL }, () => Math.floor(Math.random() * 6) + 1);
+}
+
+export function attributeFromDice(dice: number[]): number {
+  const kept = [...dice].sort((a, b) => b - a).slice(0, ATTRIBUTE_DICE_PER_ROLL - 1);
+  return Math.max(MIN_ROLLED_ATTRIBUTE, kept.reduce((sum, die) => sum + die, 0));
 }

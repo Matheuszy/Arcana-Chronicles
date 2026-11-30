@@ -20,6 +20,7 @@ import com.arcana.backend.character.repository.EquipamentoCatalogoRepository;
 import com.arcana.backend.character.repository.MagiaCatalogoRepository;
 import com.arcana.backend.character.repository.PacoteEquipamentoRepository;
 import com.arcana.backend.character.repository.PersonagemRepository;
+import com.arcana.backend.character.repository.RolagemDeFichaRepository;
 import com.arcana.backend.character.secao.SecaoAparenciaDto;
 import com.arcana.backend.character.secao.SecaoAparenciaRequestDto;
 import com.arcana.backend.character.secao.SecaoAtributosDto;
@@ -45,6 +46,8 @@ import jakarta.transaction.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +67,8 @@ public class PersonagemService {
     private final PacoteEquipamentoRepository pacoteRepository;
     private final MagiaCatalogoRepository magiaCatalogoRepository;
     private final EquipamentoCatalogoRepository equipamentoCatalogoRepository;
+    private final RolagemDeFichaRepository rolagemDeFichaRepository;
+    private final Clock clock;
 
     public PersonagemService(PersonagemRepository personagemRepository,
                              UsuarioRepositorie usuarioRepositorie,
@@ -71,7 +76,9 @@ public class PersonagemService {
                              SessoesAtivasDeMesa sessoesAtivas,
                              PacoteEquipamentoRepository pacoteRepository,
                              MagiaCatalogoRepository magiaCatalogoRepository,
-                             EquipamentoCatalogoRepository equipamentoCatalogoRepository) {
+                             EquipamentoCatalogoRepository equipamentoCatalogoRepository,
+                             RolagemDeFichaRepository rolagemDeFichaRepository,
+                             Clock clock) {
         this.personagemRepository = personagemRepository;
         this.usuarioRepositorie = usuarioRepositorie;
         this.objectMapper = objectMapper;
@@ -79,6 +86,8 @@ public class PersonagemService {
         this.pacoteRepository = pacoteRepository;
         this.magiaCatalogoRepository = magiaCatalogoRepository;
         this.equipamentoCatalogoRepository = equipamentoCatalogoRepository;
+        this.rolagemDeFichaRepository = rolagemDeFichaRepository;
+        this.clock = clock;
     }
 
     /** Lista todos os personagens de um usuário, opcionalmente filtrados por tipo */
@@ -117,7 +126,18 @@ public class PersonagemService {
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Pacote de equipamento não encontrado: " + chave)));
         }
 
-        return PersonagemResponseDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        registrarRolagensDeAtributos(salvo, dto.rolagensDeAtributos());
+        return PersonagemResponseDto.from(salvo);
+    }
+
+    private void registrarRolagensDeAtributos(Personagem personagem,
+                                              List<PersonagemRequestDto.RolagemDeAtributosDto> rolagens) {
+        if (rolagens == null || rolagens.isEmpty()) return;
+        LocalDateTime agora = LocalDateTime.now(clock);
+        for (int i = 0; i < rolagens.size(); i++) {
+            rolagemDeFichaRepository.save(rolagens.get(i).paraModelo().registro(personagem, i + 1, agora));
+        }
     }
 
     /** Atualiza um personagem existente */
