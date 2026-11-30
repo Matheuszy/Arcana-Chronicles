@@ -1,5 +1,6 @@
 package com.arcana.backend.table.controller;
 
+import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.PersonagemResponseDto;
 import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.table.MesaRequestDto;
@@ -101,6 +102,15 @@ public class MesaController {
             @AuthenticationPrincipal Usuario usuario) {
 
         return ResponseEntity.ok(mesaService.buscarFichaDeParticipante(id, characterId, usuario.getId()));
+    }
+
+    @GetMapping("/{id}/fichas/{characterId}/foto")
+    public ResponseEntity<byte[]> buscarFotoDeParticipante(
+            @PathVariable Long id,
+            @PathVariable Long characterId,
+            @AuthenticationPrincipal Usuario usuario) {
+
+        return FotoDoPersonagemDto.comoResposta(mesaService.buscarFotoDeParticipante(id, characterId, usuario.getId()));
     }
 
     @GetMapping("/{id}/fichas/{characterId}/rolagens")

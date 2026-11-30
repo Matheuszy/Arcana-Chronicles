@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Modal from '../../components/ui/Modal';
 import SwipeTabs from '../../components/ui/SwipeTabs';
+import CharacterPhoto from '../../components/sheet/CharacterPhoto';
 import {
   ATTRIBUTE_KEYS,
   ATTRIBUTE_LABEL,
@@ -62,6 +63,7 @@ interface CharacterSheetProps {
   rollDisabledReason?: string | null;
   onCharacterUpdated?: (character: Character) => void;
   loadRollHistory?: () => Promise<SheetRoll[]>;
+  loadPhoto?: () => Promise<Blob | null>;
 }
 
 export default function CharacterSheet({
@@ -73,6 +75,7 @@ export default function CharacterSheet({
   rollDisabledReason = null,
   onCharacterUpdated,
   loadRollHistory,
+  loadPhoto,
 }: CharacterSheetProps) {
   const [lastRollId, setLastRollId] = useState<string | null>(null);
   const [tab, setTab] = useState<SheetTab>('atributos');
@@ -481,6 +484,7 @@ export default function CharacterSheet({
           {tab === 'aparencia' && (
             <>
               <h3 className="paper-title">Aparência</h3>
+              {loadPhoto && <CharacterPhoto name={character.name} load={loadPhoto} variant="paper" />}
               {appearanceFacts.length > 0 ? (
                 <dl className="paper-appearance">
                   {appearanceFacts.map(({ label, value }) => (

@@ -39,12 +39,12 @@ export async function readErrorMessage(response: Response, fallback: string): Pr
   }
 }
 
-export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function send(endpoint: string, options: RequestInit): Promise<Response> {
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
   const token = getToken();
 
   const headers = new Headers(options.headers || {});
-  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
+  if (!headers.has('Content-Type') && !(options.body instanceof FormData) && !(options.body instanceof Blob)) {
     headers.set('Content-Type', 'application/json');
   }
   if (token && !headers.has('Authorization')) {
@@ -74,9 +74,18 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
     throw new ApiError(response.status, await readErrorMessage(response, 'Não foi possível concluir a ação.'));
   }
 
+  return response;
+}
+
+export async function apiRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const response = await send(endpoint, options);
   if (response.status === 204) {
     return undefined as T;
   }
-
   return response.json();
+}
+
+export async function apiBlobRequest(endpoint: string): Promise<Blob | null> {
+  const response = await send(endpoint, {});
+  return response.status === 204 ? null : response.blob();
 }

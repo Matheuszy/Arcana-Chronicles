@@ -234,7 +234,7 @@ public class PersonagemService {
 
     // ── helpers privados ──────────────────────────────────────────────────────
 
-    private Personagem findAndValidateOwner(Long id, Long ownerId) {
+    public Personagem findAndValidateOwner(Long id, Long ownerId) {
         Personagem personagem = personagemRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Personagem não encontrado: " + id));
 

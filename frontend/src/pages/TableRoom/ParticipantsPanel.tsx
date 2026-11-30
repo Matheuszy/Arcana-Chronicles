@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useConfirm } from '../../components/ui/Confirm';
 import { tableService } from '../../services/tableService';
 import { Character } from '../../types/character';
@@ -25,6 +25,11 @@ export default function ParticipantsPanel({
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const sheetId = sheet ? String(sheet.id) : null;
+  const loadSheetPhoto = useCallback(
+    () => (sheetId ? tableService.participantSheetPhoto(tableId, sheetId) : Promise.resolve(null)),
+    [tableId, sheetId],
+  );
 
   const isOnline = (participant: TableParticipant) => onlineUserIds.includes(String(participant.userId));
   const onlineCount = participants.filter(isOnline).length;
@@ -114,6 +119,7 @@ export default function ParticipantsPanel({
           character={sheet}
           origin="Ficha de participante · somente leitura"
           onClose={() => setSheet(null)}
+          loadPhoto={loadSheetPhoto}
           loadRollHistory={
             isMaster ? () => tableService.participantSheetRolls(tableId, String(sheet.id)) : undefined
           }

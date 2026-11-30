@@ -1,6 +1,6 @@
 import { Character, SheetRoll } from '../types/character';
 import { GameTable, JoinRequest } from '../types/table';
-import { apiRequest } from './httpClient';
+import { apiBlobRequest, apiRequest } from './httpClient';
 
 const BASE_PATH = '/tables';
 
@@ -53,6 +53,10 @@ export const tableService = {
 
   participantSheetRolls(tableId: string, characterId: string): Promise<SheetRoll[]> {
     return apiRequest<SheetRoll[]>(`${BASE_PATH}/${tableId}/fichas/${characterId}/rolagens`);
+  },
+
+  participantSheetPhoto(tableId: string, characterId: string): Promise<Blob | null> {
+    return apiBlobRequest(`${BASE_PATH}/${tableId}/fichas/${characterId}/foto`);
   },
 
   changeCharacter(tableId: string, characterId?: string): Promise<GameTable> {
