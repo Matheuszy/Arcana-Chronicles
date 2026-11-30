@@ -47,7 +47,7 @@ public class MesaController {
             @AuthenticationPrincipal Usuario usuario) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mesaService.criar(dto, usuario.getId(), usuario.getUsername(), usuario.getPapel()));
+                .body(mesaService.criar(dto, usuario));
     }
 
     @PostMapping("/{id}/solicitacoes")
@@ -57,8 +57,7 @@ public class MesaController {
             @AuthenticationPrincipal Usuario usuario) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mesaService.solicitarEntrada(
-                        id, usuario.getId(), usuario.getUsername(), usuario.getPapel(), dto.characterId()));
+                .body(mesaService.solicitarEntrada(id, usuario, dto.characterId()));
     }
 
     @GetMapping("/{id}/solicitacoes/minha")

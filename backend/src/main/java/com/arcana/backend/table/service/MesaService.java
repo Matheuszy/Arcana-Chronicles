@@ -4,7 +4,6 @@ import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.PersonagemResponseDto;
 import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.character.model.Personagem;
-import com.arcana.backend.character.model.TipoJogador;
 import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.character.repository.RolagemDeFichaRepository;
 import com.arcana.backend.character.service.FotoDoPersonagemService;
@@ -27,7 +26,8 @@ import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
-import com.arcana.backend.user.model.PapelUsuario;
+import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.RegrasDePapel;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -49,6 +49,7 @@ public class MesaService {
     private final SessoesAtivasDeMesa sessoesAtivas;
     private final RolagemDeFichaRepository rolagemDeFichaRepository;
     private final FotoDoPersonagemService fotoDoPersonagemService;
+    private final RegrasDePapel regrasDePapel;
 
     public MesaService(MesaRepository mesaRepository,
                        PersonagemRepository personagemRepository,
@@ -57,7 +58,8 @@ public class MesaService {
                        ApplicationEventPublisher eventPublisher,
                        SessoesAtivasDeMesa sessoesAtivas,
                        RolagemDeFichaRepository rolagemDeFichaRepository,
-                       FotoDoPersonagemService fotoDoPersonagemService) {
+                       FotoDoPersonagemService fotoDoPersonagemService,
+                       RegrasDePapel regrasDePapel) {
         this.mesaRepository = mesaRepository;
         this.personagemRepository = personagemRepository;
         this.solicitacaoRepository = solicitacaoRepository;
@@ -66,6 +68,7 @@ public class MesaService {
         this.sessoesAtivas = sessoesAtivas;
         this.rolagemDeFichaRepository = rolagemDeFichaRepository;
         this.fotoDoPersonagemService = fotoDoPersonagemService;
+        this.regrasDePapel = regrasDePapel;
     }
 
     /** Lista todas as mesas (frontend usa GET /api/tables sem filtro) */
@@ -84,10 +87,10 @@ public class MesaService {
 
     /** Cria uma nova mesa — o mestre entra automaticamente como participante */
     @Transactional
-    public MesaResponseDto criar(MesaRequestDto dto, Long masterId, String masterName, PapelUsuario papel) {
-        if (papel != PapelUsuario.MESTRE) {
-            throw new AccessDeniedException("Apenas contas de mestre podem criar mesas.");
-        }
+    public MesaResponseDto criar(MesaRequestDto dto, Usuario mestre) {
+        regrasDePapel.exigirCriarMesa(mestre);
+        Long masterId = mestre.getId();
+        String masterName = mestre.getUsername();
 
         Mesa mesa = new Mesa();
         mesa.setName(dto.name());
@@ -129,11 +132,11 @@ public class MesaService {
 
     @Transactional
     public SolicitacaoEntradaResponseDto solicitarEntrada(
-            Long mesaId, Long userId, String displayName, PapelUsuario papel, Long characterId) {
+            Long mesaId, Usuario jogador, Long characterId) {
 
-        if (papel != PapelUsuario.JOGADOR) {
-            throw new AccessDeniedException("Contas de mestre não entram em mesas como jogador.");
-        }
+        regrasDePapel.exigirEntrarEmMesaComoJogador(jogador);
+        Long userId = jogador.getId();
+        String displayName = jogador.getUsername();
 
         Mesa mesa = findOrThrow(mesaId);
 
@@ -535,9 +538,7 @@ public class MesaService {
             throw new AccessDeniedException("Personagem não pertence a este usuário.");
         }
 
-        if (personagem.getKind() != TipoJogador.PLAYER) {
-            throw new IllegalArgumentException("Apenas personagens do tipo jogador podem entrar na mesa.");
-        }
+        regrasDePapel.exigirFichaDeJogadorNaMesa(personagem);
     }
 
     private void validarNpcProprioDoMestre(Long npcId, Long masterId) {
@@ -548,8 +549,6 @@ public class MesaService {
             throw new AccessDeniedException("NPC não pertence a este mestre.");
         }
 
-        if (personagem.getKind() == TipoJogador.PLAYER) {
-            throw new IllegalArgumentException("Apenas NPCs podem ser associados à mesa como NPC.");
-        }
+        regrasDePapel.exigirFichaDoMestreNaMesa(personagem);
     }
 }

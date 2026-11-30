@@ -18,9 +18,9 @@ import com.arcana.backend.table.model.StatusConviteMesa;
 import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.repository.ConviteMesaRepository;
 import com.arcana.backend.table.repository.MesaRepository;
-import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
+import com.arcana.backend.user.service.RegrasDePapel;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.access.AccessDeniedException;
@@ -47,6 +47,7 @@ public class ConviteMesaService {
     private final PresencaService presencaService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    private final RegrasDePapel regrasDePapel;
 
     public ConviteMesaService(ConviteMesaRepository conviteRepository,
                               MesaRepository mesaRepository,
@@ -55,7 +56,8 @@ public class ConviteMesaService {
                               AmizadeService amizadeService,
                               PresencaService presencaService,
                               ApplicationEventPublisher eventPublisher,
-                              Clock clock) {
+                              Clock clock,
+                              RegrasDePapel regrasDePapel) {
         this.conviteRepository = conviteRepository;
         this.mesaRepository = mesaRepository;
         this.usuarioRepositorie = usuarioRepositorie;
@@ -64,6 +66,7 @@ public class ConviteMesaService {
         this.presencaService = presencaService;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.regrasDePapel = regrasDePapel;
     }
 
     @Transactional
@@ -84,9 +87,7 @@ public class ConviteMesaService {
         if (!amizadeService.saoAmigos(remetenteId, convidadoId)) {
             throw new RegraDeNegocioException("Você só pode convidar amigos para a mesa.");
         }
-        if (convidado.getPapel() != PapelUsuario.JOGADOR) {
-            throw new RegraDeNegocioException("Contas de mestre não entram em mesas como jogador.");
-        }
+        regrasDePapel.exigirReceberConviteDeMesa(convidado);
         if (participaDaMesa(mesa, convidadoId)) {
             throw new RegraDeNegocioException("Este jogador já participa da mesa.");
         }
@@ -136,8 +137,7 @@ public class ConviteMesaService {
             mesaService.incluirJogadorConvidadoPeloMestre(
                     mesa.getId(), convidado.getId(), convidado.getUsername(), characterId);
         } else {
-            mesaService.solicitarEntrada(
-                    mesa.getId(), convidado.getId(), convidado.getUsername(), convidado.getPapel(), characterId);
+            mesaService.solicitarEntrada(mesa.getId(), convidado, characterId);
         }
 
         convite.decidir(StatusConviteMesa.ACEITO, agora());

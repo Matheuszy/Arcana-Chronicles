@@ -37,6 +37,10 @@ public class Usuario implements UserDetails {
     @Column(nullable = false, length = 20)
     private PapelUsuario papel = PapelUsuario.JOGADOR;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "papel_ativo", nullable = false, length = 20)
+    private PapelUsuario papelAtivo = PapelUsuario.JOGADOR;
+
     @Column(name = "codigo_amigo", nullable = false, unique = true, length = CodigoAmigo.TAMANHO)
     private String codigoAmigo;
 
@@ -58,17 +62,14 @@ public class Usuario implements UserDetails {
     public Usuario(String username, String email, String password, PapelUsuario papel) {
         this(username, email, password);
         this.papel = papel;
-    }
-
-    public boolean isMestre() {
-        return papel == PapelUsuario.MESTRE;
+        this.papelAtivo = papel;
     }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(
                 new SimpleGrantedAuthority("ROLE_USER"),
-                new SimpleGrantedAuthority("ROLE_" + papel.name()));
+                new SimpleGrantedAuthority("ROLE_" + papelAtivo.name()));
     }
 
     @Override

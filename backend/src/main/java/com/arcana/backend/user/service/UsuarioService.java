@@ -81,7 +81,7 @@ public class UsuarioService {
         }
 
         String token = tokenService.gerarToken(usuario);
-        return new LoginResponseDto(usuario.getId(), usuario.getUsername(), usuario.getEmail(), usuario.getPapel(), token);
+        return new LoginResponseDto(usuario.getId(), usuario.getUsername(), usuario.getEmail(), usuario.getPapelAtivo(), token);
     }
 
     /** Busca dados públicos do usuário por ID */
@@ -117,7 +117,7 @@ public class UsuarioService {
         }
 
         Usuario salvo = usuarioRepositorie.save(usuario);
-        return new LoginResponseDto(salvo.getId(), salvo.getUsername(), salvo.getEmail(), salvo.getPapel(),
+        return new LoginResponseDto(salvo.getId(), salvo.getUsername(), salvo.getEmail(), salvo.getPapelAtivo(),
                 tokenService.gerarToken(salvo));
     }
 

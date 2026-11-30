@@ -257,6 +257,7 @@ class UsuarioServiceTest {
         assertEquals("token-novo", resposta.token());
         assertEquals("hash-antigo", usuario.getPassword());
         assertEquals(PapelUsuario.JOGADOR, usuario.getPapel());
+        assertEquals(PapelUsuario.JOGADOR, usuario.getPapelAtivo());
         verify(passwordEncoder, never()).encode(any());
     }
 
