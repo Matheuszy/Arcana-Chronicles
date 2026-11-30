@@ -1,174 +1,195 @@
-export interface ReleaseNoteItem {
+export interface ReleaseChapter {
   title: string;
-  text: string;
+  paragraphs: string[];
 }
 
 export interface ReleaseNotes {
   version: string;
-  date: string;
+  capa: string;
   title: string;
-  intro: string;
-  news: ReleaseNoteItem[];
-  improvements: ReleaseNoteItem[];
-  fixes: ReleaseNoteItem[];
+  date: string;
+  prologue: string[];
+  chapters: ReleaseChapter[];
+  epilogue: string;
 }
 
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
     version: '1.3.0',
-    date: '2026-11-22',
+    capa: 'Grimório das Runas Esquecidas',
     title: 'O grimório',
-    intro: 'Forasteiro, os magos da guilda abriram a biblioteca. Seu grimório nunca foi tão fácil de escrever.',
-    news: [
+    date: '2026-11-22',
+    prologue: [
+      'Por séculos, as runas deste grimório dormiram no fundo da biblioteca da guilda, cobertas de poeira e de esquecimento.',
+      'Numa noite de lua nova, os magos as despertaram. Desde então, escrever magias nunca mais foi o mesmo.',
+    ],
+    chapters: [
       {
-        title: 'Catálogo de magias',
-        text: 'Comece a digitar o nome de uma magia ou truque e o app sugere as do SRD 5.1. Escolha uma e todos os campos são preenchidos na hora. As magias das classes da sua ficha aparecem primeiro.',
+        title: 'O catálogo desperto',
+        paragraphs: [
+          'Comece a escrever o nome de uma magia ou de um truque, e o grimório sussurra as do SRD 5.1. Escolha uma, e todos os campos se preenchem na hora.',
+          'As magias das classes da sua ficha são as primeiras a responder ao chamado.',
+        ],
       },
       {
-        title: 'Cada coisa no seu lugar',
-        text: 'Escola, tempo de conjuração, alcance, componentes, material, duração, concentração, ritual, níveis superiores e classes agora têm campo próprio na ficha, também na mesa.',
+        title: 'Cada runa em seu lugar',
+        paragraphs: [
+          'Escola, tempo de conjuração, alcance, componentes, material, duração, concentração, ritual, níveis superiores e classes ganharam, cada um, o seu próprio campo na ficha.',
+          'E assim permanecem também na mesa, diante de todos.',
+        ],
       },
       {
-        title: 'Sua versão da magia',
-        text: 'Todos os campos podem ser editados, antes e depois de salvar. A mudança fica só na sua ficha, a magia ganha o selo "Editada" e dá para restaurar o original quando quiser.',
+        title: 'Sua própria versão',
+        paragraphs: [
+          'Todos os campos podem ser reescritos, antes e depois de salvar. A mudança fica só na sua ficha: a magia recebe o selo "Editada", e o texto original pode ser restaurado quando você quiser.',
+        ],
+      },
+      {
+        title: 'Habilidades em fileiras',
+        paragraphs: [
+          'Habilidades de classe e de subclasse, habilidades de raça e talentos deixaram de ser um bloco de texto e viraram listas, como os itens da mochila.',
+          'Cada uma tem nome e uma descrição de até 1000 caracteres.',
+        ],
+      },
+      {
+        title: 'A língua antiga',
+        paragraphs: [
+          'As magias do catálogo chegam em inglês, como foram escritas no SRD original.',
+          'As magias que você já tinha anotado continuam exatamente como estavam.',
+        ],
+      },
+      {
+        title: 'Tinta mais escura',
+        paragraphs: [
+          'Os escribas trocaram a tinta: textos que mal se viam ficaram mais legíveis.',
+          'E as quebras de linha que você escreve agora aparecem na ficha, como devem.',
+        ],
       },
     ],
-    improvements: [
-      {
-        title: 'Habilidades em lista',
-        text: 'Habilidades de classe e subclasse, habilidades de raça e talentos viraram listas, como os itens. Cada um tem nome e uma descrição de até 1000 caracteres.',
-      },
-      {
-        title: 'Textos do catálogo',
-        text: 'As magias do catálogo vêm em inglês, como no SRD original. Magias que você já tinha continuam do jeito que estavam.',
-      },
-    ],
-    fixes: [
-      {
-        title: 'Leitura',
-        text: 'Textos com pouco contraste ficaram mais legíveis, e as quebras de linha que você escreve agora aparecem na ficha.',
-      },
-    ],
+    epilogue: 'Feche o grimório com cuidado. As runas continuam acesas, à espera do próximo feitiço.',
   },
   {
     version: '1.2.0',
-    date: '2026-11-10',
+    capa: 'Crônica da Muralha de Ferro',
     title: 'Mesa de guerra',
-    intro: 'Forasteiro, a mesa ficou mais perigosa e mais divertida. Afie a espada e confira.',
-    news: [
+    date: '2026-11-10',
+    prologue: [
+      'Diante da Muralha de Ferro, as batalhas nunca acontecem uma de cada vez.',
+      'Esta crônica registra como a mesa de guerra da guilda aprendeu a domar o caos, golpe a golpe.',
+    ],
+    chapters: [
       {
-        title: 'Vários combates ao mesmo tempo',
-        text: 'O mestre conduz mais de uma luta na mesma mesa, cada uma com o seu nome. Você acompanha a sua em destaque e vê um resumo das outras.',
+        title: 'Muitas frentes',
+        paragraphs: [
+          'O mestre agora conduz mais de uma luta na mesma mesa, cada uma com o seu nome. Quem luta acompanha a própria batalha em destaque e vê um resumo das outras frentes.',
+          'Quando chega o seu turno, um aviso surge no meio da tela e o celular vibra. Ninguém mais perde a vez por distração.',
+        ],
       },
       {
-        title: 'Aviso de sua vez',
-        text: 'Quando chega o seu turno, um aviso aparece no meio da tela e o celular vibra.',
+        title: 'Reforços e sombras',
+        paragraphs: [
+          'Quem chega atrasado ainda pode entrar na luta: rola a iniciativa ao fim do turno atual, e toda a mesa lê "Fulano entrou na partida".',
+          'O mestre, por sua vez, aprendeu a esconder criaturas na ordem de iniciativa. Na vez delas, os jogadores só veem "Turno do mestre"… até que a sombra se revele.',
+        ],
       },
       {
-        title: 'Chegou reforço',
-        text: 'Dá para entrar numa luta que já começou. Você rola a iniciativa ao fim do turno atual e toda a mesa vê "Fulano entrou na partida".',
+        title: 'O golpe fora de hora',
+        paragraphs: [
+          'Uma vez por rodada, fora do próprio turno, cada combatente pode reagir, como num ataque de oportunidade.',
+          'A rolagem aparece no chat marcada como reação, e ela volta no início do seu próximo turno.',
+        ],
       },
       {
-        title: 'Monstros ocultos',
-        text: 'O mestre pode esconder criaturas na ordem de iniciativa. Na vez delas, você só vê "Turno do mestre"… até ela se revelar.',
+        title: 'Desafios diante de todos',
+        paragraphs: [
+          'Todo desafio agora é anunciado para a mesa inteira, mas a CD fica em segredo para quem só assiste.',
+          'E o resultado só vale depois que quem desafiou confirma, para dar tempo de os dados de ajuda chegarem.',
+        ],
       },
       {
-        title: 'Reações',
-        text: 'Uma por rodada, fora do seu turno, como um ataque de oportunidade. As rolagens aparecem no chat marcadas como reação, e ela volta no início do seu próximo turno.',
+        title: 'Mãos amigas, mãos traiçoeiras',
+        paragraphs: [
+          'No teste de outro jogador, você pode dar um dado bônus, um dado de penalidade, vantagem ou desvantagem. Em combate, isso gasta a sua reação.',
+          'E quem recebe uma ajuda tem o direito de recusá-la.',
+        ],
       },
       {
-        title: 'Desafios para a mesa inteira',
-        text: 'Todo desafio é anunciado para todos. A CD fica em segredo para quem só assiste.',
-      },
-      {
-        title: 'Ajudas e atrapalhos',
-        text: 'Dê um dado bônus, um dado de penalidade, vantagem ou desvantagem no teste de outro jogador. Em combate, isso gasta a sua reação. Quem recebe pode recusar uma ajuda.',
+        title: 'Ordem de batalha',
+        paragraphs: [
+          'A iniciativa passou a somar a Destreza e o novo bônus de iniciativa da ficha, para talentos como Alerta.',
+          'A lista de combatentes ficou mais fácil de ler no celular, e os campos de nível, dado de vida e dados disponíveis da ficha finalmente se alinharam.',
+        ],
       },
     ],
-    improvements: [
-      {
-        title: 'Iniciativa pela ficha',
-        text: 'A iniciativa soma a Destreza e o novo bônus de iniciativa da ficha, para talentos como Alerta.',
-      },
-      {
-        title: 'Resultado confirmado',
-        text: 'O resultado do desafio só vale depois que quem desafiou confirma, para dar tempo de chegarem os dados de ajuda.',
-      },
-      {
-        title: 'Lista de combate mais legível',
-        text: 'A lista de jogadores do combate ficou mais fácil de ler no celular.',
-      },
-    ],
-    fixes: [
-      {
-        title: 'Ficha',
-        text: 'Os campos de nível, dado de vida e dados disponíveis da ficha agora ficam alinhados.',
-      },
-    ],
+    epilogue: 'A muralha segue de pé, e as batalhas continuam. Que seus dados rolem alto.',
   },
   {
     version: '1.1.0',
-    date: '2026-11-08',
+    capa: 'Diário do Viajante de Pedra',
     title: 'A ficha completa',
-    intro:
-      'Forasteiro, a ficha do seu personagem ganhou tudo o que faltava para a jornada. Puxe uma cadeira e confira as novidades.',
-    news: [
+    date: '2026-11-08',
+    prologue: [
+      'Este diário pertenceu a um viajante que atravessou o reino com nada além de uma folha de papel e muita coragem.',
+      'Um dia, os escribas da Guilda Arcana lhe deram uma ficha à altura da jornada. Estas páginas contam o que mudou.',
+    ],
+    chapters: [
       {
-        title: 'Ficha em abas',
-        text: 'Personagem, Atributos, Habilidades, Equipamento, Magias e Rolagens, cada coisa no seu lugar. No celular, é só deslizar para o lado. Cada aba carrega só o que precisa, então a ficha abre mais rápido.',
+        title: 'Seis portas',
+        paragraphs: [
+          'A ficha deixou de ser um pergaminho sem fim e ganhou seis portas: Personagem, Atributos, Habilidades, Equipamento, Magias e Rolagens. No celular, basta deslizar o dedo para passar de uma à outra.',
+          'Cada porta só se abre quando você bate nela, por isso a ficha carrega mais depressa.',
+        ],
       },
       {
-        title: 'Inspiração e testes contra a morte',
-        text: 'Marque quando o mestre te der inspiração e acompanhe os sucessos e as falhas contra a morte, com um botão para limpar tudo de uma vez.',
+        title: 'Entre a vida e a morte',
+        paragraphs: [
+          'Quando o mestre concede inspiração, agora há onde marcá-la.',
+          'E se o viajante cair, os sucessos e as falhas contra a morte ficam anotados, até que um único botão apague tudo e ele se levante outra vez.',
+        ],
       },
       {
-        title: 'Idiomas e proficiências',
-        text: 'Anote os idiomas que o seu personagem fala, com sugestões dos mais comuns, e as proficiências em ferramentas, armas e armaduras.',
+        title: 'Línguas, ofícios e passado',
+        paragraphs: [
+          'O viajante anota os idiomas que fala, com sugestões dos mais comuns, e as ferramentas, armas e armaduras que domina.',
+          'Seu passado também ganhou lugar: antecedente, traços de personalidade, ideais, vínculos e defeitos, cada um no seu canto da ficha.',
+        ],
       },
       {
-        title: 'Antecedente e personalidade',
-        text: 'Antecedente, traços de personalidade, ideais, vínculos e defeitos ganharam espaço próprio na ficha.',
+        title: 'Olhos atentos, caminhos novos',
+        paragraphs: [
+          'A ficha passou a calcular sozinha a percepção passiva: 10, mais o modificador de Sabedoria, mais o bônus de proficiência.',
+          'E os caminhos se multiplicaram: voo, natação, escalada, escavação e bônus de caminhada, com a origem de cada um e a marca de temporário.',
+        ],
       },
       {
-        title: 'Percepção passiva automática',
-        text: 'A ficha calcula sozinha: 10 + modificador de Sabedoria + bônus de proficiência.',
+        title: 'O sangue e o ouro',
+        paragraphs: [
+          'Cada classe trouxe o seu dado de vida. Ao subir de nível, o viajante rola a vida; para se recuperar, gasta dados de vida. Na mesa, a rolagem aparece no chat.',
+          'A bolsa guarda cobre, prata, electro, ouro e platina. As moedas iniciais são roladas uma única vez, fora da mesa; depois, ele soma o que o mestre narrar.',
+        ],
       },
       {
-        title: 'Outros deslocamentos',
-        text: 'Voo, natação, escalada, escavação e bônus de caminhada, com a origem e a marcação de temporário.',
+        title: 'A mochila e o escudo',
+        paragraphs: [
+          'Para partir depressa, basta escolher um dos sete pacotes clássicos, como o do Explorador ou o do Sacerdote, e os itens entram direto na ficha.',
+          'Se uma magia de proteção ou um item encantado reforçar a defesa, o bônus é somado à CA ali mesmo, durante a mesa.',
+        ],
       },
       {
-        title: 'Dados de vida',
-        text: 'Cada classe tem o seu dado de vida. Role a vida ao subir de nível e gaste dados de vida para se recuperar. Na mesa, a rolagem aparece no chat.',
+        title: 'A memória dos dados',
+        paragraphs: [
+          'As 50 rolagens mais recentes de cada ficha ficam guardadas, e o mestre da mesa pode consultá-las.',
+          'Na criação da ficha, os seis atributos podem ser rolados até três vezes. Depois, o viajante fica com o resultado ou ajusta à mão.',
+        ],
       },
       {
-        title: 'Bolsa de moedas',
-        text: 'Cobre, prata, electro, ouro e platina. As moedas iniciais são roladas uma única vez, fora da mesa. Durante a aventura, você acrescenta o que o mestre narrar.',
-      },
-      {
-        title: 'Pacotes de equipamento',
-        text: 'Escolha um dos sete pacotes clássicos, como o do Explorador ou o do Sacerdote, e os itens entram direto na ficha.',
-      },
-      {
-        title: 'CA adicional',
-        text: 'Magia de proteção ou item encantado? Some o bônus à sua CA direto na mesa.',
-      },
-      {
-        title: 'Histórico de rolagens',
-        text: 'As 50 rolagens mais recentes da ficha ficam guardadas, e o mestre da mesa pode consultá-las.',
+        title: 'Companheiros de estrada',
+        paragraphs: [
+          'Por fim, a lista de amigos ficou mais fácil de ler na tela pequena, para que nenhum companheiro se perca pelo caminho.',
+        ],
       },
     ],
-    improvements: [
-      {
-        title: 'Rolagem de atributos',
-        text: 'Na criação da ficha, você tem três tentativas para rolar os seis atributos. Depois, fique com o resultado ou ajuste à mão.',
-      },
-      {
-        title: 'Amigos no celular',
-        text: 'A lista de amigos ficou mais fácil de ler na tela pequena.',
-      },
-    ],
-    fixes: [],
+    epilogue: 'Assim termina este volume. O viajante seguiu viagem, e a guilda continuou escrevendo.',
   },
 ];
 
