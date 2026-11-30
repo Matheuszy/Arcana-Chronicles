@@ -1,5 +1,6 @@
 package com.arcana.backend.chat.sessao;
 
+import com.arcana.backend.chat.AutenticacaoHandshakeInterceptor;
 import com.arcana.backend.chat.combate.CombateDaMesa;
 import com.arcana.backend.chat.desafio.DesafiosDaMesa;
 import com.arcana.backend.chat.model.Canal;
@@ -108,6 +109,21 @@ public class MesaAtiva {
 
     synchronized boolean vazia() {
         return conexoes.isEmpty();
+    }
+
+    public synchronized boolean renomearUsuario(Long userId, String novoNome) {
+        boolean renomeado = false;
+        for (Map.Entry<String, Conexao> entrada : conexoes.entrySet()) {
+            Conexao conexao = entrada.getValue();
+            AcessoMesaDto acesso = conexao.acesso();
+            if (!acesso.userId().equals(userId)) continue;
+            AcessoMesaDto novoAcesso = new AcessoMesaDto(
+                    acesso.mesaId(), acesso.userId(), novoNome, acesso.role(), acesso.statusMesa());
+            entrada.setValue(new Conexao(conexao.sessao(), novoAcesso));
+            conexao.sessao().getAttributes().put(AutenticacaoHandshakeInterceptor.ATRIBUTO_ACESSO, novoAcesso);
+            renomeado = true;
+        }
+        return renomeado;
     }
 
     public synchronized boolean usuarioConectado(Long userId) {

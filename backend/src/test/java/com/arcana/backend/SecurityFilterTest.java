@@ -59,8 +59,8 @@ class SecurityFilterTest {
         Usuario usuario = new Usuario("aragorn", "aragorn@arcana.com", "pass");
 
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
-        when(tokenService.validarToken(token)).thenReturn("aragorn");
-        when(usuarioRepositorie.findByUsername("aragorn")).thenReturn(Optional.of(usuario));
+        when(tokenService.validarToken(token)).thenReturn(7L);
+        when(usuarioRepositorie.findById(7L)).thenReturn(Optional.of(usuario));
 
         securityFilter.doFilter(request, response, filterChain);
 

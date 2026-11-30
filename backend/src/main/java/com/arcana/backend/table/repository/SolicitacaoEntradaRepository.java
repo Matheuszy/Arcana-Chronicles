@@ -22,4 +22,6 @@ public interface SolicitacaoEntradaRepository extends JpaRepository<SolicitacaoE
     Optional<SolicitacaoEntrada> findFirstByMesaIdAndUserIdOrderByCreatedAtDesc(Long mesaId, Long userId);
 
     List<SolicitacaoEntrada> findByMesaIdAndStatusOrderByCreatedAtAsc(Long mesaId, StatusSolicitacao status);
+
+    List<SolicitacaoEntrada> findByUserIdAndStatus(Long userId, StatusSolicitacao status);
 }

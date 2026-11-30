@@ -30,17 +30,21 @@ import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
+import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.service.RegrasDePapel;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class MesaService {
@@ -451,6 +455,31 @@ public class MesaService {
 
         mesa.getNpcIds().remove(npcId);
         return MesaResponseDto.from(mesaRepository.save(mesa));
+    }
+
+    @EventListener
+    @Transactional
+    public void aoRenomearUsuario(UsuarioRenomeadoEvent evento) {
+        Long usuarioId = evento.usuarioId();
+        Set<Mesa> alteradas = new LinkedHashSet<>();
+        for (Mesa mesa : mesaRepository.findByMasterId(usuarioId)) {
+            mesa.setMasterName(evento.novoNome());
+            alteradas.add(mesa);
+        }
+        for (Mesa mesa : mesaRepository.findByParticipantsUserId(usuarioId)) {
+            mesa.getParticipants().stream()
+                    .filter(participante -> participante.getUserId().equals(usuarioId))
+                    .forEach(participante -> participante.setDisplayName(evento.novoNome()));
+            alteradas.add(mesa);
+        }
+        for (Mesa mesa : alteradas) {
+            mesaRepository.save(mesa);
+            eventPublisher.publishEvent(new ParticipantesAlteradosEvent(mesa.getId()));
+        }
+        List<SolicitacaoEntrada> pendentes =
+                solicitacaoRepository.findByUserIdAndStatus(usuarioId, StatusSolicitacao.PENDENTE);
+        pendentes.forEach(solicitacao -> solicitacao.setDisplayName(evento.novoNome()));
+        solicitacaoRepository.saveAll(pendentes);
     }
 
     @Transactional

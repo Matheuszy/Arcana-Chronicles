@@ -27,6 +27,7 @@ import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
 import com.arcana.backend.table.service.MesaService;
+import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.service.RegrasDePapel;
@@ -409,6 +410,31 @@ class MesaServiceTest {
         assertThrows(AccessDeniedException.class,
                 () -> service.incluirJogadorConvidadoPeloMestre(1L, 2L, "joao", 100L));
         verify(mesaRepository, never()).save(any());
+    }
+
+    @Test
+    void deveSincronizarONomeDoUsuarioRenomeadoNasMesasENasSolicitacoesPendentes() {
+        Mesa mesaDoMestre = mesaAbertaDoMestre(1L);
+        mesaDoMestre.setMasterName("gandalf");
+        mesaDoMestre.getParticipants().add(new Participante(1L, "gandalf", "MESTRE", null));
+        Mesa mesaComoJogador = mesaAbertaDoMestre(5L);
+        mesaComoJogador.setId(2L);
+        mesaComoJogador.getParticipants().add(new Participante(5L, "saruman", "MESTRE", null));
+        mesaComoJogador.getParticipants().add(new Participante(1L, "gandalf", "JOGADOR", 100L));
+        SolicitacaoEntrada pendente = new SolicitacaoEntrada(3L, 1L, "gandalf", 100L);
+        when(mesaRepository.findByMasterId(1L)).thenReturn(List.of(mesaDoMestre));
+        when(mesaRepository.findByParticipantsUserId(1L)).thenReturn(List.of(mesaDoMestre, mesaComoJogador));
+        when(solicitacaoRepository.findByUserIdAndStatus(1L, StatusSolicitacao.PENDENTE)).thenReturn(List.of(pendente));
+
+        service.aoRenomearUsuario(new UsuarioRenomeadoEvent(1L, "gandalf", "mithrandir"));
+
+        assertEquals("mithrandir", mesaDoMestre.getMasterName());
+        assertEquals("mithrandir", mesaDoMestre.getParticipants().get(0).getDisplayName());
+        assertEquals("saruman", mesaComoJogador.getParticipants().get(0).getDisplayName());
+        assertEquals("mithrandir", mesaComoJogador.getParticipants().get(1).getDisplayName());
+        assertEquals("mithrandir", pendente.getDisplayName());
+        assertEquals(List.of(new ParticipantesAlteradosEvent(1L), new ParticipantesAlteradosEvent(2L)),
+                eventosPublicados.stream().filter(ParticipantesAlteradosEvent.class::isInstance).toList());
     }
 
     private Mesa mesaAbertaDoMestre(Long masterId) {

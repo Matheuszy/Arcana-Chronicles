@@ -45,7 +45,7 @@ public class TokenService {
         }
     }
 
-    public String validarToken(String token) {
+    public Long validarToken(String token) {
         if (token == null || token.isBlank()) {
             return null;
         }
@@ -55,7 +55,8 @@ public class TokenService {
                     .withIssuer("arcana-backend")
                     .build()
                     .verify(token)
-                    .getSubject();
+                    .getClaim("id")
+                    .asLong();
         } catch (JWTVerificationException exception) {
             return null;
         }

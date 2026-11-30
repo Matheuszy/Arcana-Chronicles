@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 
 export type UserRole = 'MESTRE' | 'JOGADOR' | null;
 
@@ -40,6 +40,16 @@ const SessionContext = createContext<SessionContextValue | undefined>(undefined)
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<StoredSession>(loadInitial);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY || event.newValue === null) return;
+      const next = loadInitial();
+      setState((current) => (current.userId !== null && current.userId === next.userId ? next : current));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const chooseRole = (role: UserRole, displayName: string, userId?: number | null, token?: string | null) => {
     const next: StoredSession = {

@@ -44,14 +44,12 @@ class TokenServiceTest {
         assertNotNull(token);
         assertFalse(token.isBlank());
 
-        String subject = tokenService.validarToken(token);
-        assertEquals("gandalf", subject);
+        assertEquals(10L, tokenService.validarToken(token));
     }
 
     @Test
     void deveRetornarNullParaTokenInvalido() {
-        String subject = tokenService.validarToken("token-totalmente-invalido");
-        assertNull(subject);
+        assertNull(tokenService.validarToken("token-totalmente-invalido"));
     }
 
     @Test
