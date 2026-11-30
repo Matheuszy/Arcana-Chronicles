@@ -11,7 +11,6 @@ import com.arcana.backend.user.dto.request.LoginRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
 import com.arcana.backend.user.dto.response.LoginResponseDto;
 import com.arcana.backend.user.dto.response.UsuarioResponseDto;
-import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
 import org.springframework.security.access.AccessDeniedException;
@@ -55,8 +54,8 @@ public class UsuarioService {
         if (usuarioRepositorie.findByUsernameIgnoreCase(dto.username()).isPresent()) {
             throw usuarioJaExiste(dto.username());
         }
-        if (usuarioRepositorie.findByEmailIgnoreCaseAndPapel(dto.email(), dto.papel()).isPresent()) {
-            throw emailJaUsadoNoPapel(dto.papel());
+        if (usuarioRepositorie.existsByEmailIgnoreCase(dto.email())) {
+            throw emailJaUsado();
         }
 
         String encodedPassword = passwordEncoder.encode(dto.password());
@@ -80,8 +79,7 @@ public class UsuarioService {
             throw new CredenciaisInvalidasException("Usuário ou senha inválidos.");
         }
 
-        String token = tokenService.gerarToken(usuario);
-        return new LoginResponseDto(usuario.getId(), usuario.getUsername(), usuario.getEmail(), usuario.getPapelAtivo(), token);
+        return respostaDeLogin(usuario);
     }
 
     /** Busca dados públicos do usuário por ID */
@@ -104,11 +102,9 @@ public class UsuarioService {
                 .ifPresent(outro -> {
                     throw usuarioJaExiste(dto.username());
                 });
-        usuarioRepositorie.findByEmailIgnoreCaseAndPapel(dto.email(), usuario.getPapel())
-                .filter(outro -> !outro.getId().equals(id))
-                .ifPresent(outro -> {
-                    throw emailJaUsadoNoPapel(usuario.getPapel());
-                });
+        if (!dto.email().equalsIgnoreCase(usuario.getEmail()) && usuarioRepositorie.existsByEmailIgnoreCase(dto.email())) {
+            throw emailJaUsado();
+        }
 
         usuario.setUsername(dto.username());
         usuario.setEmail(dto.email());
@@ -116,9 +112,15 @@ public class UsuarioService {
             usuario.setPassword(passwordEncoder.encode(dto.password()));
         }
 
-        Usuario salvo = usuarioRepositorie.save(usuario);
-        return new LoginResponseDto(salvo.getId(), salvo.getUsername(), salvo.getEmail(), salvo.getPapelAtivo(),
-                tokenService.gerarToken(salvo));
+        return respostaDeLogin(usuarioRepositorie.save(usuario));
+    }
+
+    private LoginResponseDto respostaDeLogin(Usuario usuario) {
+        boolean unificacaoPendente = usuarioRepositorie
+                .findFirstByEmailIgnoreCaseAndIdNot(usuario.getEmail(), usuario.getId())
+                .isPresent();
+        return new LoginResponseDto(usuario.getId(), usuario.getUsername(), usuario.getEmail(),
+                usuario.getPapelAtivo(), tokenService.gerarToken(usuario), unificacaoPendente);
     }
 
     /** Remove o usuário e todos os seus personagens (cascade) */
@@ -156,10 +158,8 @@ public class UsuarioService {
         return new RegraDeNegocioException("O usuário \"" + username + "\" já existe. Escolha outro nome.");
     }
 
-    private RegraDeNegocioException emailJaUsadoNoPapel(PapelUsuario papel) {
-        String conta = papel == PapelUsuario.MESTRE ? "mestre" : "jogador";
-        return new RegraDeNegocioException("Este email já tem uma conta de " + conta
-                + ". Cada email pode ter uma conta de mestre e uma de jogador.");
+    private RegraDeNegocioException emailJaUsado() {
+        return new RegraDeNegocioException("Este email já está em uso por outra conta.");
     }
 
     private void validarDonoDoRecurso(Long id, Long usuarioAutenticadoId) {

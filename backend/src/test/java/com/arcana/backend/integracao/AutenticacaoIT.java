@@ -199,7 +199,7 @@ class AutenticacaoIT extends IntegracaoTest {
     }
 
     @Test
-    void devePermitirUmaContaDeMestreEUmaDeJogadorPorEmailAteUmaSerExcluida() throws Exception {
+    void deveAceitarUmaUnicaContaPorEmailAteElaSerExcluida() throws Exception {
         String email = nomeUnico("dono") + "@arcana.test";
         Map<String, String> jogador = Map.of("username", nomeUnico("jogador"), "email", email,
                 "password", "senha-secreta", "papel", "JOGADOR");
@@ -207,12 +207,8 @@ class AutenticacaoIT extends IntegracaoTest {
         postComo(null, "/api/users/register", jogador).andExpect(status().isCreated());
         postComo(null, "/api/users/register", Map.of("username", nomeUnico("mestre"), "email", email.toUpperCase(),
                 "password", "senha-secreta", "papel", "MESTRE"))
-                .andExpect(status().isCreated());
-        postComo(null, "/api/users/register", Map.of("username", nomeUnico("segundo"), "email", email,
-                "password", "senha-secreta", "papel", "JOGADOR"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value(
-                        "Este email já tem uma conta de jogador. Cada email pode ter uma conta de mestre e uma de jogador."));
+                .andExpect(jsonPath("$.message").value("Este email já está em uso por outra conta."));
 
         JsonNode login = corpo(postComo(null, "/api/users/login", Map.of(
                 "username", jogador.get("username"), "password", "senha-secreta")).andExpect(status().isOk()));

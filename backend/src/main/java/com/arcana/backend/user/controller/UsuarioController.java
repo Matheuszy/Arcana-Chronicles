@@ -2,10 +2,13 @@ package com.arcana.backend.user.controller;
 
 import com.arcana.backend.user.dto.request.AtualizarUsuarioRequestDto;
 import com.arcana.backend.user.dto.request.LoginRequestDto;
+import com.arcana.backend.user.dto.request.UnificarContasRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
 import com.arcana.backend.user.dto.response.LoginResponseDto;
+import com.arcana.backend.user.dto.response.UnificacaoPendenteDto;
 import com.arcana.backend.user.dto.response.UsuarioResponseDto;
 import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.UnificacaoDeContasService;
 import com.arcana.backend.user.service.UsuarioService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,9 +21,11 @@ import org.springframework.web.bind.annotation.*;
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
+    private final UnificacaoDeContasService unificacaoDeContasService;
 
-    public UsuarioController(UsuarioService usuarioService) {
+    public UsuarioController(UsuarioService usuarioService, UnificacaoDeContasService unificacaoDeContasService) {
         this.usuarioService = usuarioService;
+        this.unificacaoDeContasService = unificacaoDeContasService;
     }
 
     /** POST /api/users/register — cadastro */
@@ -38,6 +43,23 @@ public class UsuarioController {
             @RequestBody @Valid LoginRequestDto dto) {
 
         return ResponseEntity.ok(usuarioService.login(dto));
+    }
+
+    @GetMapping("/unificacao")
+    public ResponseEntity<UnificacaoPendenteDto> buscarUnificacaoPendente(
+            @AuthenticationPrincipal Usuario usuarioAutenticado) {
+
+        return unificacaoDeContasService.buscarPendente(usuarioAutenticado.getId())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PostMapping("/unificacao")
+    public ResponseEntity<LoginResponseDto> unificar(
+            @RequestBody @Valid UnificarContasRequestDto dto,
+            @AuthenticationPrincipal Usuario usuarioAutenticado) {
+
+        return ResponseEntity.ok(unificacaoDeContasService.unificar(usuarioAutenticado.getId(), dto));
     }
 
     /** GET /api/users/{id} — perfil */

@@ -48,7 +48,7 @@ export default function Login() {
       }
       const res = await authService.login(username.trim(), password);
       chooseRole(res.papel, res.username, res.id, res.token);
-      navigate('/mesas');
+      navigate(res.unificacaoPendente ? '/conta/unificar' : '/mesas');
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Erro ao conectar com o servidor.');
     } finally {
@@ -105,7 +105,7 @@ export default function Login() {
                 aria-describedby="emailHint"
               />
               <p id="emailHint" className="role-hint">
-                Cada e-mail pode ter uma conta de mestre e uma de jogador.
+                Cada e-mail pode ter uma única conta.
               </p>
             </div>
           )}

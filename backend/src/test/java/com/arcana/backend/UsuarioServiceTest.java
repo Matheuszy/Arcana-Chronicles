@@ -244,7 +244,7 @@ class UsuarioServiceTest {
         Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
         when(repository.findById(1L)).thenReturn(Optional.of(usuario));
         when(repository.findByUsernameIgnoreCase("joao2")).thenReturn(Optional.empty());
-        when(repository.findByEmailIgnoreCaseAndPapel("novo@arcana.com", PapelUsuario.JOGADOR)).thenReturn(Optional.empty());
+        when(repository.existsByEmailIgnoreCase("novo@arcana.com")).thenReturn(false);
         when(repository.save(usuario)).thenReturn(usuario);
 
         when(tokenService.gerarToken(usuario)).thenReturn("token-novo");
@@ -266,7 +266,6 @@ class UsuarioServiceTest {
         Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
         when(repository.findById(1L)).thenReturn(Optional.of(usuario));
         when(repository.findByUsernameIgnoreCase("joao")).thenReturn(Optional.of(usuario));
-        when(repository.findByEmailIgnoreCaseAndPapel("joao@arcana.com", PapelUsuario.JOGADOR)).thenReturn(Optional.of(usuario));
         when(passwordEncoder.encode("segredo1")).thenReturn("hash-novo");
         when(repository.save(usuario)).thenReturn(usuario);
 
@@ -282,7 +281,7 @@ class UsuarioServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(usuario));
         when(repository.findByUsernameIgnoreCase("maria")).thenReturn(Optional.of(outro));
         when(repository.findByUsernameIgnoreCase("joao")).thenReturn(Optional.of(usuario));
-        when(repository.findByEmailIgnoreCaseAndPapel("maria@arcana.com", PapelUsuario.JOGADOR)).thenReturn(Optional.of(outro));
+        when(repository.existsByEmailIgnoreCase("maria@arcana.com")).thenReturn(true);
 
         assertThrows(RegraDeNegocioException.class, () -> service.atualizar(1L,
                 new AtualizarUsuarioRequestDto("maria", "joao@arcana.com", null), 1L));
@@ -292,31 +291,31 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void devePermitirOMesmoEmailEmUmaContaDeMestreEOutraDeJogador() {
-        when(repository.findByUsernameIgnoreCase("joao_mestre")).thenReturn(Optional.empty());
-        when(repository.findByEmailIgnoreCaseAndPapel("joao@arcana.com", PapelUsuario.MESTRE)).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("123456")).thenReturn("hash");
-        when(repository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    void deveRecusarNovaContaComEmailJaUsadoPorContaDeQualquerPapel() {
+        when(repository.findByUsernameIgnoreCase("gandalf2")).thenReturn(Optional.empty());
+        when(repository.existsByEmailIgnoreCase("gandalf@arcana.com")).thenReturn(true);
 
-        UsuarioResponseDto criado = service.criar(
-                new UsuarioRequestDto("joao_mestre", "joao@arcana.com", "123456", PapelUsuario.MESTRE));
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.criar(
+                new UsuarioRequestDto("gandalf2", "Gandalf@Arcana.com", "123456", PapelUsuario.JOGADOR)));
 
-        assertEquals("joao@arcana.com", criado.email());
-        assertEquals(PapelUsuario.MESTRE, criado.papel());
+        assertEquals("Este email já está em uso por outra conta.", erro.getMessage());
+        verify(repository, never()).save(any());
     }
 
     @Test
-    void deveRecusarSegundaContaDoMesmoPapelNoEmailExplicandoOLimite() {
-        when(repository.findByUsernameIgnoreCase("gandalf2")).thenReturn(Optional.empty());
-        when(repository.findByEmailIgnoreCaseAndPapel("gandalf@arcana.com", PapelUsuario.MESTRE))
-                .thenReturn(Optional.of(usuarioComId(1L, "gandalf", "gandalf@arcana.com")));
+    void devePermitirQueUmaContaComParAtualizeOsDadosMantendoOEmailCompartilhado() {
+        Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(repository.findByUsernameIgnoreCase("joao")).thenReturn(Optional.of(usuario));
+        when(repository.save(usuario)).thenReturn(usuario);
+        when(repository.findFirstByEmailIgnoreCaseAndIdNot("joao@arcana.com", 1L))
+                .thenReturn(Optional.of(usuarioComId(2L, "joao_mestre", "joao@arcana.com")));
 
-        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.criar(
-                new UsuarioRequestDto("gandalf2", "Gandalf@Arcana.com", "123456", PapelUsuario.MESTRE)));
+        LoginResponseDto resposta = service.atualizar(1L,
+                new AtualizarUsuarioRequestDto("joao", "joao@arcana.com", null), 1L);
 
-        assertEquals("Este email já tem uma conta de mestre. Cada email pode ter uma conta de mestre e uma de jogador.",
-                erro.getMessage());
-        verify(repository, never()).save(any());
+        assertTrue(resposta.unificacaoPendente());
+        verify(repository, never()).existsByEmailIgnoreCase(any());
     }
 
     @Test
@@ -334,8 +333,7 @@ class UsuarioServiceTest {
     @Test
     void deveRecusarCadastroComEmailJaUsado() {
         when(repository.findByUsernameIgnoreCase("novo")).thenReturn(Optional.empty());
-        when(repository.findByEmailIgnoreCaseAndPapel("joao@arcana.com", PapelUsuario.JOGADOR))
-                .thenReturn(Optional.of(usuarioComId(1L, "joao", "joao@arcana.com")));
+        when(repository.existsByEmailIgnoreCase("joao@arcana.com")).thenReturn(true);
 
         assertThrows(RegraDeNegocioException.class, () -> service.criar(
                 new UsuarioRequestDto("novo", "joao@arcana.com", "123456", PapelUsuario.JOGADOR)));

@@ -38,6 +38,7 @@ export interface LoginResponse {
   email: string;
   papel: AccountRole;
   token: string;
+  unificacaoPendente: boolean;
 }
 
 export interface RegisterResponse {
