@@ -474,7 +474,7 @@ export default function CharacterSheet({
                   {loadRollHistory && (
                     <section className="paper-inventory-block" aria-labelledby="sheet-roll-history">
                       <h4 id="sheet-roll-history">Histórico de rolagens</h4>
-                      <SheetRollHistory load={loadRollHistory} refreshKey={`${character.id}-${lastRollId ?? ""}`} />
+                      <SheetRollHistory load={loadRollHistory} refreshKey={`${character.id}-${lastRollId ?? ""}`} headingLevel={5} />
                     </section>
                   )}
                 </div>

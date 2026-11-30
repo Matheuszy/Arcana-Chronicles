@@ -93,7 +93,9 @@ import {
   MAX_SPELL_SLOTS,
   passivePerception,
   remainingSpellSlots,
-  rollAttribute,
+  rollAttributeDice,
+  attributeFromDice,
+  AttributeRollDice,
   totalClassLevel,
   SHEET_SECTIONS,
   SHEET_TAB_LABEL,
@@ -291,8 +293,8 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
   const [tablesLoading, setTablesLoading] = useState(false);
   const [tablesError, setTablesError] = useState<string | null>(null);
   const [lastRollId, setLastRollId] = useState<string | null>(null);
-  const [attributeRollsUsed, setAttributeRollsUsed] = useState(0);
-  const attributeRollsLeft = MAX_ATTRIBUTE_ROLLS - attributeRollsUsed;
+  const [attributeRolls, setAttributeRolls] = useState<AttributeRollDice[]>([]);
+  const attributeRollsLeft = MAX_ATTRIBUTE_ROLLS - attributeRolls.length;
   const { notify } = useToast();
 
   const absorb = useCallback((data: Partial<Character>) => {
@@ -623,15 +625,23 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
 
   const rollAllAttributes = () => {
     if (attributeRollsLeft <= 0) return;
-    setAttributeRollsUsed((used) => used + 1);
-    const rolled: Attributes = {
-      forca: rollAttribute(),
-      destreza: rollAttribute(),
-      constituicao: rollAttribute(),
-      inteligencia: rollAttribute(),
-      sabedoria: rollAttribute(),
-      carisma: rollAttribute(),
+    const dice: AttributeRollDice = {
+      forca: rollAttributeDice(),
+      destreza: rollAttributeDice(),
+      constituicao: rollAttributeDice(),
+      inteligencia: rollAttributeDice(),
+      sabedoria: rollAttributeDice(),
+      carisma: rollAttributeDice(),
     };
+    const rolled: Attributes = {
+      forca: attributeFromDice(dice.forca),
+      destreza: attributeFromDice(dice.destreza),
+      constituicao: attributeFromDice(dice.constituicao),
+      inteligencia: attributeFromDice(dice.inteligencia),
+      sabedoria: attributeFromDice(dice.sabedoria),
+      carisma: attributeFromDice(dice.carisma),
+    };
+    setAttributeRolls((previous) => [...previous, dice]);
     setForm((prev) => ({ ...prev, attributes: rolled }));
   };
 
@@ -813,7 +823,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = id ? await saveSections(id) : await characterService.create(form);
+      const saved = id ? await saveSections(id) : await characterService.create({ ...form, rolagensDeAtributos: attributeRolls });
       const savedId = id ?? saved.id;
       if (showTableLinks && savedId) await syncTableLinks(String(savedId));
       onSaved(saved);
@@ -1194,7 +1204,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       {!id && (
         <p className="muted-hint" aria-live="polite">
           {attributeRollsLeft > 0
-            ? `Você tem ${attributeRollsLeft} de ${MAX_ATTRIBUTE_ROLLS} rolagens para esta ficha. Cada uma rola os seis atributos.`
+            ? `Você tem ${attributeRollsLeft} de ${MAX_ATTRIBUTE_ROLLS} rolagens para esta ficha. Cada uma rola os seis atributos e fica no histórico da ficha.`
             : 'Você usou as 3 rolagens desta ficha. Fique com os valores rolados ou edite os atributos manualmente.'}
         </p>
       )}

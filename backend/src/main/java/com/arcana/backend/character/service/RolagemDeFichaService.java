@@ -143,7 +143,7 @@ public class RolagemDeFichaService {
 
     @Transactional(readOnly = true)
     public List<RolagemDeFichaDto> historico(Long personagemId) {
-        return rolagemRepository.findTop50ByPersonagemIdOrderByCreatedAtDescIdDesc(personagemId).stream()
+        return rolagemRepository.historico(personagemId).stream()
                 .map(RolagemDeFichaDto::from)
                 .toList();
     }
