@@ -13,6 +13,7 @@ import TableRoom from './pages/TableRoom/TableRoom';
 import Account from './pages/Account/Account';
 import AccountMerge from './pages/Account/AccountMerge';
 import ReleaseNotesPage from './pages/ReleaseNotes/ReleaseNotes';
+import { ROLE_NAME, otherRole, useRoleSwitch } from './hooks/useRoleSwitch';
 import './App.css';
 
 /** Redireciona para /login se não houver sessão ativa */
@@ -26,6 +27,8 @@ function Shell() {
   const { pathname } = useLocation();
   const inRoom = /^\/mesas\/[^/]+/.test(pathname);
   const canCreateSheets = !inRoom || role === 'MESTRE';
+  const { switchTo, switching } = useRoleSwitch();
+  const activeRole = role === 'MESTRE' ? 'MESTRE' : 'JOGADOR';
 
   return (
     <div className={`shell ${inRoom ? 'shell--room' : ''}`}>
@@ -64,9 +67,20 @@ function Shell() {
             </nav>
 
             <div className="who">
-              <span className={`who-role ${role === 'MESTRE' ? 'master' : ''}`}>
-                {role === 'MESTRE' ? 'Mestre' : 'Jogador'}
-              </span>
+              {inRoom ? (
+                <span className={`who-role ${activeRole === 'MESTRE' ? 'master' : ''}`}>{ROLE_NAME[activeRole]}</span>
+              ) : (
+                <button
+                  type="button"
+                  className={`who-role who-role-switch ${activeRole === 'MESTRE' ? 'master' : ''}`}
+                  onClick={() => switchTo(otherRole(activeRole))}
+                  disabled={switching}
+                  title={`Trocar para ${ROLE_NAME[otherRole(activeRole)]}`}
+                  aria-label={`Papel atual: ${ROLE_NAME[activeRole]}. Trocar para ${ROLE_NAME[otherRole(activeRole)]}`}
+                >
+                  {ROLE_NAME[activeRole]} <span aria-hidden="true">⇄</span>
+                </button>
+              )}
               <span className="who-name">{displayName}</span>
               <button
                 className="btn btn-ghost who-logout"

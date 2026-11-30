@@ -14,6 +14,7 @@ import { useToast } from '../../components/ui/Toast';
 import FriendsPanel from './FriendsPanel';
 import './Account.css';
 import { SwordShieldIcon } from '../../components/ui/Icons';
+import { ROLE_NAME, otherRole, useRoleSwitch } from '../../hooks/useRoleSwitch';
 
 const errorMessage = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -37,6 +38,8 @@ export default function Account() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
+  const { switchTo, switching } = useRoleSwitch();
+  const activeRole = role === 'MESTRE' ? 'MESTRE' : 'JOGADOR';
 
   useEffect(() => {
     let active = true;
@@ -232,7 +235,6 @@ export default function Account() {
                 A senha precisa ter ao menos {MIN_PASSWORD_LENGTH} caracteres.
               </p>
             </div>
-            <p className="muted account-hint">O tipo de conta não pode ser alterado.</p>
             {saveError && (
               <p className="form-error" role="alert">
                 {saveError}
@@ -244,6 +246,24 @@ export default function Account() {
               </button>
             </div>
           </form>
+
+          <section className="card account-role" aria-labelledby="accountRole">
+            <h2 id="accountRole">Papel</h2>
+            <p className="muted">
+              Você está como <strong>{ROLE_NAME[activeRole]}</strong>. Como Jogador, você entra em mesas com suas
+              fichas de jogador; como Mestre, você cria e conduz mesas com NPCs, monstros e chefes.
+            </p>
+            <div>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => switchTo(otherRole(activeRole))}
+                disabled={switching}
+              >
+                {switching ? 'Trocando...' : `Trocar para ${ROLE_NAME[otherRole(activeRole)]}`}
+              </button>
+            </div>
+          </section>
 
           <section className="card account-friend guild-card" aria-labelledby="accountFriendCode">
             <div className="guild-card-head">

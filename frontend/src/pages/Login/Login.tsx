@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { SeerShieldIcon, SwordShieldIcon } from '../../components/ui/Icons';
 import { useNavigate } from 'react-router-dom';
 import {
-  AccountRole,
   INVALID_EMAIL_MESSAGE,
   MAX_EMAIL_LENGTH,
   authService,
@@ -22,7 +20,6 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<AccountRole>('JOGADOR');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -44,7 +41,7 @@ export default function Login() {
     setLoading(true);
     try {
       if (mode === 'register') {
-        await authService.register(username.trim(), email.trim(), password, role);
+        await authService.register(username.trim(), email.trim(), password);
       }
       const res = await authService.login(username.trim(), password);
       chooseRole(res.papel, res.username, res.id, res.token);
@@ -123,34 +120,9 @@ export default function Login() {
           </div>
 
           {mode === 'register' && (
-          <div className="field">
-            <span id="roleLabel" className="role-label">Tipo de conta</span>
-            <div className="role-pills" role="radiogroup" aria-labelledby="roleLabel">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={role === 'JOGADOR'}
-                className={`role-pill ${role === 'JOGADOR' ? 'active' : ''}`}
-                onClick={() => setRole('JOGADOR')}
-              >
-                <SwordShieldIcon className="role-pill-crest" />
-                Jogador
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={role === 'MESTRE'}
-                className={`role-pill role-pill--mestre ${role === 'MESTRE' ? 'active' : ''}`}
-                onClick={() => setRole('MESTRE')}
-              >
-                <SeerShieldIcon className="role-pill-crest" />
-                Mestre
-              </button>
-            </div>
             <p className="role-hint">
-              O tipo de conta não pode ser alterado depois. Para jogar com outro papel, crie outra conta.
+              A conta começa como Jogador. Fora da mesa, você pode trocar para Mestre quando quiser.
             </p>
-          </div>
           )}
 
           {error && <p className="login-error" role="alert">{error}</p>}

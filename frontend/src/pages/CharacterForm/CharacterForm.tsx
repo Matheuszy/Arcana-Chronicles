@@ -22,6 +22,7 @@ import CoinRolls from '../../components/sheet/CoinRolls';
 import SheetRollHistory from '../../components/sheet/SheetRollHistory';
 import SpellDetails from '../../components/sheet/SpellDetails';
 import CharacterPhoto from '../../components/sheet/CharacterPhoto';
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { spellCatalogService } from '../../services/spellCatalogService';
 import { equipmentCatalogService } from '../../services/equipmentCatalogService';
 import {
@@ -369,6 +370,8 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     showTableLinks &&
     (selectedTableIds.length !== linkedTableIds.length || selectedTableIds.some((t) => !linkedTableIds.includes(t)));
   const dirty = dirtySections.length > 0 || linksChanged;
+
+  useUnsavedChanges(dirty && !saving);
 
   useEffect(() => {
     if (!dirty || saving) return;

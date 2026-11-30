@@ -173,7 +173,7 @@ class MensagensDeValidacaoTest {
     @Test
     void deveExplicarEmPortuguesOsLimitesDeNomeDeMesaEUsername() {
         var mesa = new MesaRequestDto("x".repeat(256), null);
-        var usuario = new UsuarioRequestDto("x".repeat(101), "a@b.com", "123456", PapelUsuario.JOGADOR);
+        var usuario = new UsuarioRequestDto("x".repeat(101), "a@b.com", "123456");
 
         assertEquals(List.of("Nome da mesa não pode ter mais de 255 caracteres"), mensagens(validador.validate(mesa)));
         assertEquals(List.of("Username não pode ter mais de 100 caracteres"), mensagens(validador.validate(usuario)));
@@ -182,7 +182,7 @@ class MensagensDeValidacaoTest {
     @Test
     void deveRecusarEmailSemDominioCompleto() {
         for (String email : List.of("a@b", "joao@gmail", "joao.gmail.com", "joao@.com", "joao@gmail.c", "jo ao@gmail.com")) {
-            var usuario = new UsuarioRequestDto("joao", email, "123456", PapelUsuario.JOGADOR);
+            var usuario = new UsuarioRequestDto("joao", email, "123456");
 
             assertEquals(List.of("Email inválido. Use o formato nome@dominio.com"),
                     mensagens(validador.validate(usuario)), email);
@@ -191,7 +191,7 @@ class MensagensDeValidacaoTest {
 
     @Test
     void deveAceitarEmailValidoNormalizandoEspacosEMaiusculas() {
-        var usuario = new UsuarioRequestDto("  joao ", "  Joao.Silva+rpg@Mail.Arcana.com.br ", "123456", PapelUsuario.JOGADOR);
+        var usuario = new UsuarioRequestDto("  joao ", "  Joao.Silva+rpg@Mail.Arcana.com.br ", "123456");
 
         assertEquals(List.of(), mensagens(validador.validate(usuario)));
         assertEquals("joao", usuario.username());

@@ -49,6 +49,10 @@ export const accountService = {
     return apiRequest<AccountProfile>(`/users/${id}/codigo-amigo`, { method: 'POST' });
   },
 
+  switchRole(papel: AccountRole): Promise<LoginResponse> {
+    return apiRequest<LoginResponse>('/users/papel-ativo', { method: 'PUT', body: JSON.stringify({ papel }) });
+  },
+
   pendingMerge(): Promise<PendingMerge | null> {
     return apiRequest<PendingMerge | undefined>('/users/unificacao').then((pending) => pending ?? null);
   },

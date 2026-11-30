@@ -2,6 +2,7 @@ package com.arcana.backend.user.controller;
 
 import com.arcana.backend.user.dto.request.AtualizarUsuarioRequestDto;
 import com.arcana.backend.user.dto.request.LoginRequestDto;
+import com.arcana.backend.user.dto.request.TrocarPapelRequestDto;
 import com.arcana.backend.user.dto.request.UnificarContasRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
 import com.arcana.backend.user.dto.response.LoginResponseDto;
@@ -52,6 +53,14 @@ public class UsuarioController {
         return unificacaoDeContasService.buscarPendente(usuarioAutenticado.getId())
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/papel-ativo")
+    public ResponseEntity<LoginResponseDto> trocarPapelAtivo(
+            @RequestBody @Valid TrocarPapelRequestDto dto,
+            @AuthenticationPrincipal Usuario usuarioAutenticado) {
+
+        return ResponseEntity.ok(usuarioService.trocarPapelAtivo(usuarioAutenticado.getId(), dto.papel()));
     }
 
     @PostMapping("/unificacao")
