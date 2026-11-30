@@ -228,7 +228,8 @@ class MesaIT extends IntegracaoTest {
         jdbcTemplate.update("UPDATE usuarios SET papel_ativo = 'MESTRE' WHERE id = ?", outraConta.id());
 
         criarMesa(outraConta);
-        postComo(outraConta.token(), "/api/characters", fichaDoTipo("PLAYER")).andExpect(status().isForbidden());
+        postComo(outraConta.token(), "/api/tables/" + mesaId + "/solicitacoes", Map.of("characterId", fichaDeJogador))
+                .andExpect(status().isForbidden());
     }
 
     @Test

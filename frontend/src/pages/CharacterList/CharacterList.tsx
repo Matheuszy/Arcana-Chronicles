@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { characterService } from '../../services/characterService';
-import { useSession } from '../../context/SessionContext';
-import { Character, CharacterKind, KIND_LABEL, KINDS_BY_ROLE, totalArmorClass } from '../../types/character';
+import { Character, CharacterKind, KIND_LABEL, totalArmorClass } from '../../types/character';
+import CharacterAvatar from '../../components/sheet/CharacterAvatar';
 import Badge from '../../components/ui/Badge';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
@@ -26,7 +26,6 @@ const KIND_SEAL: Record<CharacterKind, ReactNode> = {
 };
 
 export default function CharacterList() {
-  const { role } = useSession();
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -47,9 +46,8 @@ export default function CharacterList() {
 
   useEffect(reload, []);
 
-  const allowedKinds = KINDS_BY_ROLE[role === 'MESTRE' ? 'MESTRE' : 'JOGADOR'];
   const visibleFilters = FILTERS.filter(
-    (opt) => opt.key === 'TODOS' || allowedKinds.includes(opt.key) || characters.some((c) => c.kind === opt.key),
+    (opt) => opt.key === 'TODOS' || filter === opt.key || characters.some((c) => c.kind === opt.key),
   );
   const filtered = filter === 'TODOS' ? characters : characters.filter((c) => c.kind === filter);
 
@@ -131,7 +129,10 @@ export default function CharacterList() {
                 <Badge tone={c.kind === 'PLAYER' ? 'gold' : c.kind === 'NPC_FRIENDLY' ? 'info' : 'danger'}>{KIND_LABEL[c.kind]}</Badge>
                 <span className="level">Nv. {c.level}</span>
               </div>
-              <h3>{c.name}</h3>
+              <div className="sheet-card-identity">
+                <CharacterAvatar characterId={c.id} name={c.name} kind={c.kind} photoUpdatedAt={c.fotoAtualizadaEm} />
+                <h3>{c.name}</h3>
+              </div>
               <div className="stats-row">
                 <span>❤ {c.hpCurrent}/{c.hpMax}</span>
                 <span>🛡 CA {totalArmorClass(c)}</span>

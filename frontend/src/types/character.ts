@@ -461,6 +461,7 @@ export interface Character {  id?: string;
   items?: SheetItem[];
   aparencia?: Appearance;
   carga?: CarriedLoad;
+  fotoAtualizadaEm?: string | null;
 }
 
 export type SheetSection = 'personagem' | 'atributos' | 'habilidades' | 'equipamento' | 'magias' | 'aparencia';
@@ -611,6 +612,8 @@ export const ATTRIBUTE_LABEL: Record<keyof Attributes, string> = {
   sabedoria: 'Sabedoria',
   carisma: 'Carisma',
 };
+
+export const ALL_KINDS: CharacterKind[] = ['PLAYER', 'NPC_FRIENDLY', 'MONSTER', 'BOSS'];
 
 export const KINDS_BY_ROLE: Record<'MESTRE' | 'JOGADOR', CharacterKind[]> = {
   JOGADOR: ['PLAYER'],

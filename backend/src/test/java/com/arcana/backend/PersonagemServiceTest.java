@@ -24,6 +24,7 @@ import com.arcana.backend.character.repository.RolagemDeFichaRepository;
 import com.arcana.backend.character.service.PersonagemService;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
+import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.service.RegrasDePapel;
@@ -70,6 +71,9 @@ class PersonagemServiceTest {
     @Mock
     private RolagemDeFichaRepository rolagemDeFichaRepository;
 
+    @Mock
+    private MesaRepository mesaRepository;
+
     private PersonagemService service;
     private SessoesAtivasDeMesa sessoesAtivas;
 
@@ -78,7 +82,7 @@ class PersonagemServiceTest {
         sessoesAtivas = mock(SessoesAtivasDeMesa.class);
         service = new PersonagemService(personagemRepository, usuarioRepositorie, new ObjectMapper(), sessoesAtivas,
                 pacoteRepository, magiaCatalogoRepository, equipamentoCatalogoRepository, rolagemDeFichaRepository,
-                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel());
+                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel(), mesaRepository);
     }
 
     private Personagem personagemDeAlice() {
@@ -191,11 +195,13 @@ class PersonagemServiceTest {
     }
 
     @Test
-    void deveNegarJogadorCriarNpc() {
+    void devePermitirQueOPapelJogadorCrieFichasDeQualquerTipoForaDaMesa() {
         contaComPapel(1L, PapelUsuario.JOGADOR);
+        when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThrows(AccessDeniedException.class, () -> service.criar(dtoDoTipo(TipoJogador.MONSTER), 1L));
-        verify(personagemRepository, never()).save(any());
+        for (TipoJogador kind : TipoJogador.values()) {
+            assertEquals(kind, service.criar(dtoDoTipo(kind), 1L).kind());
+        }
     }
 
     @Test
@@ -209,11 +215,11 @@ class PersonagemServiceTest {
     }
 
     @Test
-    void deveNegarMestreCriarPersonagemDoTipoJogador() {
+    void devePermitirQueOPapelMestreCrieFichaDeJogador() {
         contaComPapel(2L, PapelUsuario.MESTRE);
+        when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThrows(AccessDeniedException.class, () -> service.criar(dtoDoTipo(TipoJogador.PLAYER), 2L));
-        verify(personagemRepository, never()).save(any());
+        assertEquals(TipoJogador.PLAYER, service.criar(dtoDoTipo(TipoJogador.PLAYER), 2L).kind());
     }
 
     @Test
@@ -260,11 +266,24 @@ class PersonagemServiceTest {
     }
 
     @Test
-    void deveNegarTrocarTipoParaUmProibidoAoPapel() {
+    void devePermitirTrocarOTipoDeUmaFichaQueNaoEstaEmMesa() {
         Personagem personagem = personagemDeAlice();
         when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
+        when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThrows(AccessDeniedException.class, () -> service.atualizar(10L, dtoDoTipo(TipoJogador.BOSS), 1L));
+        assertEquals(TipoJogador.BOSS, service.atualizar(10L, dtoDoTipo(TipoJogador.BOSS), 1L).kind());
+    }
+
+    @Test
+    void deveRecusarTrocarOTipoDeUmaFichaEmUsoNumaMesa() {
+        Personagem personagem = personagemDeAlice();
+        when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
+        when(mesaRepository.existsByParticipantsCharacterId(10L)).thenReturn(true);
+
+        var erro = assertThrows(RegraDeNegocioException.class,
+                () -> service.atualizar(10L, dtoDoTipo(TipoJogador.BOSS), 1L));
+
+        assertEquals("Esta ficha está em uma mesa. Tire-a da mesa antes de mudar o tipo.", erro.getMessage());
         verify(personagemRepository, never()).save(any());
     }
 

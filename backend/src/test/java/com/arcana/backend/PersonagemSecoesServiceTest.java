@@ -13,6 +13,7 @@ import com.arcana.backend.character.model.MagiaCatalogo;
 import com.arcana.backend.character.model.Personagem;
 import com.arcana.backend.character.model.TipoEquipamento;
 import com.arcana.backend.character.model.TipoJogador;
+import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.character.repository.EquipamentoCatalogoRepository;
 import com.arcana.backend.character.repository.MagiaCatalogoRepository;
 import com.arcana.backend.character.repository.PacoteEquipamentoRepository;
@@ -26,6 +27,7 @@ import com.arcana.backend.character.secao.SecaoMagiasRequestDto;
 import com.arcana.backend.character.secao.SecaoPersonagemRequestDto;
 import com.arcana.backend.character.service.PersonagemService;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
+import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.service.RegrasDePapel;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
@@ -80,13 +82,16 @@ class PersonagemSecoesServiceTest {
     @Mock
     private RolagemDeFichaRepository rolagemDeFichaRepository;
 
+    @Mock
+    private MesaRepository mesaRepository;
+
     private PersonagemService service;
 
     @BeforeEach
     void setUp() {
         service = new PersonagemService(personagemRepository, usuarioRepositorie, new ObjectMapper(), sessoesAtivas,
                 pacoteRepository, magiaCatalogoRepository, equipamentoCatalogoRepository, rolagemDeFichaRepository,
-                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel());
+                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel(), mesaRepository);
     }
 
     private Personagem fichaCompletaDeAlice() {
@@ -259,10 +264,11 @@ class PersonagemSecoesServiceTest {
     }
 
     @Test
-    void deveNegarTrocarParaUmTipoProibidoAoPapelNaAbaDePersonagem() {
+    void deveRecusarTrocarOTipoNaAbaDePersonagemDeUmNpcVinculadoAUmaMesa() {
         prepararFicha(fichaCompletaDeAlice());
+        when(mesaRepository.existsByNpcVinculado(10L)).thenReturn(true);
 
-        assertThrows(AccessDeniedException.class, () -> service.atualizarSecaoPersonagem(10L,
+        assertThrows(RegraDeNegocioException.class, () -> service.atualizarSecaoPersonagem(10L,
                 new SecaoPersonagemRequestDto("Lyra", TipoJogador.MONSTER,
                         List.of(new PersonagemRequestDto.ClasseDto("Clériga", null, 3)),
                         "Humana", "Leal e Boa", null, null, null, null, null, null, null, null), 1L));
