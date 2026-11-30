@@ -28,10 +28,10 @@ import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
 import com.arcana.backend.user.model.PapelUsuario;
-import jakarta.transaction.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;

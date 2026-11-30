@@ -4,8 +4,8 @@ import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.user.dto.response.NotaVistaResponseDto;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
-import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotasDeAtualizacaoService {
