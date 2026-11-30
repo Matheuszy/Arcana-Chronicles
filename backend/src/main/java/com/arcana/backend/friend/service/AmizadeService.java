@@ -102,7 +102,8 @@ public class AmizadeService {
                 .map(amizade -> {
                     Usuario amigo = amizade.outroUsuario(usuarioId);
                     return new AmigoDto(amigo.getId(), amigo.getUsername(),
-                            presencaService.estadoDe(amigo.getId()), amizade.getDecidedAt());
+                            presencaService.estadoDe(amigo.getId()), amizade.getDecidedAt(),
+                            amigo.getFotoAtualizadaEm());
                 })
                 .sorted(Comparator.comparing(AmigoDto::username, String.CASE_INSENSITIVE_ORDER))
                 .toList();

@@ -1,0 +1,37 @@
+.profile-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid var(--ember, #c9962f);
+  background: linear-gradient(160deg, #3b2a5c, #22183a);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+.profile-avatar--sm {
+  width: 2rem;
+  height: 2rem;
+}
+
+.profile-avatar--md {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-avatar-initials {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: #f3e7cc;
+}
+
+.profile-avatar--md .profile-avatar-initials {
+  font-size: 0.95rem;
+}

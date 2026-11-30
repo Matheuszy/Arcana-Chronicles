@@ -49,6 +49,8 @@
 .account-friend-actions .btn { flex: 1 1 auto; }
 .account-friend-info { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
 .account-friend-username { font-weight: 600; overflow-wrap: anywhere; }
+.account-friend-identity { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.account-photo { display: flex; flex-direction: column; gap: 0.5rem; }
 .account-friend-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .account-friend-meta > * { flex-shrink: 0; white-space: nowrap; }
 .account-friends { display: flex; flex-direction: column; gap: 0.75rem; }

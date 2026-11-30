@@ -33,6 +33,7 @@ export interface Friend {
   username: string;
   presenca: PresenceState;
   desde: string | null;
+  fotoAtualizadaEm: string | null;
 }
 
 export interface BlockedUser {
