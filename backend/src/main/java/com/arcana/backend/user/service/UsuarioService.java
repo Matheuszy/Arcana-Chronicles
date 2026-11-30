@@ -8,6 +8,7 @@ import com.arcana.backend.config.security.TokenService;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.service.MesaService;
+import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.user.dto.request.AtualizarUsuarioRequestDto;
 import com.arcana.backend.user.dto.request.LoginRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
@@ -17,6 +18,7 @@ import com.arcana.backend.user.dto.response.UsuarioResponseDto;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,7 @@ public class UsuarioService {
     private final GeradorCodigoAmigo geradorCodigoAmigo;
     private final PersonagemRepository personagemRepository;
     private final MesaRepository mesaRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final String hashParaComparacaoFalsa;
 
     public UsuarioService(UsuarioRepositorie usuarioRepositorie,
@@ -46,7 +49,8 @@ public class UsuarioService {
                           SessoesAtivasDeMesa sessoesAtivas,
                           GeradorCodigoAmigo geradorCodigoAmigo,
                           PersonagemRepository personagemRepository,
-                          MesaRepository mesaRepository) {
+                          MesaRepository mesaRepository,
+                          ApplicationEventPublisher eventPublisher) {
         this.usuarioRepositorie = usuarioRepositorie;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
@@ -55,6 +59,7 @@ public class UsuarioService {
         this.geradorCodigoAmigo = geradorCodigoAmigo;
         this.personagemRepository = personagemRepository;
         this.mesaRepository = mesaRepository;
+        this.eventPublisher = eventPublisher;
         this.hashParaComparacaoFalsa = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -94,7 +99,7 @@ public class UsuarioService {
 
     /** Busca dados públicos do usuário por ID */
     public UsuarioResponseDto buscarPorId(Long id, Long usuarioAutenticadoId) {
-        validarDonoDoRecurso(id, usuarioAutenticadoId);
+        validarDono(id, usuarioAutenticadoId);
         Usuario usuario = usuarioRepositorie.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + id));
         return UsuarioResponseDto.from(usuario);
@@ -103,7 +108,7 @@ public class UsuarioService {
     /** Atualiza username, email e senha */
     @Transactional
     public LoginResponseDto atualizar(Long id, AtualizarUsuarioRequestDto dto, Long usuarioAutenticadoId) {
-        validarDonoDoRecurso(id, usuarioAutenticadoId);
+        validarDono(id, usuarioAutenticadoId);
         Usuario usuario = usuarioRepositorie.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + id));
 
@@ -116,13 +121,18 @@ public class UsuarioService {
             throw emailJaUsado();
         }
 
+        String nomeAnterior = usuario.getUsername();
         usuario.setUsername(dto.username());
         usuario.setEmail(dto.email());
         if (dto.password() != null && !dto.password().isBlank()) {
             usuario.setPassword(passwordEncoder.encode(dto.password()));
         }
 
-        return respostaDeLogin(usuarioRepositorie.save(usuario));
+        Usuario salvo = usuarioRepositorie.save(usuario);
+        if (!nomeAnterior.equals(salvo.getUsername())) {
+            eventPublisher.publishEvent(new UsuarioRenomeadoEvent(salvo.getId(), nomeAnterior, salvo.getUsername()));
+        }
+        return respostaDeLogin(salvo);
     }
 
     private LoginResponseDto respostaDeLogin(Usuario usuario) {
@@ -191,10 +201,14 @@ public class UsuarioService {
         return new RegraDeNegocioException("Este email já está em uso por outra conta.");
     }
 
-    private void validarDonoDoRecurso(Long id, Long usuarioAutenticadoId) {
+    private void validarDono(Long id, Long usuarioAutenticadoId) {
         if (!id.equals(usuarioAutenticadoId)) {
             throw new AccessDeniedException("Usuário não pode acessar dados de outro usuário.");
         }
+    }
+
+    private void validarDonoDoRecurso(Long id, Long usuarioAutenticadoId) {
+        validarDono(id, usuarioAutenticadoId);
         if (sessoesAtivas.usuarioEmSessao(id)) {
             throw new RegraDeNegocioException("Você está em uma mesa. Saia da mesa para acessar os dados da conta.");
         }

@@ -31,9 +31,9 @@ public class SecurityFilter extends OncePerRequestFilter {
         String token = recuperarToken(request);
 
         if (token != null) {
-            String subject = tokenService.validarToken(token);
-            if (subject != null) {
-                UserDetails usuario = usuarioRepositorie.findByUsername(subject).orElse(null);
+            Long usuarioId = tokenService.validarToken(token);
+            if (usuarioId != null) {
+                UserDetails usuario = usuarioRepositorie.findById(usuarioId).orElse(null);
                 if (usuario != null) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities());

@@ -32,7 +32,7 @@ public class AutenticacaoCanalDoUsuarioInterceptor implements HandshakeIntercept
                                    WebSocketHandler wsHandler, Map<String, Object> attributes) {
         Optional<Usuario> usuario = TokenDoHandshake.extrair(request)
                 .map(tokenService::validarToken)
-                .flatMap(usuarioRepositorie::findByUsername);
+                .flatMap(usuarioRepositorie::findById);
         if (usuario.isEmpty()) {
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;

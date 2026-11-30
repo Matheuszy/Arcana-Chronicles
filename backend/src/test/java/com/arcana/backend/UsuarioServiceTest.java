@@ -24,6 +24,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.arcana.backend.user.UsuarioRenomeadoEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -60,6 +62,9 @@ class UsuarioServiceTest {
 
     @Mock
     private MesaRepository mesaRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private UsuarioService service;
@@ -294,6 +299,19 @@ class UsuarioServiceTest {
         assertEquals(PapelUsuario.JOGADOR, usuario.getPapel());
         assertEquals(PapelUsuario.JOGADOR, usuario.getPapelAtivo());
         verify(passwordEncoder, never()).encode(any());
+        verify(eventPublisher).publishEvent(new UsuarioRenomeadoEvent(1L, "joao", "joao2"));
+    }
+
+    @Test
+    void deveNaoAvisarRenomeQuandoONomeNaoMuda() {
+        Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(repository.findByUsernameIgnoreCase("joao")).thenReturn(Optional.of(usuario));
+        when(repository.save(usuario)).thenReturn(usuario);
+
+        service.atualizar(1L, new AtualizarUsuarioRequestDto("joao", "joao@arcana.com", null), 1L);
+
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
@@ -376,15 +394,20 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void deveBloquearDadosDaContaEnquantoOUsuarioEstaEmUmaMesa() {
+    void devePermitirVerERenomearMasNaoExcluirAContaEnquantoOUsuarioEstaEmUmaMesa() {
+        Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
         when(sessoesAtivas.usuarioEmSessao(1L)).thenReturn(true);
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(repository.findByUsernameIgnoreCase("joana")).thenReturn(Optional.empty());
+        when(repository.save(usuario)).thenReturn(usuario);
 
-        assertThrows(RegraDeNegocioException.class, () -> service.buscarPorId(1L, 1L));
-        assertThrows(RegraDeNegocioException.class, () -> service.atualizar(1L,
-                new AtualizarUsuarioRequestDto("joao", "joao@arcana.com", null), 1L));
+        assertEquals("joao", service.buscarPorId(1L, 1L).username());
+        service.atualizar(1L, new AtualizarUsuarioRequestDto("joana", "joao@arcana.com", null), 1L);
+
+        assertEquals("joana", usuario.getUsername());
         assertThrows(RegraDeNegocioException.class, () -> service.deletar(1L, 1L));
-        verify(repository, never()).save(any());
         verify(mesaService, never()).removerVinculosDoUsuario(any());
+        verify(repository, never()).deleteById(any());
     }
 
     @Test

@@ -69,6 +69,34 @@ class ChatIT extends IntegracaoTest {
     }
 
     @Test
+    void deveSincronizarONomeNaSalaQuandoAContaERenomeadaDuranteASessao() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        String nomeAntigo = jogador.conta().username();
+        String novoNome = nomeAntigo + "r";
+
+        putComo(jogador.conta().token(), "/api/users/" + jogador.conta().id(),
+                Map.of("username", novoNome, "email", novoNome + "@arcana.test"))
+                .andExpect(status().isOk());
+
+        chatDoMestre.aguardarConteudo(nomeAntigo + " agora se chama " + novoNome + ".");
+        chatDoJogador.enviar(Map.of(
+                "type", "ROLAGEM",
+                "canal", "ROLAGENS",
+                "diceResult", Map.of("expression", "1d20", "rolls", List.of(20), "modifier", 0, "total", 20),
+                "rollRequest", Map.of("lados", 20, "quantidade", 1, "modificador", 0, "modo", "NORMAL")));
+        assertEquals(novoNome, chatDoMestre.aguardar("ROLAGEM").get("authorName").asText());
+
+        String participantes = corpo(getComo(jogador.conta().token(), "/api/tables/" + mesaId))
+                .get("participants").toString();
+        assertTrue(participantes.contains(novoNome));
+        assertTrue(!participantes.contains("\"" + nomeAntigo + "\""));
+    }
+
+    @Test
     void deveRecusarConexaoSemTokenOuComTokenInvalido() throws Exception {
         Conta mestre = registrar("MESTRE");
         Long mesaId = criarMesa(mestre);

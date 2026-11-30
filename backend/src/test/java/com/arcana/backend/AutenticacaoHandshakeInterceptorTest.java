@@ -87,8 +87,8 @@ class AutenticacaoHandshakeInterceptorTest {
 
     @Test
     void deveRecusarUsuarioQueNaoParticipaDaMesa() {
-        when(tokenService.validarToken("token-joao")).thenReturn("joao");
-        when(usuarioRepositorie.findByUsername("joao")).thenReturn(Optional.of(joao()));
+        when(tokenService.validarToken("token-joao")).thenReturn(2L);
+        when(usuarioRepositorie.findById(2L)).thenReturn(Optional.of(joao()));
         when(mesaService.validarAcessoAoChat(1L, 2L))
                 .thenThrow(new AccessDeniedException("Apenas participantes da mesa podem entrar no chat."));
 
@@ -99,8 +99,8 @@ class AutenticacaoHandshakeInterceptorTest {
 
     @Test
     void deveRecusarMesaEncerrada() {
-        when(tokenService.validarToken("token-joao")).thenReturn("joao");
-        when(usuarioRepositorie.findByUsername("joao")).thenReturn(Optional.of(joao()));
+        when(tokenService.validarToken("token-joao")).thenReturn(2L);
+        when(usuarioRepositorie.findById(2L)).thenReturn(Optional.of(joao()));
         when(mesaService.validarAcessoAoChat(1L, 2L)).thenThrow(new RegraDeNegocioException("A mesa está encerrada."));
 
         assertFalse(conectar("/ws/mesas/1", "arcana.jwt, token-joao"));
@@ -109,8 +109,8 @@ class AutenticacaoHandshakeInterceptorTest {
 
     @Test
     void deveRecusarMesaInexistente() {
-        when(tokenService.validarToken("token-joao")).thenReturn("joao");
-        when(usuarioRepositorie.findByUsername("joao")).thenReturn(Optional.of(joao()));
+        when(tokenService.validarToken("token-joao")).thenReturn(2L);
+        when(usuarioRepositorie.findById(2L)).thenReturn(Optional.of(joao()));
         when(mesaService.validarAcessoAoChat(99L, 2L)).thenThrow(new RecursoNaoEncontradoException("Mesa não encontrada: 99"));
 
         assertFalse(conectar("/ws/mesas/99", "arcana.jwt, token-joao"));
@@ -127,8 +127,8 @@ class AutenticacaoHandshakeInterceptorTest {
     @Test
     void deveAceitarParticipanteEGuardarIdentidadeNaSessao() {
         AcessoMesaDto acesso = new AcessoMesaDto(1L, 2L, "joao", "JOGADOR", StatusMesa.ABERTA);
-        when(tokenService.validarToken("token-joao")).thenReturn("joao");
-        when(usuarioRepositorie.findByUsername("joao")).thenReturn(Optional.of(joao()));
+        when(tokenService.validarToken("token-joao")).thenReturn(2L);
+        when(usuarioRepositorie.findById(2L)).thenReturn(Optional.of(joao()));
         when(mesaService.validarAcessoAoChat(1L, 2L)).thenReturn(acesso);
 
         assertTrue(conectar("/ws/mesas/1", "arcana.jwt, token-joao"));

@@ -15,6 +15,7 @@ import com.arcana.backend.table.AcessoMesaDto;
 import com.arcana.backend.table.MesaStatusAlteradoEvent;
 import com.arcana.backend.table.ParticipanteRemovidoEvent;
 import com.arcana.backend.table.ParticipantesAlteradosEvent;
+import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.table.model.StatusMesa;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -233,6 +234,17 @@ public class MesaChatHandler extends TextWebSocketHandler {
     public void aoAlterarParticipantes(ParticipantesAlteradosEvent evento) {
         gerenciadorMesas.buscar(evento.mesaId()).ifPresent(mesa ->
                 broadcast(mesa, eventoDaMesa(String.valueOf(evento.mesaId()), ChatMessage.Type.PARTICIPANTES), null));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void aoRenomearUsuario(UsuarioRenomeadoEvent evento) {
+        for (MesaAtiva mesa : gerenciadorMesas.renomearUsuario(evento.usuarioId(), evento.novoNome())) {
+            String tableId = String.valueOf(mesa.getMesaId());
+            ChatMessage aviso = systemMessage(tableId, evento.nomeAnterior() + " agora se chama " + evento.novoNome() + ".");
+            mesa.registrar(aviso);
+            broadcast(mesa, aviso, null);
+            broadcast(mesa, presenca(mesa, tableId), null);
+        }
     }
 
     @TransactionalEventListener(fallbackExecution = true)
