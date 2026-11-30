@@ -101,7 +101,7 @@ public class AmizadeService {
         return solicitacaoRepository.findAmizadesDe(usuarioId, StatusSolicitacaoAmizade.ACEITA).stream()
                 .map(amizade -> {
                     Usuario amigo = amizade.outroUsuario(usuarioId);
-                    return new AmigoDto(amigo.getId(), amigo.getUsername(), amigo.getPapelAtivo(),
+                    return new AmigoDto(amigo.getId(), amigo.getUsername(),
                             presencaService.estadoDe(amigo.getId()), amizade.getDecidedAt());
                 })
                 .sorted(Comparator.comparing(AmigoDto::username, String.CASE_INSENSITIVE_ORDER))
@@ -253,7 +253,7 @@ public class AmizadeService {
 
     private UsuarioEncontradoDto paraUsuarioEncontrado(Usuario usuario, SolicitacaoAmizade solicitacao, Long usuarioId) {
         if (solicitacao == null) {
-            return new UsuarioEncontradoDto(usuario.getId(), usuario.getUsername(), usuario.getPapelAtivo(),
+            return new UsuarioEncontradoDto(usuario.getId(), usuario.getUsername(),
                     RelacaoDeAmizade.NENHUMA, null);
         }
         RelacaoDeAmizade relacao;
@@ -264,7 +264,7 @@ public class AmizadeService {
         } else {
             relacao = RelacaoDeAmizade.PEDIDO_RECEBIDO;
         }
-        return new UsuarioEncontradoDto(usuario.getId(), usuario.getUsername(), usuario.getPapelAtivo(),
+        return new UsuarioEncontradoDto(usuario.getId(), usuario.getUsername(),
                 relacao, solicitacao.getId());
     }
 

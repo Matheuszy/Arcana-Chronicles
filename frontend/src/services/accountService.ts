@@ -61,6 +61,10 @@ export const accountService = {
     return apiRequest<LoginResponse>('/users/unificacao', { method: 'POST', body: JSON.stringify(request) });
   },
 
+  deletionSummary(id: number): Promise<{ fichas: number; mesas: number }> {
+    return apiRequest<{ fichas: number; mesas: number }>(`/users/${id}/exclusao`);
+  },
+
   delete(id: number): Promise<void> {
     return apiRequest<void>(`/users/${id}`, { method: 'DELETE' });
   },

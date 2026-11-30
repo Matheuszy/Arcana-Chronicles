@@ -51,7 +51,7 @@ export default function InviteFriendsPanel({ tableId, tableStatus, participants 
 
   const participantIds = new Set(participants.map((p) => String(p.userId)));
   const eligible = (friends ?? []).filter(
-    (f) => f.papel === 'JOGADOR' && f.presenca !== 'OFFLINE' && !participantIds.has(String(f.usuarioId)),
+    (f) => f.presenca !== 'OFFLINE' && !participantIds.has(String(f.usuarioId)),
   );
 
   const invite = async (friend: Friend) => {

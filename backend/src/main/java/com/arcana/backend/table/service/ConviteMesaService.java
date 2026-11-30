@@ -87,7 +87,6 @@ public class ConviteMesaService {
         if (!amizadeService.saoAmigos(remetenteId, convidadoId)) {
             throw new RegraDeNegocioException("Você só pode convidar amigos para a mesa.");
         }
-        regrasDePapel.exigirReceberConviteDeMesa(convidado);
         if (participaDaMesa(mesa, convidadoId)) {
             throw new RegraDeNegocioException("Este jogador já participa da mesa.");
         }
@@ -124,6 +123,8 @@ public class ConviteMesaService {
     @Transactional
     public AceiteDeConviteDto aceitar(Long conviteId, Long usuarioId, Long characterId) {
         ConviteMesa convite = buscarConviteDoConvidado(conviteId, usuarioId);
+        Usuario convidado = convite.getConvidado();
+        regrasDePapel.exigirReceberConviteDeMesa(convidado);
         Mesa mesa = mesaRepository.findById(convite.getMesaId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Mesa não encontrada: " + convite.getMesaId()));
 
@@ -131,7 +132,6 @@ public class ConviteMesaService {
             throw new RegraDeNegocioException("A mesa não está mais aberta para novos jogadores.");
         }
 
-        Usuario convidado = convite.getConvidado();
         boolean convitePeloMestre = mesa.getMasterId().equals(convite.getRemetente().getId());
         if (convitePeloMestre) {
             mesaService.incluirJogadorConvidadoPeloMestre(

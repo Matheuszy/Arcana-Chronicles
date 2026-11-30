@@ -1,13 +1,18 @@
 package com.arcana.backend;
 
+import com.arcana.backend.character.model.Personagem;
+import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.config.security.TokenService;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
+import com.arcana.backend.table.model.Mesa;
+import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.service.MesaService;
 import com.arcana.backend.user.dto.request.AtualizarUsuarioRequestDto;
 import com.arcana.backend.user.dto.request.LoginRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
 import com.arcana.backend.user.dto.response.LoginResponseDto;
+import com.arcana.backend.user.dto.response.ResumoDeExclusaoDto;
 import com.arcana.backend.user.dto.response.UsuarioResponseDto;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
@@ -22,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,6 +54,12 @@ class UsuarioServiceTest {
 
     @Mock
     private GeradorCodigoAmigo geradorCodigoAmigo;
+
+    @Mock
+    private PersonagemRepository personagemRepository;
+
+    @Mock
+    private MesaRepository mesaRepository;
 
     @InjectMocks
     private UsuarioService service;
@@ -384,6 +396,20 @@ class UsuarioServiceTest {
         var ordem = inOrder(mesaService, repository);
         ordem.verify(mesaService).removerVinculosDoUsuario(1L);
         ordem.verify(repository).deleteById(1L);
+    }
+
+    @Test
+    void deveInformarQuantasFichasEMesasSeraoApagadasNaExclusao() {
+        when(personagemRepository.findByOwnerId(1L)).thenReturn(List.of(mock(Personagem.class), mock(Personagem.class)));
+        when(mesaRepository.findByMasterId(1L)).thenReturn(List.of(mock(Mesa.class)));
+
+        assertEquals(new ResumoDeExclusaoDto(2, 1), service.resumoDaExclusao(1L, 1L));
+    }
+
+    @Test
+    void deveNegarResumoDeExclusaoDeOutroUsuario() {
+        assertThrows(AccessDeniedException.class, () -> service.resumoDaExclusao(1L, 2L));
+        verifyNoInteractions(personagemRepository, mesaRepository);
     }
 
     @Test

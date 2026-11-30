@@ -37,6 +37,7 @@ export default function Account() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [resumoDeExclusao, setResumoDeExclusao] = useState<{ fichas: number; mesas: number } | null>(null);
   const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
   const { switchTo, switching } = useRoleSwitch();
   const activeRole = role === 'MESTRE' ? 'MESTRE' : 'JOGADOR';
@@ -128,6 +129,16 @@ export default function Account() {
     } finally {
       setRegenerating(false);
       setConfirmingRegenerate(false);
+    }
+  };
+
+  const openDeleteConfirmation = async () => {
+    if (userId === null) return;
+    try {
+      setResumoDeExclusao(await accountService.deletionSummary(userId));
+      setConfirmingDelete(true);
+    } catch (e: unknown) {
+      notify(errorMessage(e, 'Não foi possível calcular o que será apagado.'), 'danger');
     }
   };
 
@@ -288,7 +299,7 @@ export default function Account() {
           <section className="card account-danger" aria-labelledby="accountDelete">
             <h2 id="accountDelete">Excluir conta</h2>
             <p className="muted">{deleteWarning} Essa ação não pode ser desfeita.</p>
-            <button type="button" className="btn btn-danger" onClick={() => setConfirmingDelete(true)}>
+            <button type="button" className="btn btn-danger" onClick={openDeleteConfirmation}>
               Excluir minha conta
             </button>
           </section>
@@ -364,7 +375,10 @@ export default function Account() {
           onConfirm={deleteAccount}
           onCancel={() => setConfirmingDelete(false)}
         >
-          {deleteWarning} Essa ação não pode ser desfeita.
+          {deleteWarning}{' '}
+          {resumoDeExclusao &&
+            `Serão apagadas ${resumoDeExclusao.fichas} ${resumoDeExclusao.fichas === 1 ? 'ficha' : 'fichas'} e ${resumoDeExclusao.mesas} ${resumoDeExclusao.mesas === 1 ? 'mesa' : 'mesas'}. `}
+          Essa ação não pode ser desfeita.
         </ConfirmDialog>
       )}
     </section>

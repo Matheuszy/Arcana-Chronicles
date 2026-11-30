@@ -10,6 +10,9 @@ import com.arcana.backend.character.repository.RolagemDeFichaRepository;
 import com.arcana.backend.character.service.FotoDoPersonagemService;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
+import com.arcana.backend.presence.NotificacaoDeUsuarioEvent;
+import com.arcana.backend.presence.model.MensagemDoCanal;
+import com.arcana.backend.presence.model.TipoMensagemDoCanal;
 import com.arcana.backend.table.AcessoMesaDto;
 import com.arcana.backend.table.AlvoDeStatus;
 import com.arcana.backend.table.FichaDeParticipante;
@@ -157,7 +160,10 @@ public class MesaService {
         validarPersonagemProprioEJogavel(characterId, userId);
 
         SolicitacaoEntrada solicitacao = new SolicitacaoEntrada(mesaId, userId, displayName, characterId);
-        return paraResposta(solicitacaoRepository.save(solicitacao));
+        SolicitacaoEntradaResponseDto resposta = paraResposta(solicitacaoRepository.save(solicitacao));
+        eventPublisher.publishEvent(NotificacaoDeUsuarioEvent.para(
+                new MensagemDoCanal(TipoMensagemDoCanal.SOLICITACAO_ENTRADA_RECEBIDA, resposta), mesa.getMasterId()));
+        return resposta;
     }
 
     public SolicitacaoEntradaResponseDto buscarMinhaSolicitacao(Long mesaId, Long userId) {
@@ -165,6 +171,14 @@ public class MesaService {
         return solicitacaoRepository.findFirstByMesaIdAndUserIdOrderByCreatedAtDesc(mesaId, userId)
                 .map(this::paraResposta)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Nenhuma solicitação de entrada nesta mesa."));
+    }
+
+    public List<SolicitacaoEntradaResponseDto> listarSolicitacoesPendentesDoMestre(Long masterId) {
+        return mesaRepository.findByMasterId(masterId).stream()
+                .flatMap(mesa -> solicitacaoRepository
+                        .findByMesaIdAndStatusOrderByCreatedAtAsc(mesa.getId(), StatusSolicitacao.PENDENTE).stream())
+                .map(this::paraResposta)
+                .toList();
     }
 
     public List<SolicitacaoEntradaResponseDto> listarSolicitacoesPendentes(Long mesaId, Long masterId) {

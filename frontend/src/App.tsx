@@ -2,6 +2,7 @@ import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { SessionProvider, useSession } from './context/SessionContext';
 import { UserChannelProvider } from './context/UserChannelContext';
 import TableInvites from './components/TableInvites';
+import MasterRequestNotices from './components/MasterRequestNotices';
 import Scenery, { sceneryForPath } from './components/Scenery';
 import { D20Icon, HelmIcon, PosterIcon, QuillIcon } from './components/ui/Icons';
 import ReleaseNotesGate from './components/releaseNotes/ReleaseNotesGate';
@@ -94,7 +95,8 @@ function Shell() {
         )}
       </header>
 
-      {userId && role === 'JOGADOR' && <TableInvites />}
+      {userId && <TableInvites />}
+      {userId && <MasterRequestNotices />}
       {userId && <ReleaseNotesGate userId={userId} paused={inRoom} />}
 
       <main className="stage">
