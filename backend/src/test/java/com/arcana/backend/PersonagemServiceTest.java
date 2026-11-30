@@ -26,6 +26,7 @@ import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.RegrasDePapel;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -77,7 +78,7 @@ class PersonagemServiceTest {
         sessoesAtivas = mock(SessoesAtivasDeMesa.class);
         service = new PersonagemService(personagemRepository, usuarioRepositorie, new ObjectMapper(), sessoesAtivas,
                 pacoteRepository, magiaCatalogoRepository, equipamentoCatalogoRepository, rolagemDeFichaRepository,
-                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel());
     }
 
     private Personagem personagemDeAlice() {

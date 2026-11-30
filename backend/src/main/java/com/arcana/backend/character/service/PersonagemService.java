@@ -35,11 +35,10 @@ import com.arcana.backend.character.secao.SecaoPersonagemDto;
 import com.arcana.backend.character.secao.SecaoPersonagemRequestDto;
 import com.arcana.backend.character.secao.SecaoRolagensDto;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
-import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
-import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
+import com.arcana.backend.user.service.RegrasDePapel;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.security.access.AccessDeniedException;
@@ -69,6 +68,7 @@ public class PersonagemService {
     private final EquipamentoCatalogoRepository equipamentoCatalogoRepository;
     private final RolagemDeFichaRepository rolagemDeFichaRepository;
     private final Clock clock;
+    private final RegrasDePapel regrasDePapel;
 
     public PersonagemService(PersonagemRepository personagemRepository,
                              UsuarioRepositorie usuarioRepositorie,
@@ -78,7 +78,8 @@ public class PersonagemService {
                              MagiaCatalogoRepository magiaCatalogoRepository,
                              EquipamentoCatalogoRepository equipamentoCatalogoRepository,
                              RolagemDeFichaRepository rolagemDeFichaRepository,
-                             Clock clock) {
+                             Clock clock,
+                             RegrasDePapel regrasDePapel) {
         this.personagemRepository = personagemRepository;
         this.usuarioRepositorie = usuarioRepositorie;
         this.objectMapper = objectMapper;
@@ -88,6 +89,7 @@ public class PersonagemService {
         this.equipamentoCatalogoRepository = equipamentoCatalogoRepository;
         this.rolagemDeFichaRepository = rolagemDeFichaRepository;
         this.clock = clock;
+        this.regrasDePapel = regrasDePapel;
     }
 
     /** Lista todos os personagens de um usuário, opcionalmente filtrados por tipo */
@@ -112,10 +114,8 @@ public class PersonagemService {
     public PersonagemResponseDto criar(PersonagemRequestDto dto, Long ownerId) {
         Usuario owner = usuarioRepositorie.findById(ownerId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + ownerId));
-        validarTipoParaPapel(owner, dto.kind());
-        if (owner.getPapel() == PapelUsuario.JOGADOR && sessoesAtivas.usuarioEmSessao(ownerId)) {
-            throw new RegraDeNegocioException("Jogadores não podem criar fichas durante uma mesa. Saia da mesa para criar.");
-        }
+        regrasDePapel.exigirTipoDeFichaDoPapel(owner, dto.kind());
+        regrasDePapel.exigirCriarFichaNoMomento(owner, sessoesAtivas.usuarioEmSessao(ownerId));
 
         Personagem personagem = new Personagem();
         mapDtoToEntity(dto, personagem);
@@ -145,7 +145,7 @@ public class PersonagemService {
     public PersonagemResponseDto atualizar(Long id, PersonagemRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
         if (dto.kind() != personagem.getKind()) {
-            validarTipoParaPapel(personagem.getOwner(), dto.kind());
+            regrasDePapel.exigirTipoDeFichaDoPapel(personagem.getOwner(), dto.kind());
         }
         mapDtoToEntity(dto, personagem);
         return PersonagemResponseDto.from(personagemRepository.save(personagem));
@@ -211,7 +211,7 @@ public class PersonagemService {
     public SecaoPersonagemDto atualizarSecaoPersonagem(Long id, SecaoPersonagemRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
         if (dto.kind() != personagem.getKind()) {
-            validarTipoParaPapel(personagem.getOwner(), dto.kind());
+            regrasDePapel.exigirTipoDeFichaDoPapel(personagem.getOwner(), dto.kind());
         }
         aplicarPersonagem(dto, personagem);
         return SecaoPersonagemDto.from(personagemRepository.save(personagem));
@@ -262,16 +262,6 @@ public class PersonagemService {
             throw new AccessDeniedException("Personagem não pertence a este usuário.");
         }
         return personagem;
-    }
-
-    private void validarTipoParaPapel(Usuario usuario, TipoJogador kind) {
-        boolean ehPersonagemDeJogador = kind == TipoJogador.PLAYER;
-        if (usuario.isMestre() && ehPersonagemDeJogador) {
-            throw new AccessDeniedException("Contas de mestre só criam NPCs, monstros e chefes.");
-        }
-        if (!usuario.isMestre() && !ehPersonagemDeJogador) {
-            throw new AccessDeniedException("Contas de jogador só criam personagens do tipo jogador.");
-        }
     }
 
     private void mapDtoToEntity(PersonagemRequestDto dto, Personagem personagem) {

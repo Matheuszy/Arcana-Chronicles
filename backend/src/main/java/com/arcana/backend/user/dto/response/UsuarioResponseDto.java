@@ -13,7 +13,7 @@ public record UsuarioResponseDto(
         // senha nunca exposta na resposta
 ) {
     public static UsuarioResponseDto from(Usuario u) {
-        return new UsuarioResponseDto(u.getId(), u.getUsername(), u.getEmail(), u.getPapel(),
+        return new UsuarioResponseDto(u.getId(), u.getUsername(), u.getEmail(), u.getPapelAtivo(),
                 CodigoAmigo.formatar(u.getCodigoAmigo()));
     }
 }
