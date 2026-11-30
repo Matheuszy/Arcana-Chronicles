@@ -281,6 +281,8 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
   const [itemError, setItemError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<Blob | null>(null);
+  const pendingPhotoRef = useRef<Blob | null>(null);
   const [newSpell, setNewSpell] = useState<Spell>({ ...EMPTY_SPELL });
   const [newSpellSlots, setNewSpellSlots] = useState(1);
   const [newCantrip, setNewCantrip] = useState<Spell>({ ...EMPTY_SPELL });
@@ -343,6 +345,15 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
   const loadPhoto = useCallback(() => characterService.photo(String(id)), [id]);
   const savePhoto = useCallback((photo: Blob) => characterService.savePhoto(String(id), photo), [id]);
   const removePhoto = useCallback(() => characterService.removePhoto(String(id)), [id]);
+  const loadPendingPhoto = useCallback(() => Promise.resolve(pendingPhotoRef.current), []);
+  const keepPendingPhoto = useCallback(async (photo: Blob) => {
+    pendingPhotoRef.current = photo;
+    setPendingPhoto(photo);
+  }, []);
+  const discardPendingPhoto = useCallback(async () => {
+    pendingPhotoRef.current = null;
+    setPendingPhoto(null);
+  }, []);
 
   const showTableLinks = !embedded && role === 'MESTRE' && form.kind !== 'PLAYER';
 
@@ -830,6 +841,13 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     try {
       const saved = id ? await saveSections(id) : await characterService.create({ ...form, rolagensDeAtributos: attributeRolls });
       const savedId = id ?? saved.id;
+      if (!id && pendingPhoto && savedId) {
+        try {
+          await characterService.savePhoto(String(savedId), pendingPhoto);
+        } catch (e: unknown) {
+          notify(`A ficha foi salva, mas a foto não: ${e instanceof Error ? e.message : 'tente de novo editando a ficha.'}`, 'danger');
+        }
+      }
       if (showTableLinks && savedId) await syncTableLinks(String(savedId));
       onSaved(saved);
     } catch (e: unknown) {
@@ -1939,7 +1957,13 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
         {id ? (
           <CharacterPhoto name={form.name} load={loadPhoto} onSave={savePhoto} onRemove={removePhoto} />
         ) : (
-          <p className="muted-hint">Salve a ficha para adicionar uma foto.</p>
+          <CharacterPhoto
+            name={form.name}
+            load={loadPendingPhoto}
+            onSave={keepPendingPhoto}
+            onRemove={discardPendingPhoto}
+            hint="A foto é reduzida para até 512 px e salva junto com a ficha."
+          />
         )}
         <h3 className="section-title">Descrição física</h3>
         <div className="row">

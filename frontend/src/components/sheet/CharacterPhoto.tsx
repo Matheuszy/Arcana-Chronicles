@@ -49,9 +49,17 @@ interface CharacterPhotoProps {
   onSave?: (photo: Blob) => Promise<void>;
   onRemove?: () => Promise<void>;
   variant?: 'form' | 'paper';
+  hint?: string;
 }
 
-export default function CharacterPhoto({ name, load, onSave, onRemove, variant = 'form' }: CharacterPhotoProps) {
+export default function CharacterPhoto({
+  name,
+  load,
+  onSave,
+  onRemove,
+  variant = 'form',
+  hint = 'A foto é reduzida para até 512 px e salva na hora.',
+}: CharacterPhotoProps) {
   const confirm = useConfirm();
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -157,7 +165,7 @@ export default function CharacterPhoto({ name, load, onSave, onRemove, variant =
               Remover
             </button>
           )}
-          <p className="character-photo-hint">A foto é reduzida para até 512 px e salva na hora.</p>
+          <p className="character-photo-hint">{hint}</p>
         </div>
       )}
       {status === 'error' && (
