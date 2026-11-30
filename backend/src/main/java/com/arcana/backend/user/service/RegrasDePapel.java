@@ -29,16 +29,6 @@ public class RegrasDePapel {
         }
     }
 
-    public void exigirTipoDeFichaDoPapel(Usuario usuario, TipoJogador kind) {
-        boolean fichaDeJogador = kind == TipoJogador.PLAYER;
-        if (ehMestre(usuario) && fichaDeJogador) {
-            throw new AccessDeniedException("Contas de mestre só criam NPCs, monstros e chefes.");
-        }
-        if (ehJogador(usuario) && !fichaDeJogador) {
-            throw new AccessDeniedException("Contas de jogador só criam personagens do tipo jogador.");
-        }
-    }
-
     public void exigirCriarFichaNoMomento(Usuario usuario, boolean emSessaoDeMesa) {
         if (ehJogador(usuario) && emSessaoDeMesa) {
             throw new RegraDeNegocioException("Jogadores não podem criar fichas durante uma mesa. Saia da mesa para criar.");

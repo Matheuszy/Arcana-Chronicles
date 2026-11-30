@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class FotoDoPersonagemIT extends IntegracaoTest {
@@ -51,8 +52,13 @@ class FotoDoPersonagemIT extends IntegracaoTest {
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(content().bytes(segunda));
 
+        getComo(dono.token(), "/api/characters")
+                .andExpect(jsonPath("$[0].fotoAtualizadaEm").isNotEmpty());
+
         deleteComo(dono.token(), foto(personagemId)).andExpect(status().isNoContent());
         getComo(dono.token(), foto(personagemId)).andExpect(status().isNoContent());
+        getComo(dono.token(), "/api/characters")
+                .andExpect(jsonPath("$[0].fotoAtualizadaEm").doesNotExist());
     }
 
     @Test

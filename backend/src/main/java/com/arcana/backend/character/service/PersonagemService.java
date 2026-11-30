@@ -35,7 +35,9 @@ import com.arcana.backend.character.secao.SecaoPersonagemDto;
 import com.arcana.backend.character.secao.SecaoPersonagemRequestDto;
 import com.arcana.backend.character.secao.SecaoRolagensDto;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
+import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
+import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
 import com.arcana.backend.user.service.RegrasDePapel;
@@ -69,6 +71,7 @@ public class PersonagemService {
     private final RolagemDeFichaRepository rolagemDeFichaRepository;
     private final Clock clock;
     private final RegrasDePapel regrasDePapel;
+    private final MesaRepository mesaRepository;
 
     public PersonagemService(PersonagemRepository personagemRepository,
                              UsuarioRepositorie usuarioRepositorie,
@@ -79,7 +82,8 @@ public class PersonagemService {
                              EquipamentoCatalogoRepository equipamentoCatalogoRepository,
                              RolagemDeFichaRepository rolagemDeFichaRepository,
                              Clock clock,
-                             RegrasDePapel regrasDePapel) {
+                             RegrasDePapel regrasDePapel,
+                             MesaRepository mesaRepository) {
         this.personagemRepository = personagemRepository;
         this.usuarioRepositorie = usuarioRepositorie;
         this.objectMapper = objectMapper;
@@ -90,6 +94,7 @@ public class PersonagemService {
         this.rolagemDeFichaRepository = rolagemDeFichaRepository;
         this.clock = clock;
         this.regrasDePapel = regrasDePapel;
+        this.mesaRepository = mesaRepository;
     }
 
     /** Lista todos os personagens de um usuário, opcionalmente filtrados por tipo */
@@ -114,7 +119,6 @@ public class PersonagemService {
     public PersonagemResponseDto criar(PersonagemRequestDto dto, Long ownerId) {
         Usuario owner = usuarioRepositorie.findById(ownerId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + ownerId));
-        regrasDePapel.exigirTipoDeFichaDoPapel(owner, dto.kind());
         regrasDePapel.exigirCriarFichaNoMomento(owner, sessoesAtivas.usuarioEmSessao(ownerId));
 
         Personagem personagem = new Personagem();
@@ -145,7 +149,7 @@ public class PersonagemService {
     public PersonagemResponseDto atualizar(Long id, PersonagemRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
         if (dto.kind() != personagem.getKind()) {
-            regrasDePapel.exigirTipoDeFichaDoPapel(personagem.getOwner(), dto.kind());
+            exigirFichaForaDeMesaParaTrocarDeTipo(personagem);
         }
         mapDtoToEntity(dto, personagem);
         return PersonagemResponseDto.from(personagemRepository.save(personagem));
@@ -211,7 +215,7 @@ public class PersonagemService {
     public SecaoPersonagemDto atualizarSecaoPersonagem(Long id, SecaoPersonagemRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
         if (dto.kind() != personagem.getKind()) {
-            regrasDePapel.exigirTipoDeFichaDoPapel(personagem.getOwner(), dto.kind());
+            exigirFichaForaDeMesaParaTrocarDeTipo(personagem);
         }
         aplicarPersonagem(dto, personagem);
         return SecaoPersonagemDto.from(personagemRepository.save(personagem));
@@ -253,6 +257,13 @@ public class PersonagemService {
     }
 
     // ── helpers privados ──────────────────────────────────────────────────────
+
+    private void exigirFichaForaDeMesaParaTrocarDeTipo(Personagem personagem) {
+        Long id = personagem.getId();
+        if (mesaRepository.existsByParticipantsCharacterId(id) || mesaRepository.existsByNpcVinculado(id)) {
+            throw new RegraDeNegocioException("Esta ficha está em uma mesa. Tire-a da mesa antes de mudar o tipo.");
+        }
+    }
 
     public Personagem findAndValidateOwner(Long id, Long ownerId) {
         Personagem personagem = personagemRepository.findById(id)

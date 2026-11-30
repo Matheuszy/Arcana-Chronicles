@@ -300,8 +300,8 @@ export default function TableRoom() {
     setCharactersLoading(true);
     setCharactersError(null);
     characterService
-      .list(isMaster ? undefined : 'PLAYER')
-      .then(setCharacters)
+      .list()
+      .then((own) => setCharacters(own.filter((c) => (c.kind === 'PLAYER') !== isMaster)))
       .catch((e: unknown) => setCharactersError(e instanceof Error ? e.message : 'Erro ao carregar suas fichas.'))
       .finally(() => setCharactersLoading(false));
   }, [isParticipant, isMaster]);

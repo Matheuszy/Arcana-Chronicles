@@ -139,7 +139,7 @@ class FichaPorAbasIT extends IntegracaoTest {
         putComo(dono.token(), base + "personagem", Map.of(
                 "name", "Thorn", "kind", "MONSTER", "raca", "Anão", "alinhamento", "Neutro",
                 "classes", List.of(Map.of("classe", "Guerreiro", "nivel", 2))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
     }
 
     @Test

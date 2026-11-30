@@ -2,6 +2,7 @@ package com.arcana.backend.character.model;
 
 import com.arcana.backend.user.model.Usuario;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Formula;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -69,6 +70,9 @@ public class Personagem {
 
     @Column(name = "descricao_aparencia", columnDefinition = "TEXT")
     private String descricaoAparencia;
+
+    @Formula("(select f.atualizada_em from personagem_fotos f where f.personagem_id = id)")
+    private LocalDateTime fotoAtualizadaEm;
 
     @Column(name = "ca_adicional", nullable = false)
     private Integer caAdicional = 0;

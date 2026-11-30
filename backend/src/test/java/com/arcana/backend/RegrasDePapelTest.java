@@ -76,19 +76,6 @@ class RegrasDePapelTest {
     }
 
     @Test
-    void deveLimitarOTipoDeFichaAoPapel() {
-        Usuario mestre = comPapelAtivo(PapelUsuario.MESTRE);
-        Usuario jogador = comPapelAtivo(PapelUsuario.JOGADOR);
-
-        assertDoesNotThrow(() -> regras.exigirTipoDeFichaDoPapel(jogador, TipoJogador.PLAYER));
-        assertThrows(AccessDeniedException.class, () -> regras.exigirTipoDeFichaDoPapel(mestre, TipoJogador.PLAYER));
-        for (TipoJogador kind : EnumSet.complementOf(EnumSet.of(TipoJogador.PLAYER))) {
-            assertDoesNotThrow(() -> regras.exigirTipoDeFichaDoPapel(mestre, kind));
-            assertThrows(AccessDeniedException.class, () -> regras.exigirTipoDeFichaDoPapel(jogador, kind));
-        }
-    }
-
-    @Test
     void deveImpedirApenasOJogadorDeCriarFichaDuranteUmaSessaoDeMesa() {
         Usuario jogador = comPapelAtivo(PapelUsuario.JOGADOR);
         Usuario mestre = comPapelAtivo(PapelUsuario.MESTRE);

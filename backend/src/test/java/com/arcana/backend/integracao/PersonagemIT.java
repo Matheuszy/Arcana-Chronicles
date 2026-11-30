@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -156,20 +157,30 @@ class PersonagemIT extends IntegracaoTest {
     }
 
     @Test
-    void deveLimitarOsTiposDeFichaAoPapelDaConta() throws Exception {
-        Conta jogador = registrar("JOGADOR");
+    void devePermitirFichasDeQualquerTipoComQualquerPapelETravarOTipoDasFichasEmMesa() throws Exception {
         Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
 
-        postComo(jogador.token(), "/api/characters", fichaDoTipo("MONSTER"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Contas de jogador só criam personagens do tipo jogador."));
-        postComo(mestre.token(), "/api/characters", fichaDoTipo("PLAYER"))
-                .andExpect(status().isForbidden());
-        postComo(mestre.token(), "/api/characters", fichaDoTipo("NPC_FRIENDLY")).andExpect(status().isCreated());
+        Long npcDoJogador = criarPersonagem(jogador.conta(), "MONSTER");
+        Long fichaDeJogadorDoMestre = criarPersonagem(mestre, "PLAYER");
+        getComo(jogador.conta().token(), "/api/characters")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].kind", containsInAnyOrder("PLAYER", "MONSTER")));
 
-        Long fichaDoJogador = criarPersonagem(jogador, "PLAYER");
-        putComo(jogador.token(), "/api/characters/" + fichaDoJogador, fichaDoTipo("BOSS"))
-                .andExpect(status().isForbidden());
+        putComo(jogador.conta().token(), "/api/characters/" + npcDoJogador, fichaDoTipo("PLAYER"))
+                .andExpect(status().isOk());
+        putComo(jogador.conta().token(), "/api/characters/" + jogador.personagemId(), fichaDoTipo("BOSS"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Esta ficha está em uma mesa. Tire-a da mesa antes de mudar o tipo."));
+        putComo(jogador.conta().token(), "/api/characters/" + jogador.personagemId(), fichaDoTipo("PLAYER"))
+                .andExpect(status().isOk());
+
+        postComo(mestre.token(), "/api/tables/" + mesaId + "/npcs/" + fichaDeJogadorDoMestre, null)
+                .andExpect(status().isBadRequest());
+        Long npc = criarPersonagem(mestre, "BOSS");
+        postComo(mestre.token(), "/api/tables/" + mesaId + "/npcs/" + npc, null).andExpect(status().isOk());
+        putComo(mestre.token(), "/api/characters/" + npc, fichaDoTipo("PLAYER")).andExpect(status().isConflict());
     }
 
     @Test

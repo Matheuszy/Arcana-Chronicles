@@ -65,6 +65,7 @@ import {
   formatModifier,
   KIND_LABEL,
   KINDS_BY_ROLE,
+  ALL_KINDS,
   MAX_ALIGNMENT_LENGTH,
   MAX_CLASS_LENGTH,
   MAX_CLASS_LEVEL,
@@ -259,12 +260,13 @@ interface CharacterEditorProps {
 export function CharacterEditor({ id, initialCharacter, embedded = false, onSaved, onCancel }: CharacterEditorProps) {
   const { role, userId } = useSession();
   const confirm = useConfirm();
-  const allowedKinds = KINDS_BY_ROLE[role === 'MESTRE' ? 'MESTRE' : 'JOGADOR'];
+  const kindsOfActiveRole = KINDS_BY_ROLE[role === 'MESTRE' ? 'MESTRE' : 'JOGADOR'];
+  const allowedKinds = embedded ? kindsOfActiveRole : ALL_KINDS;
   const preloaded = !id || Boolean(initialCharacter);
   const [form, setForm] = useState<Character>(() =>
     initialCharacter
       ? ({ ...EMPTY_CHARACTER, ...normalizeSheet(initialCharacter) } as Character)
-      : { ...EMPTY_CHARACTER, kind: allowedKinds[0] },
+      : { ...EMPTY_CHARACTER, kind: kindsOfActiveRole[0] },
   );
   const [baseline, setBaseline] = useState<Character>(form);
   const [tab, setTab] = useState<SheetTab>('personagem');
@@ -1933,7 +1935,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     const overPushLimit = load.totalKg > load.limiteParaEmpurrarKg;
     return (
       <>
-        <h3 className="section-title">Foto</h3>
+        <h3 className="section-title">Foto (opcional)</h3>
         {id ? (
           <CharacterPhoto name={form.name} load={loadPhoto} onSave={savePhoto} onRemove={removePhoto} />
         ) : (

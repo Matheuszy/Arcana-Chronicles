@@ -77,7 +77,8 @@ public record PersonagemResponseDto(
         boolean moedasRoladas,
         Integer bonusIniciativa,
         AparenciaDto aparencia,
-        CargaDto carga
+        CargaDto carga,
+        LocalDateTime fotoAtualizadaEm
 
 ) {
     public record AparenciaDto(
@@ -228,7 +229,8 @@ public record PersonagemResponseDto(
                 p.isMoedasRoladas(),
                 p.getBonusIniciativa(),
                 aparencia(p),
-                carga(p)
+                carga(p),
+                p.getFotoAtualizadaEm()
         );
     }
 

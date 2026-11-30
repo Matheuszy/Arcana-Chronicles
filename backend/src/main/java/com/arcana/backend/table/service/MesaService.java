@@ -4,6 +4,7 @@ import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.PersonagemResponseDto;
 import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.character.model.Personagem;
+import com.arcana.backend.character.model.TipoJogador;
 import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.character.repository.RolagemDeFichaRepository;
 import com.arcana.backend.character.service.FotoDoPersonagemService;
@@ -295,6 +296,7 @@ public class MesaService {
 
         Personagem personagem = personagemRepository.findById(npcId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Personagem não encontrado: " + npcId));
+        regrasDePapel.exigirFichaDoMestreNaMesa(personagem);
         String nomeDoMestre = buscarParticipante(mesa, mestreId)
                 .map(Participante::getDisplayName)
                 .orElse("Mestre");
@@ -309,7 +311,7 @@ public class MesaService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Personagem não encontrado: " + personagemId));
 
         Long donoId = personagem.getOwner().getId();
-        boolean doMestre = donoId.equals(mesa.getMasterId());
+        boolean doMestre = donoId.equals(mesa.getMasterId()) && personagem.getKind() != TipoJogador.PLAYER;
         boolean emUsoNaMesa = mesa.getParticipants().stream().anyMatch(p ->
                 "JOGADOR".equals(p.getRole())
                         && donoId.equals(p.getUserId())
