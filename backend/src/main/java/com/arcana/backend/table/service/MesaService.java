@@ -1,11 +1,13 @@
 package com.arcana.backend.table.service;
 
+import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.PersonagemResponseDto;
 import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.character.model.Personagem;
 import com.arcana.backend.character.model.TipoJogador;
 import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.character.repository.RolagemDeFichaRepository;
+import com.arcana.backend.character.service.FotoDoPersonagemService;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.AcessoMesaDto;
@@ -46,6 +48,7 @@ public class MesaService {
     private final ApplicationEventPublisher eventPublisher;
     private final SessoesAtivasDeMesa sessoesAtivas;
     private final RolagemDeFichaRepository rolagemDeFichaRepository;
+    private final FotoDoPersonagemService fotoDoPersonagemService;
 
     public MesaService(MesaRepository mesaRepository,
                        PersonagemRepository personagemRepository,
@@ -53,7 +56,8 @@ public class MesaService {
                        Clock clock,
                        ApplicationEventPublisher eventPublisher,
                        SessoesAtivasDeMesa sessoesAtivas,
-                       RolagemDeFichaRepository rolagemDeFichaRepository) {
+                       RolagemDeFichaRepository rolagemDeFichaRepository,
+                       FotoDoPersonagemService fotoDoPersonagemService) {
         this.mesaRepository = mesaRepository;
         this.personagemRepository = personagemRepository;
         this.solicitacaoRepository = solicitacaoRepository;
@@ -61,6 +65,7 @@ public class MesaService {
         this.eventPublisher = eventPublisher;
         this.sessoesAtivas = sessoesAtivas;
         this.rolagemDeFichaRepository = rolagemDeFichaRepository;
+        this.fotoDoPersonagemService = fotoDoPersonagemService;
     }
 
     /** Lista todas as mesas (frontend usa GET /api/tables sem filtro) */
@@ -232,6 +237,11 @@ public class MesaService {
         return rolagemDeFichaRepository.findTop50ByPersonagemIdOrderByCreatedAtDescIdDesc(personagemId).stream()
                 .map(RolagemDeFichaDto::from)
                 .toList();
+    }
+
+    public Optional<FotoDoPersonagemDto> buscarFotoDeParticipante(Long mesaId, Long characterId, Long masterId) {
+        Long personagemId = buscarPersonagemDeParticipante(mesaId, characterId, masterId).getId();
+        return fotoDoPersonagemService.buscarDePersonagem(personagemId);
     }
 
     private Personagem buscarPersonagemDeParticipante(Long mesaId, Long characterId, Long masterId) {

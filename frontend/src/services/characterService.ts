@@ -11,7 +11,7 @@ import {
   SheetSection,
   SheetTab,
 } from '../types/character';
-import { apiRequest } from './httpClient';
+import { apiBlobRequest, apiRequest } from './httpClient';
 
 const BASE_PATH = '/characters';
 
@@ -73,6 +73,18 @@ export const characterService = {
       method: 'PUT',
       body: JSON.stringify({ pacote }),
     });
+  },
+
+  photo(id: string): Promise<Blob | null> {
+    return apiBlobRequest(`${BASE_PATH}/${id}/foto`);
+  },
+
+  savePhoto(id: string, photo: Blob): Promise<void> {
+    return apiRequest<void>(`${BASE_PATH}/${id}/foto`, { method: 'PUT', body: photo });
+  },
+
+  removePhoto(id: string): Promise<void> {
+    return apiRequest<void>(`${BASE_PATH}/${id}/foto`, { method: 'DELETE' });
   },
 
   rollHistory(id: string): Promise<SheetRoll[]> {

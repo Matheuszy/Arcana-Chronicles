@@ -1,5 +1,6 @@
 package com.arcana.backend;
 
+import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.Atributos;
 import com.arcana.backend.character.model.Pericia;
@@ -9,6 +10,7 @@ import com.arcana.backend.character.model.RolagemDeFicha;
 import com.arcana.backend.character.model.TipoRolagemFicha;
 import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.character.repository.RolagemDeFichaRepository;
+import com.arcana.backend.character.service.FotoDoPersonagemService;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.MesaRequestDto;
@@ -60,6 +62,9 @@ class MesaServiceTest {
     @Mock
     private RolagemDeFichaRepository rolagemDeFichaRepository;
 
+    @Mock
+    private FotoDoPersonagemService fotoDoPersonagemService;
+
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 10, 29, 15, 0);
 
     private final List<Object> eventosPublicados = new ArrayList<>();
@@ -70,7 +75,8 @@ class MesaServiceTest {
     void setUp() {
         Clock relogio = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         service = new MesaService(mesaRepository, personagemRepository, solicitacaoRepository, relogio,
-                eventosPublicados::add, mesasComSessaoAtiva::contains, rolagemDeFichaRepository);
+                eventosPublicados::add, mesasComSessaoAtiva::contains, rolagemDeFichaRepository,
+                fotoDoPersonagemService);
     }
 
     private SolicitacaoEntrada solicitacaoRecusadaHa(Duration tempoDesdeARecusa) {
@@ -177,6 +183,29 @@ class MesaServiceTest {
         assertEquals(1, historico.size());
         assertEquals(List.of(5), historico.get(0).resultados());
         assertEquals(7, historico.get(0).total());
+    }
+
+    @Test
+    void devePermitirMestreVerFotoDaFichaDeParticipante() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
+        FotoDoPersonagemDto foto = new FotoDoPersonagemDto("image/webp", new byte[]{1, 2, 3});
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+        when(personagemRepository.findById(100L)).thenReturn(Optional.of(personagemDoJogador(2L, TipoJogador.PLAYER)));
+        when(fotoDoPersonagemService.buscarDePersonagem(100L)).thenReturn(Optional.of(foto));
+
+        assertEquals(Optional.of(foto), service.buscarFotoDeParticipante(1L, 100L, 1L));
+    }
+
+    @Test
+    void deveNegarJogadorVerFotoDaFichaDeOutroParticipante() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
+        mesa.getParticipants().add(new Participante(3L, "maria", "JOGADOR", 200L));
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+
+        assertThrows(AccessDeniedException.class, () -> service.buscarFotoDeParticipante(1L, 100L, 3L));
+        verifyNoInteractions(fotoDoPersonagemService);
     }
 
     @Test

@@ -21,6 +21,7 @@ import HitPointRolls from '../../components/sheet/HitPointRolls';
 import CoinRolls from '../../components/sheet/CoinRolls';
 import SheetRollHistory from '../../components/sheet/SheetRollHistory';
 import SpellDetails from '../../components/sheet/SpellDetails';
+import CharacterPhoto from '../../components/sheet/CharacterPhoto';
 import { spellCatalogService } from '../../services/spellCatalogService';
 import { equipmentCatalogService } from '../../services/equipmentCatalogService';
 import {
@@ -334,6 +335,9 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
   }, [tab, loadTab]);
 
   const loadRollHistory = useCallback(() => characterService.rollHistory(String(id)), [id]);
+  const loadPhoto = useCallback(() => characterService.photo(String(id)), [id]);
+  const savePhoto = useCallback((photo: Blob) => characterService.savePhoto(String(id), photo), [id]);
+  const removePhoto = useCallback(() => characterService.removePhoto(String(id)), [id]);
 
   const showTableLinks = !embedded && role === 'MESTRE' && form.kind !== 'PLAYER';
 
@@ -1916,6 +1920,12 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     const overPushLimit = load.totalKg > load.limiteParaEmpurrarKg;
     return (
       <>
+        <h3 className="section-title">Foto</h3>
+        {id ? (
+          <CharacterPhoto name={form.name} load={loadPhoto} onSave={savePhoto} onRemove={removePhoto} />
+        ) : (
+          <p className="muted-hint">Salve a ficha para adicionar uma foto.</p>
+        )}
         <h3 className="section-title">Descrição física</h3>
         <div className="row">
           <div className="field">
