@@ -19,10 +19,10 @@ import com.arcana.backend.presence.model.MensagemDoCanal;
 import com.arcana.backend.user.model.CodigoAmigo;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
-import jakarta.transaction.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -101,8 +101,9 @@ public class AmizadeService {
         return solicitacaoRepository.findAmizadesDe(usuarioId, StatusSolicitacaoAmizade.ACEITA).stream()
                 .map(amizade -> {
                     Usuario amigo = amizade.outroUsuario(usuarioId);
-                    return new AmigoDto(amigo.getId(), amigo.getUsername(), amigo.getPapel(),
-                            presencaService.estadoDe(amigo.getId()), amizade.getDecidedAt());
+                    return new AmigoDto(amigo.getId(), amigo.getUsername(),
+                            presencaService.estadoDe(amigo.getId()), amizade.getDecidedAt(),
+                            amigo.getFotoAtualizadaEm());
                 })
                 .sorted(Comparator.comparing(AmigoDto::username, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -253,7 +254,7 @@ public class AmizadeService {
 
     private UsuarioEncontradoDto paraUsuarioEncontrado(Usuario usuario, SolicitacaoAmizade solicitacao, Long usuarioId) {
         if (solicitacao == null) {
-            return new UsuarioEncontradoDto(usuario.getId(), usuario.getUsername(), usuario.getPapel(),
+            return new UsuarioEncontradoDto(usuario.getId(), usuario.getUsername(),
                     RelacaoDeAmizade.NENHUMA, null);
         }
         RelacaoDeAmizade relacao;
@@ -264,7 +265,7 @@ public class AmizadeService {
         } else {
             relacao = RelacaoDeAmizade.PEDIDO_RECEBIDO;
         }
-        return new UsuarioEncontradoDto(usuario.getId(), usuario.getUsername(), usuario.getPapel(),
+        return new UsuarioEncontradoDto(usuario.getId(), usuario.getUsername(),
                 relacao, solicitacao.getId());
     }
 

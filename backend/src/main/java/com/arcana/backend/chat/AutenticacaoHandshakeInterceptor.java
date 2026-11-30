@@ -51,7 +51,7 @@ public class AutenticacaoHandshakeInterceptor implements HandshakeInterceptor {
 
         Optional<Usuario> usuario = TokenDoHandshake.extrair(request)
                 .map(tokenService::validarToken)
-                .flatMap(usuarioRepositorie::findByUsername);
+                .flatMap(usuarioRepositorie::findById);
         if (usuario.isEmpty()) {
             return recusar(response, HttpStatus.UNAUTHORIZED, mesaId.get(), null, "token ausente ou inválido");
         }

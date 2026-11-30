@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FichaPorAbasIT extends IntegracaoTest {
 
     private static final List<String> ABAS = List.of("personagem", "atributos", "habilidades", "equipamento", "magias",
-            "rolagens");
+            "rolagens", "aparencia");
 
     @Test
     void deveDevolverCadaAbaSoComOsCamposDela() throws Exception {
@@ -62,7 +62,7 @@ class FichaPorAbasIT extends IntegracaoTest {
                 .andExpect(jsonPath("$.spellSlotsCurrent.1").value(1));
 
         putComo(dono.token(), base + "equipamento", Map.of(
-                "items", List.of("Tocha", "Corda"),
+                "items", List.of(Map.of("nome", "Tocha", "quantidade", 10), Map.of("nome", "Corda")),
                 "equipamentos", List.of(Map.of("tipo", "ARMA", "nome", "Espada longa", "dano", "1d8")),
                 "moedasOuro", 12))
                 .andExpect(status().isOk())
@@ -78,11 +78,52 @@ class FichaPorAbasIT extends IntegracaoTest {
         getComo(dono.token(), "/api/characters/" + id)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.spells[0].name").value("Mísseis Mágicos"))
-                .andExpect(jsonPath("$.items[0]").value("Tocha"))
+                .andExpect(jsonPath("$.items[0].nome").value("Tocha"))
                 .andExpect(jsonPath("$.equipamentos[0].nome").value("Espada longa"))
                 .andExpect(jsonPath("$.idiomas", hasSize(2)))
                 .andExpect(jsonPath("$.classes[0].classe").value("Guerreiro"))
                 .andExpect(jsonPath("$.attributes.destreza").value(12));
+    }
+
+    @Test
+    void deveSalvarAAparenciaECalcularACargaComOQueEstaNaFicha() throws Exception {
+        Conta dono = registrar("JOGADOR");
+        Long id = criarPersonagem(dono, "PLAYER");
+        String base = "/api/characters/" + id + "/ficha/";
+
+        getComo(dono.token(), base + "aparencia")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aparencia.pesoKg").doesNotExist())
+                .andExpect(jsonPath("$.carga.totalKg").value(0))
+                .andExpect(jsonPath("$.carga.capacidadeKg").value(75))
+                .andExpect(jsonPath("$.items").doesNotExist());
+
+        putComo(dono.token(), base + "equipamento", Map.of(
+                "items", List.of(Map.of("nome", "Tocha", "quantidade", 10, "pesoKg", 0.5), Map.of("nome", "Corda")),
+                "equipamentos", List.of(Map.of("tipo", "ARMA", "nome", "Espada longa", "dano", "1d8", "pesoKg", 1.5)),
+                "moedasOuro", 50))
+                .andExpect(status().isOk());
+        putComo(dono.token(), base + "aparencia", Map.of("aparencia", Map.of(
+                "idade", "34 anos", "alturaM", 1.82, "pesoKg", 88.5, "olhos", "Cinzentos", "descricao", "Barba grisalha")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aparencia.alturaM").value(1.82))
+                .andExpect(jsonPath("$.aparencia.pesoKg").value(88.5))
+                .andExpect(jsonPath("$.carga.totalKg").value(7))
+                .andExpect(jsonPath("$.carga.semPeso").value(1))
+                .andExpect(jsonPath("$.carga.acimaDaCapacidade").value(false));
+
+        getComo(dono.token(), "/api/characters/" + id)
+                .andExpect(jsonPath("$.aparencia.idade").value("34 anos"))
+                .andExpect(jsonPath("$.aparencia.descricao").value("Barba grisalha"))
+                .andExpect(jsonPath("$.carga.moedasKg").value(0.5))
+                .andExpect(jsonPath("$.items[0].nome").value("Tocha"));
+
+        for (Map<String, Object> invalida : List.<Map<String, Object>>of(
+                Map.of("pesoKg", 0), Map.of("alturaM", -1), Map.of("pesoKg", 10000), Map.of("olhos", "x".repeat(41)))) {
+            putComo(dono.token(), base + "aparencia", Map.of("aparencia", invalida)).andExpect(status().isBadRequest());
+        }
+        putComo(registrar("JOGADOR").token(), base + "aparencia", Map.of("aparencia", Map.of("idade", "1")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -98,7 +139,7 @@ class FichaPorAbasIT extends IntegracaoTest {
         putComo(dono.token(), base + "personagem", Map.of(
                 "name", "Thorn", "kind", "MONSTER", "raca", "Anão", "alinhamento", "Neutro",
                 "classes", List.of(Map.of("classe", "Guerreiro", "nivel", 2))))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk());
     }
 
     @Test

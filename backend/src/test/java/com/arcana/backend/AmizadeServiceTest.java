@@ -90,8 +90,8 @@ class AmizadeServiceTest {
         List<AmigoDto> amigos = service.listarAmigos(1L);
 
         assertEquals(List.of(
-                new AmigoDto(2L, "brom", PapelUsuario.MESTRE, EstadoPresenca.EM_MESA, AGORA.minusHours(2)),
-                new AmigoDto(3L, "cael", PapelUsuario.JOGADOR, EstadoPresenca.OFFLINE, null)), amigos);
+                new AmigoDto(2L, "brom", EstadoPresenca.EM_MESA, AGORA.minusHours(2), null),
+                new AmigoDto(3L, "cael", EstadoPresenca.OFFLINE, null, null)), amigos);
     }
 
     @Test
@@ -238,9 +238,9 @@ class AmizadeServiceTest {
         List<UsuarioEncontradoDto> resultado = service.buscar(1L, " rom ");
 
         assertEquals(2, resultado.size());
-        assertEquals(new UsuarioEncontradoDto(2L, "brom", PapelUsuario.MESTRE, RelacaoDeAmizade.NENHUMA, null),
+        assertEquals(new UsuarioEncontradoDto(2L, "brom", RelacaoDeAmizade.NENHUMA, null),
                 resultado.get(0));
-        assertEquals(new UsuarioEncontradoDto(3L, "cael", PapelUsuario.JOGADOR, RelacaoDeAmizade.PEDIDO_RECEBIDO, 10L),
+        assertEquals(new UsuarioEncontradoDto(3L, "cael", RelacaoDeAmizade.PEDIDO_RECEBIDO, 10L),
                 resultado.get(1));
     }
 

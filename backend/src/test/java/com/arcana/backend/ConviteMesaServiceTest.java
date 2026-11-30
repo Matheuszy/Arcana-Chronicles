@@ -21,6 +21,7 @@ import com.arcana.backend.table.service.ConviteMesaService;
 import com.arcana.backend.table.service.MesaService;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.RegrasDePapel;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,7 +81,7 @@ class ConviteMesaServiceTest {
     void setUp() {
         Clock relogio = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         service = new ConviteMesaService(conviteRepository, mesaRepository, usuarioRepositorie, mesaService,
-                amizadeService, presencaService, eventPublisher, relogio);
+                amizadeService, presencaService, eventPublisher, relogio, new RegrasDePapel());
         mesa = new Mesa();
         mesa.setId(10L);
         mesa.setName("A Torre");
@@ -143,14 +144,32 @@ class ConviteMesaServiceTest {
     }
 
     @Test
-    void deveRecusarConviteParaContaDeMestre() {
+    void devePermitirConvidarAmigoComPapelMestreSemExigirPapelNoConvite() {
         when(mesaRepository.findById(10L)).thenReturn(Optional.of(mesa));
+        when(usuarioRepositorie.findById(1L)).thenReturn(Optional.of(mestre));
         when(usuarioRepositorie.findById(4L)).thenReturn(Optional.of(outroMestre));
         when(amizadeService.saoAmigos(1L, 4L)).thenReturn(true);
+        when(presencaService.online(4L)).thenReturn(true);
+        when(conviteRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            ConviteMesa convite = invocation.getArgument(0);
+            convite.setId(51L);
+            return convite;
+        });
+
+        assertEquals(51L, service.convidar(10L, 1L, 4L).id());
+    }
+
+    @Test
+    void deveRecusarAceiteQuandoOConvidadoEstaComPapelMestre() {
+        amigo.setPapelAtivo(PapelUsuario.MESTRE);
+        when(conviteRepository.findById(50L)).thenReturn(Optional.of(convite(mestre)));
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
-                () -> service.convidar(10L, 1L, 4L));
-        assertEquals("Contas de mestre não entram em mesas como jogador.", erro.getMessage());
+                () -> service.aceitar(50L, 3L, 300L));
+
+        assertEquals("Para aceitar este convite, troque para o papel Jogador.", erro.getMessage());
+        verify(mesaService, never()).incluirJogadorConvidadoPeloMestre(anyLong(), anyLong(), any(), anyLong());
+        verify(mesaService, never()).solicitarEntrada(anyLong(), any(), anyLong());
     }
 
     @Test
@@ -209,7 +228,7 @@ class ConviteMesaServiceTest {
         assertTrue(aceite.entrouNaMesa());
         assertEquals(StatusConviteMesa.ACEITO, convite.getStatus());
         verify(mesaService).incluirJogadorConvidadoPeloMestre(10L, 3L, "brom", 300L);
-        verify(mesaService, never()).solicitarEntrada(anyLong(), anyLong(), any(), any(), anyLong());
+        verify(mesaService, never()).solicitarEntrada(anyLong(), any(), anyLong());
     }
 
     @Test
@@ -222,7 +241,7 @@ class ConviteMesaServiceTest {
         AceiteDeConviteDto aceite = service.aceitar(50L, 3L, 300L);
 
         assertFalse(aceite.entrouNaMesa());
-        verify(mesaService).solicitarEntrada(10L, 3L, "brom", PapelUsuario.JOGADOR, 300L);
+        verify(mesaService).solicitarEntrada(10L, amigo, 300L);
         verify(mesaService, never()).incluirJogadorConvidadoPeloMestre(anyLong(), anyLong(), any(), anyLong());
     }
 

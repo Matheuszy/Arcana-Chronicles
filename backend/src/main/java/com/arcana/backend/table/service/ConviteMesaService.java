@@ -18,14 +18,14 @@ import com.arcana.backend.table.model.StatusConviteMesa;
 import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.repository.ConviteMesaRepository;
 import com.arcana.backend.table.repository.MesaRepository;
-import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
-import jakarta.transaction.Transactional;
+import com.arcana.backend.user.service.RegrasDePapel;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -47,6 +47,7 @@ public class ConviteMesaService {
     private final PresencaService presencaService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    private final RegrasDePapel regrasDePapel;
 
     public ConviteMesaService(ConviteMesaRepository conviteRepository,
                               MesaRepository mesaRepository,
@@ -55,7 +56,8 @@ public class ConviteMesaService {
                               AmizadeService amizadeService,
                               PresencaService presencaService,
                               ApplicationEventPublisher eventPublisher,
-                              Clock clock) {
+                              Clock clock,
+                              RegrasDePapel regrasDePapel) {
         this.conviteRepository = conviteRepository;
         this.mesaRepository = mesaRepository;
         this.usuarioRepositorie = usuarioRepositorie;
@@ -64,6 +66,7 @@ public class ConviteMesaService {
         this.presencaService = presencaService;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.regrasDePapel = regrasDePapel;
     }
 
     @Transactional
@@ -83,9 +86,6 @@ public class ConviteMesaService {
 
         if (!amizadeService.saoAmigos(remetenteId, convidadoId)) {
             throw new RegraDeNegocioException("Você só pode convidar amigos para a mesa.");
-        }
-        if (convidado.getPapel() != PapelUsuario.JOGADOR) {
-            throw new RegraDeNegocioException("Contas de mestre não entram em mesas como jogador.");
         }
         if (participaDaMesa(mesa, convidadoId)) {
             throw new RegraDeNegocioException("Este jogador já participa da mesa.");
@@ -123,6 +123,8 @@ public class ConviteMesaService {
     @Transactional
     public AceiteDeConviteDto aceitar(Long conviteId, Long usuarioId, Long characterId) {
         ConviteMesa convite = buscarConviteDoConvidado(conviteId, usuarioId);
+        Usuario convidado = convite.getConvidado();
+        regrasDePapel.exigirReceberConviteDeMesa(convidado);
         Mesa mesa = mesaRepository.findById(convite.getMesaId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Mesa não encontrada: " + convite.getMesaId()));
 
@@ -130,14 +132,12 @@ public class ConviteMesaService {
             throw new RegraDeNegocioException("A mesa não está mais aberta para novos jogadores.");
         }
 
-        Usuario convidado = convite.getConvidado();
         boolean convitePeloMestre = mesa.getMasterId().equals(convite.getRemetente().getId());
         if (convitePeloMestre) {
             mesaService.incluirJogadorConvidadoPeloMestre(
                     mesa.getId(), convidado.getId(), convidado.getUsername(), characterId);
         } else {
-            mesaService.solicitarEntrada(
-                    mesa.getId(), convidado.getId(), convidado.getUsername(), convidado.getPapel(), characterId);
+            mesaService.solicitarEntrada(mesa.getId(), convidado, characterId);
         }
 
         convite.decidir(StatusConviteMesa.ACEITO, agora());

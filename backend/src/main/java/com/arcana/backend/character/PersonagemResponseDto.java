@@ -1,7 +1,9 @@
 package com.arcana.backend.character;
 
 import com.arcana.backend.character.model.Atributo;
+import com.arcana.backend.character.model.Carga;
 import com.arcana.backend.character.model.Habilidade;
+import com.arcana.backend.character.model.ItemDaFicha;
 import com.arcana.backend.character.model.Pericia;
 import com.arcana.backend.character.model.Personagem;
 import com.arcana.backend.character.model.TipoDeslocamento;
@@ -10,6 +12,7 @@ import com.arcana.backend.character.model.TipoJogador;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -40,7 +43,7 @@ public record PersonagemResponseDto(
         List<ClasseDto> classes,
         Integer proficiencyBonus,
         Map<String, Integer> savingThrows,
-        List<String> items,
+        List<ItemDto> items,
         List<HabilidadeDto> habilidades,
         String raca,
         String alinhamento,
@@ -68,13 +71,37 @@ public record PersonagemResponseDto(
         Integer moedasOuro,
         Integer moedasPlatina,
         String pacoteEquipamento,
-        List<String> itensDoPacote,
+        List<ItemDto> itensDoPacote,
         Integer caAdicional,
         int classeArmaduraTotal,
         boolean moedasRoladas,
-        Integer bonusIniciativa
+        Integer bonusIniciativa,
+        AparenciaDto aparencia,
+        CargaDto carga,
+        LocalDateTime fotoAtualizadaEm
 
 ) {
+    public record AparenciaDto(
+            String idade,
+            BigDecimal alturaM,
+            BigDecimal pesoKg,
+            String olhos,
+            String pele,
+            String cabelo,
+            String descricao
+    ) {}
+
+    public record CargaDto(
+            BigDecimal equipamentosKg,
+            BigDecimal itensKg,
+            BigDecimal moedasKg,
+            BigDecimal totalKg,
+            BigDecimal capacidadeKg,
+            BigDecimal limiteParaEmpurrarKg,
+            int semPeso,
+            boolean acimaDaCapacidade
+    ) {}
+
     public record ClasseDto(
             String classe,
             String subclasse,
@@ -91,7 +118,19 @@ public record PersonagemResponseDto(
             String dano,
             String atributo,
             Integer classeArmadura,
-            String propriedades
+            String propriedades,
+            String tipoDano,
+            BigDecimal pesoKg,
+            String catalogKey,
+            boolean editada
+    ) {}
+
+    public record ItemDto(
+            String nome,
+            int quantidade,
+            BigDecimal pesoKg,
+            String catalogKey,
+            boolean editado
     ) {}
 
     public record AtributosDto(
@@ -156,7 +195,7 @@ public record PersonagemResponseDto(
                 classes(p),
                 p.getBonusProficiencia(),
                 salvaguardasEmOrdem(p),
-                List.copyOf(p.getItens()),
+                itens(p.getItens()),
                 habilidades(p.getHabilidades()),
                 p.getRaca(),
                 p.getAlinhamento(),
@@ -184,11 +223,14 @@ public record PersonagemResponseDto(
                 p.getMoedasOuro(),
                 p.getMoedasPlatina(),
                 p.getPacoteEquipamento(),
-                List.copyOf(p.getItensDoPacote()),
+                itens(p.getItensDoPacote()),
                 p.getCaAdicional(),
                 p.getArmorClass() + p.getCaAdicional(),
                 p.isMoedasRoladas(),
-                p.getBonusIniciativa()
+                p.getBonusIniciativa(),
+                aparencia(p),
+                carga(p),
+                p.getFotoAtualizadaEm()
         );
     }
 
@@ -233,7 +275,37 @@ public record PersonagemResponseDto(
         return p.getEquipamentos().stream()
                 .map(e -> new EquipamentoDto(e.getTipo(), e.getNome(), e.getDano(),
                         e.getAtributo() != null ? e.getAtributo().getChave() : null,
-                        e.getClasseArmadura(), e.getPropriedades()))
+                        e.getClasseArmadura(), e.getPropriedades(), e.getTipoDano(),
+                        e.getPesoKg() != null ? e.getPesoKg().stripTrailingZeros() : null,
+                        e.getCatalogo() != null ? e.getCatalogo().getChave() : null,
+                        e.editadaEmRelacaoAoCatalogo()))
+                .toList();
+    }
+
+    public static AparenciaDto aparencia(Personagem p) {
+        return new AparenciaDto(p.getIdade(), semZerosAMais(p.getAlturaM()), semZerosAMais(p.getPesoKg()),
+                p.getOlhos(), p.getPele(), p.getCabelo(), p.getDescricaoAparencia());
+    }
+
+    public static CargaDto carga(Personagem p) {
+        Carga carga = p.calcularCarga();
+        return new CargaDto(semZerosAMais(carga.equipamentosKg()), semZerosAMais(carga.itensKg()),
+                semZerosAMais(carga.moedasKg()), semZerosAMais(carga.totalKg()), semZerosAMais(carga.capacidadeKg()),
+                semZerosAMais(carga.limiteParaEmpurrarKg()), carga.semPeso(), carga.acimaDaCapacidade());
+    }
+
+    private static BigDecimal semZerosAMais(BigDecimal valor) {
+        if (valor == null) return null;
+        BigDecimal limpo = valor.stripTrailingZeros();
+        return limpo.scale() < 0 ? limpo.setScale(0) : limpo;
+    }
+
+    public static List<ItemDto> itens(List<ItemDaFicha> itens) {
+        return itens.stream()
+                .map(i -> new ItemDto(i.getNome(), i.getQuantidade(),
+                        i.getPesoKg() != null ? i.getPesoKg().stripTrailingZeros() : null,
+                        i.getCatalogo() != null ? i.getCatalogo().getChave() : null,
+                        i.editadoEmRelacaoAoCatalogo()))
                 .toList();
     }
 

@@ -1,5 +1,8 @@
 package com.arcana.backend;
 
+import com.arcana.backend.presence.NotificacaoDeUsuarioEvent;
+import com.arcana.backend.presence.model.TipoMensagemDoCanal;
+import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.Atributos;
 import com.arcana.backend.character.model.Pericia;
@@ -9,6 +12,7 @@ import com.arcana.backend.character.model.RolagemDeFicha;
 import com.arcana.backend.character.model.TipoRolagemFicha;
 import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.character.repository.RolagemDeFichaRepository;
+import com.arcana.backend.character.service.FotoDoPersonagemService;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.MesaRequestDto;
@@ -23,8 +27,10 @@ import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
 import com.arcana.backend.table.service.MesaService;
+import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.RegrasDePapel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,6 +66,9 @@ class MesaServiceTest {
     @Mock
     private RolagemDeFichaRepository rolagemDeFichaRepository;
 
+    @Mock
+    private FotoDoPersonagemService fotoDoPersonagemService;
+
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 10, 29, 15, 0);
 
     private final List<Object> eventosPublicados = new ArrayList<>();
@@ -70,7 +79,8 @@ class MesaServiceTest {
     void setUp() {
         Clock relogio = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         service = new MesaService(mesaRepository, personagemRepository, solicitacaoRepository, relogio,
-                eventosPublicados::add, mesasComSessaoAtiva::contains, rolagemDeFichaRepository);
+                eventosPublicados::add, mesasComSessaoAtiva::contains, rolagemDeFichaRepository,
+                fotoDoPersonagemService, new RegrasDePapel());
     }
 
     private SolicitacaoEntrada solicitacaoRecusadaHa(Duration tempoDesdeARecusa) {
@@ -117,7 +127,7 @@ class MesaServiceTest {
                 .thenReturn(Optional.of(solicitacaoRecusadaHa(Duration.ofMinutes(5))));
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
-                () -> service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L));
+                () -> service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L));
 
         assertTrue(erro.getMessage().contains("10 minutos"));
         verify(solicitacaoRepository, never()).save(any());
@@ -132,8 +142,11 @@ class MesaServiceTest {
                 .thenReturn(Optional.of(personagemDoJogador(2L, TipoJogador.PLAYER)));
         when(solicitacaoRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var resultado = service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L);
+        var resultado = service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L);
 
+        assertTrue(eventosPublicados.stream().anyMatch(evento -> evento instanceof NotificacaoDeUsuarioEvent notificacao
+                && notificacao.usuarioIds().equals(List.of(1L))
+                && notificacao.mensagem().type() == TipoMensagemDoCanal.SOLICITACAO_ENTRADA_RECEBIDA));
         assertEquals(StatusSolicitacao.PENDENTE, resultado.status());
     }
 
@@ -169,7 +182,7 @@ class MesaServiceTest {
         Personagem personagem = personagemDoJogador(2L, TipoJogador.PLAYER);
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
         when(personagemRepository.findById(100L)).thenReturn(Optional.of(personagem));
-        when(rolagemDeFichaRepository.findTop50ByPersonagemIdOrderByCreatedAtDescIdDesc(100L)).thenReturn(List.of(
+        when(rolagemDeFichaRepository.historico(100L)).thenReturn(List.of(
                 new RolagemDeFicha(personagem, TipoRolagemFicha.VIDA, "Vida máxima +7", "1d8+2", "5", 7, AGORA)));
 
         var historico = service.buscarRolagensDeFichaDeParticipante(1L, 100L, 1L);
@@ -177,6 +190,29 @@ class MesaServiceTest {
         assertEquals(1, historico.size());
         assertEquals(List.of(5), historico.get(0).resultados());
         assertEquals(7, historico.get(0).total());
+    }
+
+    @Test
+    void devePermitirMestreVerFotoDaFichaDeParticipante() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
+        FotoDoPersonagemDto foto = new FotoDoPersonagemDto("image/webp", new byte[]{1, 2, 3});
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+        when(personagemRepository.findById(100L)).thenReturn(Optional.of(personagemDoJogador(2L, TipoJogador.PLAYER)));
+        when(fotoDoPersonagemService.buscarDePersonagem(100L)).thenReturn(Optional.of(foto));
+
+        assertEquals(Optional.of(foto), service.buscarFotoDeParticipante(1L, 100L, 1L));
+    }
+
+    @Test
+    void deveNegarJogadorVerFotoDaFichaDeOutroParticipante() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
+        mesa.getParticipants().add(new Participante(3L, "maria", "JOGADOR", 200L));
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+
+        assertThrows(AccessDeniedException.class, () -> service.buscarFotoDeParticipante(1L, 100L, 3L));
+        verifyNoInteractions(fotoDoPersonagemService);
     }
 
     @Test
@@ -376,12 +412,43 @@ class MesaServiceTest {
         verify(mesaRepository, never()).save(any());
     }
 
+    @Test
+    void deveSincronizarONomeDoUsuarioRenomeadoNasMesasENasSolicitacoesPendentes() {
+        Mesa mesaDoMestre = mesaAbertaDoMestre(1L);
+        mesaDoMestre.setMasterName("gandalf");
+        mesaDoMestre.getParticipants().add(new Participante(1L, "gandalf", "MESTRE", null));
+        Mesa mesaComoJogador = mesaAbertaDoMestre(5L);
+        mesaComoJogador.setId(2L);
+        mesaComoJogador.getParticipants().add(new Participante(5L, "saruman", "MESTRE", null));
+        mesaComoJogador.getParticipants().add(new Participante(1L, "gandalf", "JOGADOR", 100L));
+        SolicitacaoEntrada pendente = new SolicitacaoEntrada(3L, 1L, "gandalf", 100L);
+        when(mesaRepository.findByMasterId(1L)).thenReturn(List.of(mesaDoMestre));
+        when(mesaRepository.findByParticipantsUserId(1L)).thenReturn(List.of(mesaDoMestre, mesaComoJogador));
+        when(solicitacaoRepository.findByUserIdAndStatus(1L, StatusSolicitacao.PENDENTE)).thenReturn(List.of(pendente));
+
+        service.aoRenomearUsuario(new UsuarioRenomeadoEvent(1L, "gandalf", "mithrandir"));
+
+        assertEquals("mithrandir", mesaDoMestre.getMasterName());
+        assertEquals("mithrandir", mesaDoMestre.getParticipants().get(0).getDisplayName());
+        assertEquals("saruman", mesaComoJogador.getParticipants().get(0).getDisplayName());
+        assertEquals("mithrandir", mesaComoJogador.getParticipants().get(1).getDisplayName());
+        assertEquals("mithrandir", pendente.getDisplayName());
+        assertEquals(List.of(new ParticipantesAlteradosEvent(1L), new ParticipantesAlteradosEvent(2L)),
+                eventosPublicados.stream().filter(ParticipantesAlteradosEvent.class::isInstance).toList());
+    }
+
     private Mesa mesaAbertaDoMestre(Long masterId) {
         Mesa mesa = new Mesa();
         mesa.setId(1L);
         mesa.setMasterId(masterId);
         mesa.setStatus(StatusMesa.ABERTA);
         return mesa;
+    }
+
+    private static Usuario conta(Long id, String username, PapelUsuario papel) {
+        Usuario usuario = new Usuario(username, username + "@arcana.com", "hash", papel);
+        usuario.setId(id);
+        return usuario;
     }
 
     private Personagem personagemDoJogador(Long ownerId, TipoJogador kind) {
@@ -406,7 +473,7 @@ class MesaServiceTest {
         MesaRequestDto dto = new MesaRequestDto("Mesa dos Bravos", "Uma aventura épica");
         when(mesaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var resultado = service.criar(dto, 1L, "gandalf", PapelUsuario.MESTRE);
+        var resultado = service.criar(dto, conta(1L, "gandalf", PapelUsuario.MESTRE));
 
         assertEquals("gandalf", resultado.masterName());
         assertEquals(1L, resultado.masterId());
@@ -423,7 +490,7 @@ class MesaServiceTest {
                 .thenReturn(Optional.of(personagemDoJogador(1L, TipoJogador.MONSTER)));
         when(mesaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var resultado = service.criar(dto, 1L, "gandalf", PapelUsuario.MESTRE);
+        var resultado = service.criar(dto, conta(1L, "gandalf", PapelUsuario.MESTRE));
 
         assertEquals(List.of(100L, 101L), resultado.npcIds());
     }
@@ -436,9 +503,9 @@ class MesaServiceTest {
                 .thenReturn(Optional.of(personagemDoJogador(1L, TipoJogador.PLAYER)));
 
         assertThrows(AccessDeniedException.class, () -> service.criar(
-                new MesaRequestDto("Mesa", null, List.of(100L)), 1L, "gandalf", PapelUsuario.MESTRE));
+                new MesaRequestDto("Mesa", null, List.of(100L)), conta(1L, "gandalf", PapelUsuario.MESTRE)));
         assertThrows(IllegalArgumentException.class, () -> service.criar(
-                new MesaRequestDto("Mesa", null, List.of(200L)), 1L, "gandalf", PapelUsuario.MESTRE));
+                new MesaRequestDto("Mesa", null, List.of(200L)), conta(1L, "gandalf", PapelUsuario.MESTRE)));
         verify(mesaRepository, never()).save(any());
     }
 
@@ -447,7 +514,7 @@ class MesaServiceTest {
         MesaRequestDto dto = new MesaRequestDto("Mesa dos Bravos", "Uma aventura épica");
 
         assertThrows(AccessDeniedException.class,
-                () -> service.criar(dto, 2L, "joao", PapelUsuario.JOGADOR));
+                () -> service.criar(dto, conta(2L, "joao", PapelUsuario.JOGADOR)));
         verify(mesaRepository, never()).save(any());
     }
 
@@ -515,7 +582,7 @@ class MesaServiceTest {
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L));
+                () -> service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L));
         verify(solicitacaoRepository, never()).save(any());
     }
 
@@ -576,6 +643,19 @@ class MesaServiceTest {
     }
 
     @Test
+    void deveListarAsSolicitacoesPendentesDasMesasDoMestre() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        when(mesaRepository.findByMasterId(1L)).thenReturn(List.of(mesa));
+        when(solicitacaoRepository.findByMesaIdAndStatusOrderByCreatedAtAsc(mesa.getId(), StatusSolicitacao.PENDENTE))
+                .thenReturn(List.of(new SolicitacaoEntrada(mesa.getId(), 2L, "joao", 100L)));
+
+        var pendentes = service.listarSolicitacoesPendentesDoMestre(1L);
+
+        assertEquals(1, pendentes.size());
+        assertEquals("joao", pendentes.get(0).displayName());
+    }
+
+    @Test
     void deveCriarSolicitacaoPendenteSemAdicionarParticipante() {
         Mesa mesa = mesaAbertaDoMestre(1L);
 
@@ -584,8 +664,11 @@ class MesaServiceTest {
                 .thenReturn(Optional.of(personagemDoJogador(2L, TipoJogador.PLAYER)));
         when(solicitacaoRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var resultado = service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L);
+        var resultado = service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L);
 
+        assertTrue(eventosPublicados.stream().anyMatch(evento -> evento instanceof NotificacaoDeUsuarioEvent notificacao
+                && notificacao.usuarioIds().equals(List.of(1L))
+                && notificacao.mensagem().type() == TipoMensagemDoCanal.SOLICITACAO_ENTRADA_RECEBIDA));
         assertEquals(StatusSolicitacao.PENDENTE, resultado.status());
         assertEquals(100L, resultado.characterId());
         assertTrue(mesa.getParticipants().isEmpty());
@@ -595,7 +678,7 @@ class MesaServiceTest {
     @Test
     void deveNegarSolicitacaoDeContaDeMestre() {
         assertThrows(AccessDeniedException.class,
-                () -> service.solicitarEntrada(1L, 3L, "saruman", PapelUsuario.MESTRE, 100L));
+                () -> service.solicitarEntrada(1L, conta(3L, "saruman", PapelUsuario.MESTRE), 100L));
         verify(solicitacaoRepository, never()).save(any());
     }
 
@@ -607,7 +690,7 @@ class MesaServiceTest {
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L));
+                () -> service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L));
         verify(solicitacaoRepository, never()).save(any());
     }
 
@@ -619,7 +702,7 @@ class MesaServiceTest {
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L));
+                () -> service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L));
         verify(solicitacaoRepository, never()).save(any());
     }
 
@@ -630,7 +713,7 @@ class MesaServiceTest {
                 .thenReturn(true);
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L));
+                () -> service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L));
         verify(solicitacaoRepository, never()).save(any());
     }
 
@@ -641,7 +724,7 @@ class MesaServiceTest {
                 .thenReturn(Optional.of(personagemDoJogador(99L, TipoJogador.PLAYER)));
 
         assertThrows(AccessDeniedException.class,
-                () -> service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L));
+                () -> service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L));
         verify(solicitacaoRepository, never()).save(any());
     }
 
@@ -652,7 +735,7 @@ class MesaServiceTest {
                 .thenReturn(Optional.of(personagemDoJogador(2L, TipoJogador.MONSTER)));
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.solicitarEntrada(1L, 2L, "joao", PapelUsuario.JOGADOR, 100L));
+                () -> service.solicitarEntrada(1L, conta(2L, "joao", PapelUsuario.JOGADOR), 100L));
         verify(solicitacaoRepository, never()).save(any());
     }
 

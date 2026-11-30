@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSession } from '../../context/SessionContext';
-import { MIN_PASSWORD_LENGTH, accountService } from '../../services/accountService';
+import { MIN_PASSWORD_LENGTH, PendingMerge, accountService } from '../../services/accountService';
 import { INVALID_EMAIL_MESSAGE, MAX_EMAIL_LENGTH, isValidEmail } from '../../services/authService';
 import { characterService } from '../../services/characterService';
 import { tableService } from '../../services/tableService';
@@ -12,8 +12,11 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { ErrorState, LoadingState } from '../../components/ui/States';
 import { useToast } from '../../components/ui/Toast';
 import FriendsPanel from './FriendsPanel';
+import CharacterPhoto from '../../components/sheet/CharacterPhoto';
+import { announceProfilePhotoChange } from '../../components/ui/ProfileAvatar';
 import './Account.css';
 import { SwordShieldIcon } from '../../components/ui/Icons';
+import { ROLE_NAME, otherRole, useRoleSwitch } from '../../hooks/useRoleSwitch';
 
 const errorMessage = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
@@ -36,6 +39,42 @@ export default function Account() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [resumoDeExclusao, setResumoDeExclusao] = useState<{ fichas: number; mesas: number } | null>(null);
+  const [pendingMerge, setPendingMerge] = useState<PendingMerge | null>(null);
+  const { switchTo, switching } = useRoleSwitch();
+  const loadProfilePhoto = useCallback(
+    () => (userId === null ? Promise.resolve(null) : accountService.photo(userId)),
+    [userId],
+  );
+  const saveProfilePhoto = useCallback(
+    async (photo: Blob) => {
+      if (userId === null) return;
+      await accountService.savePhoto(userId, photo);
+      announceProfilePhotoChange(userId);
+    },
+    [userId],
+  );
+  const removeProfilePhoto = useCallback(async () => {
+    if (userId === null) return;
+    await accountService.removePhoto(userId);
+    announceProfilePhotoChange(userId);
+  }, [userId]);
+  const activeRole = role === 'MESTRE' ? 'MESTRE' : 'JOGADOR';
+
+  useEffect(() => {
+    let active = true;
+    accountService
+      .pendingMerge()
+      .then((found) => {
+        if (active) setPendingMerge(found);
+      })
+      .catch(() => {
+        if (active) setPendingMerge(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   const load = useCallback(() => {
     if (userId === null) return;
@@ -112,6 +151,16 @@ export default function Account() {
     }
   };
 
+  const openDeleteConfirmation = async () => {
+    if (userId === null) return;
+    try {
+      setResumoDeExclusao(await accountService.deletionSummary(userId));
+      setConfirmingDelete(true);
+    } catch (e: unknown) {
+      notify(errorMessage(e, 'Não foi possível calcular o que será apagado.'), 'danger');
+    }
+  };
+
   const deleteAccount = async () => {
     if (userId === null) return;
     setDeleting(true);
@@ -159,6 +208,18 @@ export default function Account() {
 
       <div className="account-layout">
         <div className="account-stack">
+          {pendingMerge && (
+            <section className="card account-merge-notice" aria-labelledby="accountMergeNotice">
+              <h2 id="accountMergeNotice">Você tem outra conta</h2>
+              <p className="muted">
+                A conta <strong>{pendingMerge.outraConta.username}</strong> usa o mesmo e-mail. Unifique as duas para
+                usar uma única conta como jogador e como mestre.
+              </p>
+              <Link to="/conta/unificar" className="btn btn-primary">
+                Unificar contas
+              </Link>
+            </section>
+          )}
           <form
             className="card account-form"
             onSubmit={(e) => {
@@ -204,7 +265,6 @@ export default function Account() {
                 A senha precisa ter ao menos {MIN_PASSWORD_LENGTH} caracteres.
               </p>
             </div>
-            <p className="muted account-hint">O tipo de conta não pode ser alterado.</p>
             {saveError && (
               <p className="form-error" role="alert">
                 {saveError}
@@ -216,6 +276,35 @@ export default function Account() {
               </button>
             </div>
           </form>
+
+          <section className="card account-photo" aria-labelledby="accountPhoto">
+            <h2 id="accountPhoto">Foto de perfil</h2>
+            <p className="muted">Opcional. Aparece no topo da tela e para os seus amigos.</p>
+            <CharacterPhoto
+              name="seu perfil"
+              load={loadProfilePhoto}
+              onSave={saveProfilePhoto}
+              onRemove={removeProfilePhoto}
+            />
+          </section>
+
+          <section className="card account-role" aria-labelledby="accountRole">
+            <h2 id="accountRole">Papel</h2>
+            <p className="muted">
+              Você está como <strong>{ROLE_NAME[activeRole]}</strong>. Como Jogador, você entra em mesas com suas
+              fichas de jogador; como Mestre, você cria e conduz mesas com NPCs, monstros e chefes.
+            </p>
+            <div>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => switchTo(otherRole(activeRole))}
+                disabled={switching}
+              >
+                {switching ? 'Trocando...' : `Trocar para ${ROLE_NAME[otherRole(activeRole)]}`}
+              </button>
+            </div>
+          </section>
 
           <section className="card account-friend guild-card" aria-labelledby="accountFriendCode">
             <div className="guild-card-head">
@@ -240,7 +329,7 @@ export default function Account() {
           <section className="card account-danger" aria-labelledby="accountDelete">
             <h2 id="accountDelete">Excluir conta</h2>
             <p className="muted">{deleteWarning} Essa ação não pode ser desfeita.</p>
-            <button type="button" className="btn btn-danger" onClick={() => setConfirmingDelete(true)}>
+            <button type="button" className="btn btn-danger" onClick={openDeleteConfirmation}>
               Excluir minha conta
             </button>
           </section>
@@ -316,7 +405,10 @@ export default function Account() {
           onConfirm={deleteAccount}
           onCancel={() => setConfirmingDelete(false)}
         >
-          {deleteWarning} Essa ação não pode ser desfeita.
+          {deleteWarning}{' '}
+          {resumoDeExclusao &&
+            `Serão apagadas ${resumoDeExclusao.fichas} ${resumoDeExclusao.fichas === 1 ? 'ficha' : 'fichas'} e ${resumoDeExclusao.mesas} ${resumoDeExclusao.mesas === 1 ? 'mesa' : 'mesas'}. `}
+          Essa ação não pode ser desfeita.
         </ConfirmDialog>
       )}
     </section>

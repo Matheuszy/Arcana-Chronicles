@@ -2,14 +2,18 @@ package com.arcana.backend.character.model;
 
 import com.arcana.backend.user.model.Usuario;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Formula;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Entity
 @Getter
@@ -45,6 +49,30 @@ public class Personagem {
 
     @Column(name = "vida_temporaria")
     private Integer vidaTemporaria;
+
+    @Column(length = 30)
+    private String idade;
+
+    @Column(name = "altura_m", precision = 4, scale = 2)
+    private BigDecimal alturaM;
+
+    @Column(name = "peso_kg", precision = 6, scale = 2)
+    private BigDecimal pesoKg;
+
+    @Column(length = 40)
+    private String olhos;
+
+    @Column(length = 40)
+    private String pele;
+
+    @Column(length = 40)
+    private String cabelo;
+
+    @Column(name = "descricao_aparencia", columnDefinition = "TEXT")
+    private String descricaoAparencia;
+
+    @Formula("(select f.atualizada_em from personagem_fotos f where f.personagem_id = id)")
+    private LocalDateTime fotoAtualizadaEm;
 
     @Column(name = "ca_adicional", nullable = false)
     private Integer caAdicional = 0;
@@ -144,8 +172,7 @@ public class Personagem {
     @ElementCollection
     @CollectionTable(name = "personagem_itens", joinColumns = @JoinColumn(name = "personagem_id"))
     @OrderColumn(name = "posicao")
-    @Column(name = "item")
-    private List<String> itens = new ArrayList<>();
+    private List<ItemDaFicha> itens = new ArrayList<>();
 
 
     @ElementCollection
@@ -178,8 +205,7 @@ public class Personagem {
     @ElementCollection
     @CollectionTable(name = "personagem_itens_do_pacote", joinColumns = @JoinColumn(name = "personagem_id"))
     @OrderColumn(name = "posicao")
-    @Column(name = "item", nullable = false, length = 100)
-    private List<String> itensDoPacote = new ArrayList<>();
+    private List<ItemDaFicha> itensDoPacote = new ArrayList<>();
 
     @ElementCollection
     @CollectionTable(name = "personagem_pericias", joinColumns = @JoinColumn(name = "personagem_id"))
@@ -243,9 +269,12 @@ public class Personagem {
         if (pacote.getChave().equals(pacoteEquipamento)) {
             throw new IllegalStateException("O pacote " + pacote.getNome() + " já está na ficha.");
         }
-        List<String> novosItens = new ArrayList<>(itens);
-        itensDoPacote.forEach(novosItens::remove);
-        novosItens.addAll(pacote.getItens());
+        List<ItemDaFicha> novosItens = new ArrayList<>(itens);
+        itensDoPacote.forEach(doPacote -> novosItens.stream()
+                .filter(item -> item.mesmoItemQue(doPacote))
+                .findFirst()
+                .ifPresent(novosItens::remove));
+        pacote.getItens().stream().map(ItemDaFicha::copia).forEach(novosItens::add);
         if (novosItens.size() > LIMITE_DE_ITENS) {
             throw new IllegalStateException("Com o pacote " + pacote.getNome() + " a ficha passaria de "
                     + LIMITE_DE_ITENS + " itens. Remova alguns itens antes.");
@@ -253,7 +282,7 @@ public class Personagem {
         itens.clear();
         itens.addAll(novosItens);
         itensDoPacote.clear();
-        itensDoPacote.addAll(pacote.getItens());
+        pacote.getItens().stream().map(ItemDaFicha::copia).forEach(itensDoPacote::add);
         pacoteEquipamento = pacote.getChave();
     }
 
@@ -277,9 +306,26 @@ public class Personagem {
         }
     }
 
+    public Carga calcularCarga() {
+        BigDecimal equipamentosKg = equipamentos.stream()
+                .map(Equipamento::getPesoKg)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal itensKg = itens.stream()
+                .filter(item -> item.getPesoKg() != null)
+                .map(item -> item.getPesoKg().multiply(BigDecimal.valueOf(item.getQuantidade())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        long totalDeMoedas = Arrays.stream(Moeda.values()).mapToLong(this::moedas).sum();
+        int semPeso = (int) (equipamentos.stream().filter(e -> e.getPesoKg() == null).count()
+                + itens.stream().filter(i -> i.getPesoKg() == null).count());
+        int forca = attributes != null && attributes.getForca() != null ? attributes.getForca() : 10;
+        return new Carga(equipamentosKg, itensKg, Carga.PESO_POR_MOEDA_KG.multiply(BigDecimal.valueOf(totalDeMoedas)),
+                semPeso, forca);
+    }
+
     public int calcularPercepcaoPassiva() {
         int sabedoria = attributes != null && attributes.getSabedoria() != null ? attributes.getSabedoria() : 10;
-        int proficiencia = bonusProficiencia != null ? bonusProficiencia : 0;
-        return 10 + Math.floorDiv(sabedoria - 10, 2) + proficiencia;
+        int bonusDaPericia = skills.getOrDefault(Pericia.PERCEPCAO.getChave(), 0);
+        return 10 + Math.floorDiv(sabedoria - 10, 2) + bonusDaPericia;
     }
 }

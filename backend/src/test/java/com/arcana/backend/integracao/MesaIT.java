@@ -19,6 +19,11 @@ class MesaIT extends IntegracaoTest {
     }
 
     @Test
+    void deveExigirAutenticacaoParaListarSolicitacoesDasMesasDoMestre() throws Exception {
+        getComo(null, "/api/tables/solicitacoes/pendentes").andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void deveCriarMesaComOMestreComoParticipante() throws Exception {
         Conta mestre = registrar("MESTRE");
         Long mesaId = criarMesa(mestre);
@@ -207,6 +212,29 @@ class MesaIT extends IntegracaoTest {
                 .andExpect(status().isNotFound());
 
         postComo(mestre.token(), mesa(mesaId) + "/sair", null).andExpect(status().isConflict());
+    }
+
+    @Test
+    void deveAplicarAsRegrasPeloPapelAtivoLidoDoBancoACadaRequisicao() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Conta outraConta = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+
+        jdbcTemplate.update("UPDATE usuarios SET papel_ativo = 'JOGADOR' WHERE id = ?", outraConta.id());
+
+        postComo(outraConta.token(), "/api/tables", Map.of("name", nomeUnico("mesa"), "description", "teste"))
+                .andExpect(status().isForbidden());
+        Long fichaDeJogador = criarPersonagem(outraConta, "PLAYER");
+        solicitarEntrada(outraConta, mesaId, fichaDeJogador);
+        postComo(null, "/api/users/login", Map.of("username", outraConta.username(), "password", "senha-secreta"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.papel").value("JOGADOR"));
+
+        jdbcTemplate.update("UPDATE usuarios SET papel_ativo = 'MESTRE' WHERE id = ?", outraConta.id());
+
+        criarMesa(outraConta);
+        postComo(outraConta.token(), "/api/tables/" + mesaId + "/solicitacoes", Map.of("characterId", fichaDeJogador))
+                .andExpect(status().isForbidden());
     }
 
     @Test

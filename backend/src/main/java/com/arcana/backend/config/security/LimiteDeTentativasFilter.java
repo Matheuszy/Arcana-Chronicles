@@ -26,6 +26,7 @@ public class LimiteDeTentativasFilter extends OncePerRequestFilter {
 
     private static final String ROTA_LOGIN = "/api/users/login";
     private static final String ROTA_CADASTRO = "/api/users/register";
+    private static final String ROTA_UNIFICACAO = "/api/users/unificacao";
     private static final String ROTA_BUSCA_DE_AMIGOS = "/api/amigos/busca";
 
     private final ObjectMapper objectMapper;
@@ -77,7 +78,7 @@ public class LimiteDeTentativasFilter extends OncePerRequestFilter {
             return null;
         }
         return switch (request.getRequestURI()) {
-            case ROTA_LOGIN -> limitadorDeLogin;
+            case ROTA_LOGIN, ROTA_UNIFICACAO -> limitadorDeLogin;
             case ROTA_CADASTRO -> limitadorDeCadastro;
             default -> null;
         };

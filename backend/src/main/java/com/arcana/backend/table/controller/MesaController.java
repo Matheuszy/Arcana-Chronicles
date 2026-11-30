@@ -1,5 +1,6 @@
 package com.arcana.backend.table.controller;
 
+import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.PersonagemResponseDto;
 import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.table.MesaRequestDto;
@@ -46,7 +47,7 @@ public class MesaController {
             @AuthenticationPrincipal Usuario usuario) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mesaService.criar(dto, usuario.getId(), usuario.getUsername(), usuario.getPapel()));
+                .body(mesaService.criar(dto, usuario));
     }
 
     @PostMapping("/{id}/solicitacoes")
@@ -56,8 +57,7 @@ public class MesaController {
             @AuthenticationPrincipal Usuario usuario) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(mesaService.solicitarEntrada(
-                        id, usuario.getId(), usuario.getUsername(), usuario.getPapel(), dto.characterId()));
+                .body(mesaService.solicitarEntrada(id, usuario, dto.characterId()));
     }
 
     @GetMapping("/{id}/solicitacoes/minha")
@@ -66,6 +66,13 @@ public class MesaController {
             @AuthenticationPrincipal Usuario usuario) {
 
         return ResponseEntity.ok(mesaService.buscarMinhaSolicitacao(id, usuario.getId()));
+    }
+
+    @GetMapping("/solicitacoes/pendentes")
+    public ResponseEntity<List<SolicitacaoEntradaResponseDto>> listarSolicitacoesPendentesDoMestre(
+            @AuthenticationPrincipal Usuario usuario) {
+
+        return ResponseEntity.ok(mesaService.listarSolicitacoesPendentesDoMestre(usuario.getId()));
     }
 
     @GetMapping("/{id}/solicitacoes")
@@ -101,6 +108,15 @@ public class MesaController {
             @AuthenticationPrincipal Usuario usuario) {
 
         return ResponseEntity.ok(mesaService.buscarFichaDeParticipante(id, characterId, usuario.getId()));
+    }
+
+    @GetMapping("/{id}/fichas/{characterId}/foto")
+    public ResponseEntity<byte[]> buscarFotoDeParticipante(
+            @PathVariable Long id,
+            @PathVariable Long characterId,
+            @AuthenticationPrincipal Usuario usuario) {
+
+        return FotoDoPersonagemDto.comoResposta(mesaService.buscarFotoDeParticipante(id, characterId, usuario.getId()));
     }
 
     @GetMapping("/{id}/fichas/{characterId}/rolagens")

@@ -7,16 +7,22 @@ import com.arcana.backend.character.model.Atributos;
 import com.arcana.backend.character.model.ClassePersonagem;
 import com.arcana.backend.character.model.DeslocamentoAdicional;
 import com.arcana.backend.character.model.Equipamento;
+import com.arcana.backend.character.model.EquipamentoCatalogo;
 import com.arcana.backend.character.model.Habilidade;
+import com.arcana.backend.character.model.ItemDaFicha;
 import com.arcana.backend.character.model.Magia;
 import com.arcana.backend.character.model.Moeda;
 import com.arcana.backend.character.model.Pericia;
 import com.arcana.backend.character.model.Personagem;
 import com.arcana.backend.character.model.TipoEquipamento;
 import com.arcana.backend.character.model.TipoJogador;
+import com.arcana.backend.character.repository.EquipamentoCatalogoRepository;
 import com.arcana.backend.character.repository.MagiaCatalogoRepository;
 import com.arcana.backend.character.repository.PacoteEquipamentoRepository;
 import com.arcana.backend.character.repository.PersonagemRepository;
+import com.arcana.backend.character.repository.RolagemDeFichaRepository;
+import com.arcana.backend.character.secao.SecaoAparenciaDto;
+import com.arcana.backend.character.secao.SecaoAparenciaRequestDto;
 import com.arcana.backend.character.secao.SecaoAtributosDto;
 import com.arcana.backend.character.secao.SecaoAtributosRequestDto;
 import com.arcana.backend.character.secao.SecaoEquipamentoDto;
@@ -31,15 +37,18 @@ import com.arcana.backend.character.secao.SecaoRolagensDto;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
-import com.arcana.backend.user.model.PapelUsuario;
+import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
+import com.arcana.backend.user.service.RegrasDePapel;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.transaction.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -58,19 +67,34 @@ public class PersonagemService {
     private final SessoesAtivasDeMesa sessoesAtivas;
     private final PacoteEquipamentoRepository pacoteRepository;
     private final MagiaCatalogoRepository magiaCatalogoRepository;
+    private final EquipamentoCatalogoRepository equipamentoCatalogoRepository;
+    private final RolagemDeFichaRepository rolagemDeFichaRepository;
+    private final Clock clock;
+    private final RegrasDePapel regrasDePapel;
+    private final MesaRepository mesaRepository;
 
     public PersonagemService(PersonagemRepository personagemRepository,
                              UsuarioRepositorie usuarioRepositorie,
                              ObjectMapper objectMapper,
                              SessoesAtivasDeMesa sessoesAtivas,
                              PacoteEquipamentoRepository pacoteRepository,
-                             MagiaCatalogoRepository magiaCatalogoRepository) {
+                             MagiaCatalogoRepository magiaCatalogoRepository,
+                             EquipamentoCatalogoRepository equipamentoCatalogoRepository,
+                             RolagemDeFichaRepository rolagemDeFichaRepository,
+                             Clock clock,
+                             RegrasDePapel regrasDePapel,
+                             MesaRepository mesaRepository) {
         this.personagemRepository = personagemRepository;
         this.usuarioRepositorie = usuarioRepositorie;
         this.objectMapper = objectMapper;
         this.sessoesAtivas = sessoesAtivas;
         this.pacoteRepository = pacoteRepository;
         this.magiaCatalogoRepository = magiaCatalogoRepository;
+        this.equipamentoCatalogoRepository = equipamentoCatalogoRepository;
+        this.rolagemDeFichaRepository = rolagemDeFichaRepository;
+        this.clock = clock;
+        this.regrasDePapel = regrasDePapel;
+        this.mesaRepository = mesaRepository;
     }
 
     /** Lista todos os personagens de um usuário, opcionalmente filtrados por tipo */
@@ -95,10 +119,7 @@ public class PersonagemService {
     public PersonagemResponseDto criar(PersonagemRequestDto dto, Long ownerId) {
         Usuario owner = usuarioRepositorie.findById(ownerId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado: " + ownerId));
-        validarTipoParaPapel(owner, dto.kind());
-        if (owner.getPapel() == PapelUsuario.JOGADOR && sessoesAtivas.usuarioEmSessao(ownerId)) {
-            throw new RegraDeNegocioException("Jogadores não podem criar fichas durante uma mesa. Saia da mesa para criar.");
-        }
+        regrasDePapel.exigirCriarFichaNoMomento(owner, sessoesAtivas.usuarioEmSessao(ownerId));
 
         Personagem personagem = new Personagem();
         mapDtoToEntity(dto, personagem);
@@ -109,7 +130,18 @@ public class PersonagemService {
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Pacote de equipamento não encontrado: " + chave)));
         }
 
-        return PersonagemResponseDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        registrarRolagensDeAtributos(salvo, dto.rolagensDeAtributos());
+        return PersonagemResponseDto.from(salvo);
+    }
+
+    private void registrarRolagensDeAtributos(Personagem personagem,
+                                              List<PersonagemRequestDto.RolagemDeAtributosDto> rolagens) {
+        if (rolagens == null || rolagens.isEmpty()) return;
+        LocalDateTime agora = LocalDateTime.now(clock);
+        for (int i = 0; i < rolagens.size(); i++) {
+            rolagemDeFichaRepository.save(rolagens.get(i).paraModelo().registro(personagem, i + 1, agora));
+        }
     }
 
     /** Atualiza um personagem existente */
@@ -117,7 +149,7 @@ public class PersonagemService {
     public PersonagemResponseDto atualizar(Long id, PersonagemRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
         if (dto.kind() != personagem.getKind()) {
-            validarTipoParaPapel(personagem.getOwner(), dto.kind());
+            exigirFichaForaDeMesaParaTrocarDeTipo(personagem);
         }
         mapDtoToEntity(dto, personagem);
         return PersonagemResponseDto.from(personagemRepository.save(personagem));
@@ -163,6 +195,18 @@ public class PersonagemService {
     }
 
     @Transactional
+    public SecaoAparenciaDto buscarSecaoAparencia(Long id, Long ownerId) {
+        return SecaoAparenciaDto.from(findAndValidateOwner(id, ownerId));
+    }
+
+    @Transactional
+    public SecaoAparenciaDto atualizarSecaoAparencia(Long id, SecaoAparenciaRequestDto dto, Long ownerId) {
+        Personagem personagem = findAndValidateOwner(id, ownerId);
+        aplicarAparencia(dto, personagem);
+        return SecaoAparenciaDto.from(personagemRepository.save(personagem));
+    }
+
+    @Transactional
     public SecaoRolagensDto buscarSecaoRolagens(Long id, Long ownerId) {
         return SecaoRolagensDto.from(findAndValidateOwner(id, ownerId));
     }
@@ -171,7 +215,7 @@ public class PersonagemService {
     public SecaoPersonagemDto atualizarSecaoPersonagem(Long id, SecaoPersonagemRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
         if (dto.kind() != personagem.getKind()) {
-            validarTipoParaPapel(personagem.getOwner(), dto.kind());
+            exigirFichaForaDeMesaParaTrocarDeTipo(personagem);
         }
         aplicarPersonagem(dto, personagem);
         return SecaoPersonagemDto.from(personagemRepository.save(personagem));
@@ -214,7 +258,14 @@ public class PersonagemService {
 
     // ── helpers privados ──────────────────────────────────────────────────────
 
-    private Personagem findAndValidateOwner(Long id, Long ownerId) {
+    private void exigirFichaForaDeMesaParaTrocarDeTipo(Personagem personagem) {
+        Long id = personagem.getId();
+        if (mesaRepository.existsByParticipantsCharacterId(id) || mesaRepository.existsByNpcVinculado(id)) {
+            throw new RegraDeNegocioException("Esta ficha está em uma mesa. Tire-a da mesa antes de mudar o tipo.");
+        }
+    }
+
+    public Personagem findAndValidateOwner(Long id, Long ownerId) {
         Personagem personagem = personagemRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Personagem não encontrado: " + id));
 
@@ -224,16 +275,6 @@ public class PersonagemService {
         return personagem;
     }
 
-    private void validarTipoParaPapel(Usuario usuario, TipoJogador kind) {
-        boolean ehPersonagemDeJogador = kind == TipoJogador.PLAYER;
-        if (usuario.isMestre() && ehPersonagemDeJogador) {
-            throw new AccessDeniedException("Contas de mestre só criam NPCs, monstros e chefes.");
-        }
-        if (!usuario.isMestre() && !ehPersonagemDeJogador) {
-            throw new AccessDeniedException("Contas de jogador só criam personagens do tipo jogador.");
-        }
-    }
-
     private void mapDtoToEntity(PersonagemRequestDto dto, Personagem personagem) {
         personagem.setLevel(dto.level());
         aplicarPersonagem(SecaoPersonagemRequestDto.de(dto), personagem);
@@ -241,6 +282,18 @@ public class PersonagemService {
         aplicarHabilidades(SecaoHabilidadesRequestDto.de(dto), personagem);
         aplicarEquipamento(SecaoEquipamentoRequestDto.de(dto), personagem);
         aplicarMagias(SecaoMagiasRequestDto.de(dto), personagem);
+        aplicarAparencia(SecaoAparenciaRequestDto.de(dto), personagem);
+    }
+
+    private void aplicarAparencia(SecaoAparenciaRequestDto dto, Personagem personagem) {
+        PersonagemRequestDto.AparenciaDto aparencia = dto.aparencia();
+        personagem.setIdade(aparencia == null ? null : textoOuNulo(aparencia.idade()));
+        personagem.setAlturaM(aparencia == null ? null : aparencia.alturaM());
+        personagem.setPesoKg(aparencia == null ? null : aparencia.pesoKg());
+        personagem.setOlhos(aparencia == null ? null : textoOuNulo(aparencia.olhos()));
+        personagem.setPele(aparencia == null ? null : textoOuNulo(aparencia.pele()));
+        personagem.setCabelo(aparencia == null ? null : textoOuNulo(aparencia.cabelo()));
+        personagem.setDescricaoAparencia(aparencia == null ? null : textoOuNulo(aparencia.descricao()));
     }
 
     private void aplicarPersonagem(SecaoPersonagemRequestDto dto, Personagem personagem) {
@@ -335,7 +388,7 @@ public class PersonagemService {
         }
         personagem.getItens().clear();
         if (dto.items() != null) {
-            dto.items().stream().map(String::trim).forEach(personagem.getItens()::add);
+            dto.items().stream().map(this::paraItem).forEach(personagem.getItens()::add);
         }
         personagem.setMoedasCobre(valorOuZero(dto.moedasCobre()));
         personagem.setMoedasPrata(valorOuZero(dto.moedasPrata()));
@@ -381,16 +434,37 @@ public class PersonagemService {
         return magia;
     }
 
+    private ItemDaFicha paraItem(PersonagemRequestDto.ItemDto dto) {
+        String chave = textoOuNulo(dto.catalogKey());
+        EquipamentoCatalogo catalogo = chave == null ? null : equipamentoCatalogoRepository.findById(chave)
+                .orElseThrow(() -> new IllegalArgumentException("Item do catálogo não encontrado: " + chave));
+        return new ItemDaFicha(dto.nome().trim(), dto.quantidade() != null ? dto.quantidade() : 1,
+                dto.pesoKg(), catalogo);
+    }
+
     private Equipamento paraEquipamento(PersonagemRequestDto.EquipamentoDto dto) {
         boolean arma = dto.tipo() == TipoEquipamento.ARMA;
         String atributo = textoOuNulo(dto.atributo());
-        return new Equipamento(
+        Equipamento equipamento = new Equipamento(
                 dto.tipo(),
                 dto.nome().trim(),
                 arma ? textoOuNulo(dto.dano()) : null,
                 arma && atributo != null ? Atributo.daChave(atributo) : null,
                 arma ? null : dto.classeArmadura(),
                 textoOuNulo(dto.propriedades()));
+        equipamento.setTipoDano(arma ? textoOuNulo(dto.tipoDano()) : null);
+        equipamento.setPesoKg(dto.pesoKg());
+        String chave = textoOuNulo(dto.catalogKey());
+        if (chave != null) {
+            EquipamentoCatalogo catalogo = equipamentoCatalogoRepository.findById(chave)
+                    .orElseThrow(() -> new IllegalArgumentException("Equipamento do catálogo não encontrado: " + chave));
+            if (catalogo.tipoNaFicha() != dto.tipo()) {
+                throw new IllegalArgumentException(catalogo.getNome() + " do catálogo não é "
+                        + (arma ? "uma arma." : "uma armadura."));
+            }
+            equipamento.setCatalogo(catalogo);
+        }
+        return equipamento;
     }
 
     private ClassePersonagem paraClasse(PersonagemRequestDto.ClasseDto dto) {

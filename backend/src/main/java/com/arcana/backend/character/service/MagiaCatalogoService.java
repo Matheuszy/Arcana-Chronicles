@@ -8,7 +8,6 @@ import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.text.Normalizer;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -26,14 +25,14 @@ public class MagiaCatalogoService {
     public static final int TAMANHO_MAXIMO_DO_TERMO = 60;
 
     private static final Map<String, String> CLASSES_DO_SRD = Map.ofEntries(
-            entry("bardo", "Bard"), entry("bard", "Bard"),
-            entry("clerigo", "Cleric"), entry("cleric", "Cleric"),
-            entry("druida", "Druid"), entry("druid", "Druid"),
-            entry("paladino", "Paladin"), entry("paladin", "Paladin"),
-            entry("patrulheiro", "Ranger"), entry("guardiao", "Ranger"), entry("ranger", "Ranger"),
-            entry("feiticeiro", "Sorcerer"), entry("sorcerer", "Sorcerer"),
-            entry("bruxo", "Warlock"), entry("warlock", "Warlock"),
-            entry("mago", "Wizard"), entry("wizard", "Wizard"));
+            entry("bardo", "Bardo"), entry("bard", "Bardo"),
+            entry("clerigo", "Clérigo"), entry("cleric", "Clérigo"),
+            entry("druida", "Druida"), entry("druid", "Druida"),
+            entry("paladino", "Paladino"), entry("paladin", "Paladino"),
+            entry("patrulheiro", "Patrulheiro"), entry("guardiao", "Patrulheiro"), entry("ranger", "Patrulheiro"),
+            entry("feiticeiro", "Feiticeiro"), entry("sorcerer", "Feiticeiro"),
+            entry("bruxo", "Bruxo"), entry("warlock", "Bruxo"),
+            entry("mago", "Mago"), entry("wizard", "Mago"));
 
     private final MagiaCatalogoRepository magiaCatalogoRepository;
 
@@ -52,7 +51,7 @@ public class MagiaCatalogoService {
         List<MagiaCatalogo> encontradas = buscar(busca, nivel, truques);
         Comparator<MagiaCatalogo> ordem = Comparator
                 .comparing((MagiaCatalogo magia) -> magia.getClasses().stream().noneMatch(classes::contains))
-                .thenComparing(magia -> !magia.getNomeBusca().startsWith(busca))
+                .thenComparing(magia -> !magia.nomeComecaCom(busca))
                 .thenComparing(MagiaCatalogo::getNome);
         return encontradas.stream()
                 .sorted(ordem)
@@ -70,14 +69,14 @@ public class MagiaCatalogoService {
 
     private List<MagiaCatalogo> buscar(String busca, Integer nivel, Boolean truques) {
         if (nivel != null) {
-            return magiaCatalogoRepository.findByNomeBuscaContainingAndNivel(busca, nivel);
+            return magiaCatalogoRepository.buscarPorNomeENivel(busca, nivel);
         }
         if (truques == null) {
-            return magiaCatalogoRepository.findByNomeBuscaContaining(busca);
+            return magiaCatalogoRepository.buscarPorNome(busca);
         }
         return truques
-                ? magiaCatalogoRepository.findByNomeBuscaContainingAndNivel(busca, 0)
-                : magiaCatalogoRepository.findByNomeBuscaContainingAndNivelGreaterThan(busca, 0);
+                ? magiaCatalogoRepository.buscarPorNomeENivel(busca, 0)
+                : magiaCatalogoRepository.buscarPorNomeAcimaDoNivel(busca, 0);
     }
 
     private static boolean nivelContradizTruques(Integer nivel, Boolean truques) {
@@ -100,10 +99,6 @@ public class MagiaCatalogoService {
     }
 
     static String normalizar(String texto) {
-        if (texto == null) {
-            return "";
-        }
-        String semAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        return semAcentos.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return TermoDeBusca.normalizar(texto);
     }
 }

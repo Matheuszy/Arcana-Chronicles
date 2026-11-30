@@ -1,13 +1,18 @@
 package com.arcana.backend.table.service;
 
+import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.PersonagemResponseDto;
 import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.character.model.Personagem;
 import com.arcana.backend.character.model.TipoJogador;
 import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.character.repository.RolagemDeFichaRepository;
+import com.arcana.backend.character.service.FotoDoPersonagemService;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
+import com.arcana.backend.presence.NotificacaoDeUsuarioEvent;
+import com.arcana.backend.presence.model.MensagemDoCanal;
+import com.arcana.backend.presence.model.TipoMensagemDoCanal;
 import com.arcana.backend.table.AcessoMesaDto;
 import com.arcana.backend.table.AlvoDeStatus;
 import com.arcana.backend.table.FichaDeParticipante;
@@ -25,16 +30,21 @@ import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
-import com.arcana.backend.user.model.PapelUsuario;
-import jakarta.transaction.Transactional;
+import com.arcana.backend.user.UsuarioRenomeadoEvent;
+import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.RegrasDePapel;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class MesaService {
@@ -46,6 +56,8 @@ public class MesaService {
     private final ApplicationEventPublisher eventPublisher;
     private final SessoesAtivasDeMesa sessoesAtivas;
     private final RolagemDeFichaRepository rolagemDeFichaRepository;
+    private final FotoDoPersonagemService fotoDoPersonagemService;
+    private final RegrasDePapel regrasDePapel;
 
     public MesaService(MesaRepository mesaRepository,
                        PersonagemRepository personagemRepository,
@@ -53,7 +65,9 @@ public class MesaService {
                        Clock clock,
                        ApplicationEventPublisher eventPublisher,
                        SessoesAtivasDeMesa sessoesAtivas,
-                       RolagemDeFichaRepository rolagemDeFichaRepository) {
+                       RolagemDeFichaRepository rolagemDeFichaRepository,
+                       FotoDoPersonagemService fotoDoPersonagemService,
+                       RegrasDePapel regrasDePapel) {
         this.mesaRepository = mesaRepository;
         this.personagemRepository = personagemRepository;
         this.solicitacaoRepository = solicitacaoRepository;
@@ -61,6 +75,8 @@ public class MesaService {
         this.eventPublisher = eventPublisher;
         this.sessoesAtivas = sessoesAtivas;
         this.rolagemDeFichaRepository = rolagemDeFichaRepository;
+        this.fotoDoPersonagemService = fotoDoPersonagemService;
+        this.regrasDePapel = regrasDePapel;
     }
 
     /** Lista todas as mesas (frontend usa GET /api/tables sem filtro) */
@@ -79,10 +95,10 @@ public class MesaService {
 
     /** Cria uma nova mesa — o mestre entra automaticamente como participante */
     @Transactional
-    public MesaResponseDto criar(MesaRequestDto dto, Long masterId, String masterName, PapelUsuario papel) {
-        if (papel != PapelUsuario.MESTRE) {
-            throw new AccessDeniedException("Apenas contas de mestre podem criar mesas.");
-        }
+    public MesaResponseDto criar(MesaRequestDto dto, Usuario mestre) {
+        regrasDePapel.exigirCriarMesa(mestre);
+        Long masterId = mestre.getId();
+        String masterName = mestre.getUsername();
 
         Mesa mesa = new Mesa();
         mesa.setName(dto.name());
@@ -124,11 +140,11 @@ public class MesaService {
 
     @Transactional
     public SolicitacaoEntradaResponseDto solicitarEntrada(
-            Long mesaId, Long userId, String displayName, PapelUsuario papel, Long characterId) {
+            Long mesaId, Usuario jogador, Long characterId) {
 
-        if (papel != PapelUsuario.JOGADOR) {
-            throw new AccessDeniedException("Contas de mestre não entram em mesas como jogador.");
-        }
+        regrasDePapel.exigirEntrarEmMesaComoJogador(jogador);
+        Long userId = jogador.getId();
+        String displayName = jogador.getUsername();
 
         Mesa mesa = findOrThrow(mesaId);
 
@@ -148,7 +164,10 @@ public class MesaService {
         validarPersonagemProprioEJogavel(characterId, userId);
 
         SolicitacaoEntrada solicitacao = new SolicitacaoEntrada(mesaId, userId, displayName, characterId);
-        return paraResposta(solicitacaoRepository.save(solicitacao));
+        SolicitacaoEntradaResponseDto resposta = paraResposta(solicitacaoRepository.save(solicitacao));
+        eventPublisher.publishEvent(NotificacaoDeUsuarioEvent.para(
+                new MensagemDoCanal(TipoMensagemDoCanal.SOLICITACAO_ENTRADA_RECEBIDA, resposta), mesa.getMasterId()));
+        return resposta;
     }
 
     public SolicitacaoEntradaResponseDto buscarMinhaSolicitacao(Long mesaId, Long userId) {
@@ -156,6 +175,14 @@ public class MesaService {
         return solicitacaoRepository.findFirstByMesaIdAndUserIdOrderByCreatedAtDesc(mesaId, userId)
                 .map(this::paraResposta)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Nenhuma solicitação de entrada nesta mesa."));
+    }
+
+    public List<SolicitacaoEntradaResponseDto> listarSolicitacoesPendentesDoMestre(Long masterId) {
+        return mesaRepository.findByMasterId(masterId).stream()
+                .flatMap(mesa -> solicitacaoRepository
+                        .findByMesaIdAndStatusOrderByCreatedAtAsc(mesa.getId(), StatusSolicitacao.PENDENTE).stream())
+                .map(this::paraResposta)
+                .toList();
     }
 
     public List<SolicitacaoEntradaResponseDto> listarSolicitacoesPendentes(Long mesaId, Long masterId) {
@@ -229,9 +256,14 @@ public class MesaService {
 
     public List<RolagemDeFichaDto> buscarRolagensDeFichaDeParticipante(Long mesaId, Long characterId, Long masterId) {
         Long personagemId = buscarPersonagemDeParticipante(mesaId, characterId, masterId).getId();
-        return rolagemDeFichaRepository.findTop50ByPersonagemIdOrderByCreatedAtDescIdDesc(personagemId).stream()
+        return rolagemDeFichaRepository.historico(personagemId).stream()
                 .map(RolagemDeFichaDto::from)
                 .toList();
+    }
+
+    public Optional<FotoDoPersonagemDto> buscarFotoDeParticipante(Long mesaId, Long characterId, Long masterId) {
+        Long personagemId = buscarPersonagemDeParticipante(mesaId, characterId, masterId).getId();
+        return fotoDoPersonagemService.buscarDePersonagem(personagemId);
     }
 
     private Personagem buscarPersonagemDeParticipante(Long mesaId, Long characterId, Long masterId) {
@@ -282,6 +314,7 @@ public class MesaService {
 
         Personagem personagem = personagemRepository.findById(npcId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Personagem não encontrado: " + npcId));
+        regrasDePapel.exigirFichaDoMestreNaMesa(personagem);
         String nomeDoMestre = buscarParticipante(mesa, mestreId)
                 .map(Participante::getDisplayName)
                 .orElse("Mestre");
@@ -296,7 +329,7 @@ public class MesaService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Personagem não encontrado: " + personagemId));
 
         Long donoId = personagem.getOwner().getId();
-        boolean doMestre = donoId.equals(mesa.getMasterId());
+        boolean doMestre = donoId.equals(mesa.getMasterId()) && personagem.getKind() != TipoJogador.PLAYER;
         boolean emUsoNaMesa = mesa.getParticipants().stream().anyMatch(p ->
                 "JOGADOR".equals(p.getRole())
                         && donoId.equals(p.getUserId())
@@ -424,6 +457,31 @@ public class MesaService {
         return MesaResponseDto.from(mesaRepository.save(mesa));
     }
 
+    @EventListener
+    @Transactional
+    public void aoRenomearUsuario(UsuarioRenomeadoEvent evento) {
+        Long usuarioId = evento.usuarioId();
+        Set<Mesa> alteradas = new LinkedHashSet<>();
+        for (Mesa mesa : mesaRepository.findByMasterId(usuarioId)) {
+            mesa.setMasterName(evento.novoNome());
+            alteradas.add(mesa);
+        }
+        for (Mesa mesa : mesaRepository.findByParticipantsUserId(usuarioId)) {
+            mesa.getParticipants().stream()
+                    .filter(participante -> participante.getUserId().equals(usuarioId))
+                    .forEach(participante -> participante.setDisplayName(evento.novoNome()));
+            alteradas.add(mesa);
+        }
+        for (Mesa mesa : alteradas) {
+            mesaRepository.save(mesa);
+            eventPublisher.publishEvent(new ParticipantesAlteradosEvent(mesa.getId()));
+        }
+        List<SolicitacaoEntrada> pendentes =
+                solicitacaoRepository.findByUserIdAndStatus(usuarioId, StatusSolicitacao.PENDENTE);
+        pendentes.forEach(solicitacao -> solicitacao.setDisplayName(evento.novoNome()));
+        solicitacaoRepository.saveAll(pendentes);
+    }
+
     @Transactional
     public void removerVinculosDoUsuario(Long userId) {
         for (Mesa mesa : mesaRepository.findByMasterId(userId)) {
@@ -525,9 +583,7 @@ public class MesaService {
             throw new AccessDeniedException("Personagem não pertence a este usuário.");
         }
 
-        if (personagem.getKind() != TipoJogador.PLAYER) {
-            throw new IllegalArgumentException("Apenas personagens do tipo jogador podem entrar na mesa.");
-        }
+        regrasDePapel.exigirFichaDeJogadorNaMesa(personagem);
     }
 
     private void validarNpcProprioDoMestre(Long npcId, Long masterId) {
@@ -538,8 +594,6 @@ public class MesaService {
             throw new AccessDeniedException("NPC não pertence a este mestre.");
         }
 
-        if (personagem.getKind() == TipoJogador.PLAYER) {
-            throw new IllegalArgumentException("Apenas NPCs podem ser associados à mesa como NPC.");
-        }
+        regrasDePapel.exigirFichaDoMestreNaMesa(personagem);
     }
 }

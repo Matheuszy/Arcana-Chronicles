@@ -5,10 +5,12 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Formula;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -37,11 +39,19 @@ public class Usuario implements UserDetails {
     @Column(nullable = false, length = 20)
     private PapelUsuario papel = PapelUsuario.JOGADOR;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "papel_ativo", nullable = false, length = 20)
+    private PapelUsuario papelAtivo = PapelUsuario.JOGADOR;
+
     @Column(name = "codigo_amigo", nullable = false, unique = true, length = CodigoAmigo.TAMANHO)
     private String codigoAmigo;
 
     @Column(name = "ultima_nota_vista", length = 20)
     private String ultimaNotaVista;
+
+    @Formula("(select f.atualizada_em from usuario_fotos f where f.usuario_id = id)")
+    @JsonIgnore
+    private LocalDateTime fotoAtualizadaEm;
 
     @OneToMany(mappedBy = "owner", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
@@ -58,17 +68,14 @@ public class Usuario implements UserDetails {
     public Usuario(String username, String email, String password, PapelUsuario papel) {
         this(username, email, password);
         this.papel = papel;
-    }
-
-    public boolean isMestre() {
-        return papel == PapelUsuario.MESTRE;
+        this.papelAtivo = papel;
     }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(
                 new SimpleGrantedAuthority("ROLE_USER"),
-                new SimpleGrantedAuthority("ROLE_" + papel.name()));
+                new SimpleGrantedAuthority("ROLE_" + papelAtivo.name()));
     }
 
     @Override

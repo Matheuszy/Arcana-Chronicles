@@ -2,6 +2,7 @@ package com.arcana.backend;
 
 import com.arcana.backend.character.PersonagemRequestDto;
 import com.arcana.backend.character.PersonagemResponseDto;
+import com.arcana.backend.character.model.ItemDaFicha;
 import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.Atributos;
 import com.arcana.backend.character.model.Moeda;
@@ -11,25 +12,36 @@ import com.arcana.backend.character.model.TipoDeslocamento;
 import com.arcana.backend.character.model.ClassePersonagem;
 import com.arcana.backend.character.model.Pericia;
 import com.arcana.backend.character.model.Personagem;
+import com.arcana.backend.character.model.RolagemDeFicha;
+import com.arcana.backend.character.model.TipoRolagemFicha;
 import com.arcana.backend.character.model.TipoEquipamento;
 import com.arcana.backend.character.model.TipoJogador;
+import com.arcana.backend.character.repository.EquipamentoCatalogoRepository;
 import com.arcana.backend.character.repository.MagiaCatalogoRepository;
 import com.arcana.backend.character.repository.PacoteEquipamentoRepository;
 import com.arcana.backend.character.repository.PersonagemRepository;
+import com.arcana.backend.character.repository.RolagemDeFichaRepository;
 import com.arcana.backend.character.service.PersonagemService;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
+import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.RegrasDePapel;
 import com.arcana.backend.user.repository.UsuarioRepositorie;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +65,15 @@ class PersonagemServiceTest {
     @Mock
     private MagiaCatalogoRepository magiaCatalogoRepository;
 
+    @Mock
+    private EquipamentoCatalogoRepository equipamentoCatalogoRepository;
+
+    @Mock
+    private RolagemDeFichaRepository rolagemDeFichaRepository;
+
+    @Mock
+    private MesaRepository mesaRepository;
+
     private PersonagemService service;
     private SessoesAtivasDeMesa sessoesAtivas;
 
@@ -60,7 +81,8 @@ class PersonagemServiceTest {
     void setUp() {
         sessoesAtivas = mock(SessoesAtivasDeMesa.class);
         service = new PersonagemService(personagemRepository, usuarioRepositorie, new ObjectMapper(), sessoesAtivas,
-                pacoteRepository, magiaCatalogoRepository);
+                pacoteRepository, magiaCatalogoRepository, equipamentoCatalogoRepository, rolagemDeFichaRepository,
+                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel(), mesaRepository);
     }
 
     private Personagem personagemDeAlice() {
@@ -90,7 +112,16 @@ class PersonagemServiceTest {
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null
-        , 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        , 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    private PersonagemRequestDto dtoComRolagensDeAtributos(List<PersonagemRequestDto.RolagemDeAtributosDto> rolagens) {
+        return new PersonagemRequestDto(
+                "Lyra", TipoJogador.PLAYER, 1, 10, 10, 12,
+                new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
+                null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null
+        , 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, rolagens);
     }
 
     private Usuario contaComPapel(Long id, PapelUsuario papel) {
@@ -108,6 +139,39 @@ class PersonagemServiceTest {
         var dto = service.criar(dtoDoTipo(TipoJogador.PLAYER), 1L);
 
         assertEquals(TipoJogador.PLAYER, dto.kind());
+    }
+
+    @Test
+    void deveGuardarNoHistoricoAsRolagensDeAtributosFeitasNaCriacao() {
+        contaComPapel(1L, PapelUsuario.JOGADOR);
+        when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        var primeira = new PersonagemRequestDto.RolagemDeAtributosDto(List.of(6, 5, 4, 1), List.of(1, 1, 1, 1),
+                List.of(6, 6, 6, 6), List.of(3, 3, 2, 4), List.of(5, 2, 2, 5), List.of(1, 2, 3, 4));
+        var segunda = new PersonagemRequestDto.RolagemDeAtributosDto(List.of(2, 2, 2, 2), List.of(6, 1, 6, 1),
+                List.of(4, 4, 4, 4), List.of(5, 5, 5, 5), List.of(3, 3, 3, 3), List.of(6, 6, 5, 1));
+
+        service.criar(dtoComRolagensDeAtributos(List.of(primeira, segunda)), 1L);
+
+        ArgumentCaptor<RolagemDeFicha> rolagens = ArgumentCaptor.forClass(RolagemDeFicha.class);
+        verify(rolagemDeFichaRepository, times(2)).save(rolagens.capture());
+        RolagemDeFicha registrada = rolagens.getAllValues().get(0);
+        assertEquals(TipoRolagemFicha.ATRIBUTOS, registrada.getTipo());
+        assertEquals("Rolagem 1: For 15 · Des 8 · Con 18 · Int 10 · Sab 12 · Car 9", registrada.getDescricao());
+        assertEquals("6,5,4,1,1,1,1,1,6,6,6,6,3,3,2,4,5,2,2,5,1,2,3,4", registrada.getResultados());
+        assertEquals(72, registrada.getTotal());
+        assertEquals(LocalDateTime.of(2026, 11, 30, 12, 0), registrada.getCreatedAt());
+        assertEquals("Rolagem 2: For 8 · Des 13 · Con 12 · Int 15 · Sab 9 · Car 17",
+                rolagens.getAllValues().get(1).getDescricao());
+    }
+
+    @Test
+    void naoDeveRegistrarRolagensDeAtributosQuandoAFichaNaoFoiRolada() {
+        contaComPapel(1L, PapelUsuario.JOGADOR);
+        when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.criar(dtoValido(), 1L);
+
+        verifyNoInteractions(rolagemDeFichaRepository);
     }
 
     @Test
@@ -131,11 +195,13 @@ class PersonagemServiceTest {
     }
 
     @Test
-    void deveNegarJogadorCriarNpc() {
+    void devePermitirQueOPapelJogadorCrieFichasDeQualquerTipoForaDaMesa() {
         contaComPapel(1L, PapelUsuario.JOGADOR);
+        when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThrows(AccessDeniedException.class, () -> service.criar(dtoDoTipo(TipoJogador.MONSTER), 1L));
-        verify(personagemRepository, never()).save(any());
+        for (TipoJogador kind : TipoJogador.values()) {
+            assertEquals(kind, service.criar(dtoDoTipo(kind), 1L).kind());
+        }
     }
 
     @Test
@@ -149,11 +215,11 @@ class PersonagemServiceTest {
     }
 
     @Test
-    void deveNegarMestreCriarPersonagemDoTipoJogador() {
+    void devePermitirQueOPapelMestreCrieFichaDeJogador() {
         contaComPapel(2L, PapelUsuario.MESTRE);
+        when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThrows(AccessDeniedException.class, () -> service.criar(dtoDoTipo(TipoJogador.PLAYER), 2L));
-        verify(personagemRepository, never()).save(any());
+        assertEquals(TipoJogador.PLAYER, service.criar(dtoDoTipo(TipoJogador.PLAYER), 2L).kind());
     }
 
     @Test
@@ -191,7 +257,7 @@ class PersonagemServiceTest {
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, null, null, null, null, null, null, null,
                 List.of(new PersonagemRequestDto.ClasseDto("Mago", "Evocação", 6)),
-                null, null, null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         var resposta = service.atualizar(10L, dto, 1L);
 
@@ -200,11 +266,24 @@ class PersonagemServiceTest {
     }
 
     @Test
-    void deveNegarTrocarTipoParaUmProibidoAoPapel() {
+    void devePermitirTrocarOTipoDeUmaFichaQueNaoEstaEmMesa() {
         Personagem personagem = personagemDeAlice();
         when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
+        when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThrows(AccessDeniedException.class, () -> service.atualizar(10L, dtoDoTipo(TipoJogador.BOSS), 1L));
+        assertEquals(TipoJogador.BOSS, service.atualizar(10L, dtoDoTipo(TipoJogador.BOSS), 1L).kind());
+    }
+
+    @Test
+    void deveRecusarTrocarOTipoDeUmaFichaEmUsoNumaMesa() {
+        Personagem personagem = personagemDeAlice();
+        when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
+        when(mesaRepository.existsByParticipantsCharacterId(10L)).thenReturn(true);
+
+        var erro = assertThrows(RegraDeNegocioException.class,
+                () -> service.atualizar(10L, dtoDoTipo(TipoJogador.BOSS), 1L));
+
+        assertEquals("Esta ficha está em uma mesa. Tire-a da mesa antes de mudar o tipo.", erro.getMessage());
         verify(personagemRepository, never()).save(any());
     }
 
@@ -219,13 +298,13 @@ class PersonagemServiceTest {
                 Map.of("persuasao", 3, "atletismo", 6), null, null, null, null, null, null, null,
                 List.of(new PersonagemRequestDto.ClasseDto(" Guerreiro ", "Campeão", 3),
                         new PersonagemRequestDto.ClasseDto("Artífice", "  ", 2)), 3, Map.of("constituicao", 3, "forca", 6),
-                List.of(" Corda de 15 m ", "Tocha"),
+                List.of(new PersonagemRequestDto.ItemDto(" Corda de 15 m "), new PersonagemRequestDto.ItemDto("Tocha")),
                 List.of(new PersonagemRequestDto.HabilidadeDto("  Fúria  ", "  Dobra o dano  ")),
                 " Elfo ", "Neutro e Bom",
                 List.of(new PersonagemRequestDto.HabilidadeDto(" Visão no escuro ", "Até 18 m"),
                         new PersonagemRequestDto.HabilidadeDto("Ancestral feérico", "   ")),
                 List.of(new PersonagemRequestDto.HabilidadeDto("Atleta", "+1 em Força")), 5, 12, true, 2, 1, null, null, null, null,
-                " Soldado ", "  Sempre fico de olho nas saídas  ", "Honra", "Minha companhia", "   ", null, null, null, null, null, null, null, null, null);
+                " Soldado ", "  Sempre fico de olho nas saídas  ", "Honra", "Minha companhia", "   ", null, null, null, null, null, null, null, null, null, null, null);
 
         var resposta = service.atualizar(10L, dto, 1L);
 
@@ -238,7 +317,7 @@ class PersonagemServiceTest {
                 List.copyOf(resposta.savingThrows().entrySet()));
         assertEquals(List.of(Map.entry("atletismo", 6), Map.entry("persuasao", 3)),
                 List.copyOf(resposta.skills().entrySet()));
-        assertEquals(List.of("Corda de 15 m", "Tocha"), resposta.items());
+        assertEquals(List.of("Corda de 15 m", "Tocha"), resposta.items().stream().map(PersonagemResponseDto.ItemDto::nome).toList());
         assertEquals(List.of(new PersonagemResponseDto.HabilidadeDto("Fúria", "Dobra o dano")), resposta.habilidades());
         assertEquals("Elfo", resposta.raca());
         assertEquals("Neutro e Bom", resposta.alinhamento());
@@ -274,20 +353,57 @@ class PersonagemServiceTest {
     }
 
     @Test
-    void deveCalcularPercepcaoPassivaComModificadorDeSabedoriaEBonusDeProficiencia() {
+    void deveCalcularPercepcaoPassivaSemProficienciaUsandoApenasModificadorDeSabedoria() {
         Personagem personagem = personagemDeAlice();
         personagem.setAttributes(new Atributos(10, 10, 10, 10, 15, 10));
         personagem.setBonusProficiencia(3);
+        personagem.getSkills().clear();
+        when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
+
+        assertEquals(12, service.buscarPorId(10L, 1L).percepcaoPassiva());
+    }
+
+    @Test
+    void deveCalcularPercepcaoPassivaSomandoProficienciaEmPercepcao() {
+        Personagem personagem = personagemDeAlice();
+        personagem.setAttributes(new Atributos(10, 10, 10, 10, 15, 10));
+        personagem.setBonusProficiencia(3);
+        personagem.getSkills().clear();
+        personagem.getSkills().put("percepcao", 3);
         when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
 
         assertEquals(15, service.buscarPorId(10L, 1L).percepcaoPassiva());
     }
 
     @Test
+    void deveCalcularPercepcaoPassivaSomandoProficienciaDobradaComEspecializacaoEmPercepcao() {
+        Personagem personagem = personagemDeAlice();
+        personagem.setAttributes(new Atributos(10, 10, 10, 10, 15, 10));
+        personagem.setBonusProficiencia(3);
+        personagem.getSkills().clear();
+        personagem.getSkills().put("percepcao", 6);
+        when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
+
+        assertEquals(18, service.buscarPorId(10L, 1L).percepcaoPassiva());
+    }
+
+    @Test
+    void deveCalcularPercepcaoPassivaIgnorandoProficienciaEmOutrasPericias() {
+        Personagem personagem = personagemDeAlice();
+        personagem.setAttributes(new Atributos(10, 10, 10, 10, 15, 10));
+        personagem.getSkills().clear();
+        personagem.getSkills().put("intuicao", 2);
+        when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
+
+        assertEquals(12, service.buscarPorId(10L, 1L).percepcaoPassiva());
+    }
+
+    @Test
     void deveCalcularPercepcaoPassivaComSabedoriaBaixaArredondandoParaBaixo() {
         Personagem personagem = personagemDeAlice();
         personagem.setAttributes(new Atributos(10, 10, 10, 10, 7, 10));
-        personagem.setBonusProficiencia(2);
+        personagem.getSkills().clear();
+        personagem.getSkills().put("percepcao", 2);
         when(personagemRepository.findById(10L)).thenReturn(Optional.of(personagem));
 
         assertEquals(10, service.buscarPorId(10L, 1L).percepcaoPassiva());
@@ -305,7 +421,7 @@ class PersonagemServiceTest {
                 null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, 9, null, null, null,
                 null, null, null, null, null, null, null, null, null, null,
-                12, null, 0, 150, 3, null, null, null);
+                12, null, 0, 150, 3, null, null, null, null, null);
 
         var resposta = service.atualizar(10L, dto, 1L);
 
@@ -320,20 +436,20 @@ class PersonagemServiceTest {
         contaComPapel(1L, PapelUsuario.JOGADOR);
         when(personagemRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(pacoteRepository.findById("ARTISTA")).thenReturn(Optional.of(
-                new PacoteEquipamento("ARTISTA", "Artista", 3, List.of("Mochila", "Kit de disfarce"))));
+                new PacoteEquipamento("ARTISTA", "Artista", 3, List.of(new ItemDaFicha("Mochila"), new ItemDaFicha("Kit de disfarce")))));
         PersonagemRequestDto dto = new PersonagemRequestDto(
                 "Lyra", TipoJogador.PLAYER, 1, 10, 10, 12,
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, null, null, null, null, null, null, null,
-                null, null, null, List.of("Alaúde"), null, null, null, null, null, null, 9, null, null, null,
+                null, null, null, List.of(new PersonagemRequestDto.ItemDto("Alaúde")), null, null, null, null, null, null, 9, null, null, null,
                 null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, "artista", null, null);
+                null, null, null, null, null, "artista", null, null, null, null);
 
         var resposta = service.criar(dto, 1L);
 
-        assertEquals(List.of("Alaúde", "Mochila", "Kit de disfarce"), resposta.items());
+        assertEquals(List.of("Alaúde", "Mochila", "Kit de disfarce"), resposta.items().stream().map(PersonagemResponseDto.ItemDto::nome).toList());
         assertEquals("ARTISTA", resposta.pacoteEquipamento());
-        assertEquals(List.of("Mochila", "Kit de disfarce"), resposta.itensDoPacote());
+        assertEquals(List.of("Mochila", "Kit de disfarce"), resposta.itensDoPacote().stream().map(PersonagemResponseDto.ItemDto::nome).toList());
     }
 
     @Test
@@ -389,7 +505,7 @@ class PersonagemServiceTest {
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, null, null, null, null, null, null, null,
                 List.of(classe), null, null, null, null, null, null, null, null, null, 9, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -432,7 +548,7 @@ class PersonagemServiceTest {
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, 9, null, null, null,
-                null, null, null, null, null, null, null, null, null, deslocamentos, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, deslocamentos, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -471,7 +587,7 @@ class PersonagemServiceTest {
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, null, null, null, 9, null, null, null,
-                idiomas, ferramentas, armas, armaduras, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                idiomas, ferramentas, armas, armaduras, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -518,7 +634,7 @@ class PersonagemServiceTest {
                 "Lyra", TipoJogador.PLAYER, 1, 10, 10, 12,
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, equipamentos, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test
@@ -533,8 +649,10 @@ class PersonagemServiceTest {
         var resposta = service.atualizar(10L, dto, 1L);
 
         assertEquals(List.of(
-                new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMA, "Espada longa", "1d8", "forca", null, "Versátil"),
-                new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMADURA, "Cota de malha", null, null, 16, null)),
+                new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMA, "Espada longa", "1d8", "forca", null,
+                        "Versátil", null, null, null, false),
+                new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMADURA, "Cota de malha", null, null, 16, null,
+                        null, null, null, false)),
                 resposta.equipamentos());
         assertEquals(Atributo.FORCA, personagem.getEquipamentos().get(0).getAtributo());
     }
@@ -549,7 +667,8 @@ class PersonagemServiceTest {
 
         var resposta = service.atualizar(10L, dto, 1L);
 
-        assertEquals(List.of(new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMA, "Adaga", null, null, null, null)),
+        assertEquals(List.of(new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMA, "Adaga", null, null, null, null,
+                        null, null, null, false)),
                 resposta.equipamentos());
     }
 
@@ -584,12 +703,12 @@ class PersonagemServiceTest {
                 "Lyra", TipoJogador.PLAYER, 1, 10, 10, 12,
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 Map.of("voar", 2), null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         PersonagemRequestDto comAtributoInvalido = new PersonagemRequestDto(
                 "Lyra", TipoJogador.PLAYER, 1, 10, 10, 12,
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, null, null, null, null, null, null, null,
-                null, null, Map.of("sorte", 2), null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, Map.of("sorte", 2), null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
 
         assertThrows(IllegalArgumentException.class, () -> service.atualizar(10L, comPericiaInvalida, 1L));
         assertThrows(IllegalArgumentException.class, () -> service.atualizar(10L, comAtributoInvalido, 1L));
@@ -602,7 +721,7 @@ class PersonagemServiceTest {
                 "Lyra", TipoJogador.PLAYER, 1, 10, 10, 12,
                 new PersonagemRequestDto.AtributosDto(10, 10, 10, 10, 10, 10),
                 null, null, magias, espacos, restantes, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, 9, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     @Test

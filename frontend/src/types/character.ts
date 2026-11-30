@@ -51,6 +51,7 @@ export interface Spell {
 export interface CatalogSpellSummary {
   chave: string;
   nome: string;
+  nomeIngles: string;
   nivel: number;
   escola: string;
   classes: string[];
@@ -111,7 +112,7 @@ export const DEFAULT_HIT_DIE = 8;
 export const MAX_SHEET_ROLL_DICE = 20;
 export const MAX_SHEET_ROLL_MODIFIER = 20;
 
-export type SheetRollType = 'VIDA' | 'DADOS_DE_VIDA' | 'MOEDAS';
+export type SheetRollType = 'VIDA' | 'DADOS_DE_VIDA' | 'MOEDAS' | 'ATRIBUTOS';
 
 export type Coin = 'COBRE' | 'PRATA' | 'ELECTRO' | 'OURO' | 'PLATINA';
 
@@ -183,6 +184,105 @@ export interface Equipment {
   atributo?: keyof Attributes | null;
   classeArmadura?: number | null;
   propriedades?: string | null;
+  tipoDano?: string | null;
+  pesoKg?: number | null;
+  catalogKey?: string | null;
+  editada?: boolean;
+}
+
+export type EquipmentCategory = 'ARMA' | 'ARMADURA' | 'EQUIPAMENTO_DE_AVENTURA' | 'FERRAMENTA';
+
+export interface CatalogEquipment {
+  chave: string;
+  nome: string;
+  versaoRegras: string;
+  categoria: EquipmentCategory;
+  subcategoria: string;
+  quantidade: number;
+  precoEmPc: number;
+  preco: string;
+  pesoKg: number;
+  dano: string | null;
+  tipoDano: string | null;
+  propriedades: string | null;
+  classeArmadura: number | null;
+  somaDestreza: boolean | null;
+  destrezaMaxima: number | null;
+  regraDeClasseArmadura: string | null;
+  forcaMinima: number | null;
+  desvantagemFurtividade: boolean;
+  tipoNaFicha: EquipmentType | null;
+  danoNaFicha: string | null;
+  propriedadesNaFicha: string | null;
+}
+
+export const MAX_EQUIPMENT_WEIGHT_KG = 9999;
+export const MAX_EQUIPMENT_DAMAGE_TYPE_LENGTH = 20;
+
+function defaultWeaponAttribute(catalog: CatalogEquipment, attributes: Attributes): keyof Attributes {
+  if (catalog.subcategoria.endsWith('à distância')) return 'destreza';
+  const finesse = (catalog.propriedades ?? '').toLowerCase().includes('acuidade');
+  return finesse && attributes.destreza > attributes.forca ? 'destreza' : 'forca';
+}
+
+export function equipmentFromCatalog(
+  catalog: CatalogEquipment,
+  attributes: Attributes,
+  keep?: Pick<Equipment, 'atributo'>,
+): Equipment {
+  const weapon = catalog.tipoNaFicha === 'ARMA';
+  return {
+    tipo: catalog.tipoNaFicha ?? 'ARMA',
+    nome: catalog.nome,
+    dano: weapon ? catalog.danoNaFicha : null,
+    atributo: weapon ? keep?.atributo ?? defaultWeaponAttribute(catalog, attributes) : null,
+    classeArmadura: weapon ? null : catalog.classeArmadura,
+    propriedades: catalog.propriedadesNaFicha,
+    tipoDano: weapon ? catalog.tipoDano : null,
+    pesoKg: catalog.pesoKg,
+    catalogKey: catalog.chave,
+    editada: false,
+  };
+}
+
+export function formatWeight(kg: number): string {
+  return `${kg.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg`;
+}
+
+export interface SheetItem {
+  nome: string;
+  quantidade: number;
+  pesoKg?: number | null;
+  catalogKey?: string | null;
+  editado?: boolean;
+}
+
+export const MAX_ITEM_QUANTITY = 9999;
+
+export function catalogWeightPerUnit(catalog: CatalogEquipment): number {
+  return Math.round((catalog.pesoKg / catalog.quantidade) * 10000) / 10000;
+}
+
+export function itemFromCatalog(catalog: CatalogEquipment, quantidade = catalog.quantidade): SheetItem {
+  return {
+    nome: catalog.nome,
+    quantidade,
+    pesoKg: catalogWeightPerUnit(catalog),
+    catalogKey: catalog.chave,
+    editado: false,
+  };
+}
+
+export function itemTotalWeight(item: SheetItem): number | null {
+  return item.pesoKg == null ? null : Math.round(item.pesoKg * item.quantidade * 1000) / 1000;
+}
+
+export function itemLabel(item: SheetItem): string {
+  return item.quantidade > 1 ? `${item.nome} ×${item.quantidade}` : item.nome;
+}
+
+export function sameItem(a: SheetItem, b: SheetItem): boolean {
+  return a.nome === b.nome && a.quantidade === b.quantidade;
 }
 
 export const EQUIPMENT_TYPE_LABEL: Record<EquipmentType, string> = {
@@ -223,15 +323,77 @@ export const MAX_MOVEMENT_ORIGIN_LENGTH = 60;
 export interface EquipmentPack {
   chave: string;
   nome: string;
-  itens: string[];
+  itens: SheetItem[];
 }
 
 export function equipmentPackName(chave: string): string {
   return chave.charAt(0) + chave.slice(1).toLowerCase();
 }
 
-export interface Character {
-  id?: string;
+export interface Appearance {
+  idade: string;
+  alturaM: number | null;
+  pesoKg: number | null;
+  olhos: string;
+  pele: string;
+  cabelo: string;
+  descricao: string;
+}
+
+export const EMPTY_APPEARANCE: Appearance = {
+  idade: '',
+  alturaM: null,
+  pesoKg: null,
+  olhos: '',
+  pele: '',
+  cabelo: '',
+  descricao: '',
+};
+
+export const MAX_AGE_LENGTH = 30;
+export const MAX_APPEARANCE_TRAIT_LENGTH = 40;
+export const MAX_APPEARANCE_DESCRIPTION_LENGTH = 2000;
+export const MAX_HEIGHT_M = 99.99;
+export const MAX_CHARACTER_WEIGHT_KG = 9999.99;
+
+export interface CarriedLoad {
+  equipamentosKg: number;
+  itensKg: number;
+  moedasKg: number;
+  totalKg: number;
+  capacidadeKg: number;
+  limiteParaEmpurrarKg: number;
+  semPeso: number;
+  acimaDaCapacidade: boolean;
+}
+
+const WEIGHT_PER_COIN_KG = 0.01;
+const CARRYING_CAPACITY_PER_STRENGTH_KG = 7.5;
+const roundKg = (kg: number) => Math.round(kg * 100) / 100;
+
+export function carriedLoad(character: Character): CarriedLoad {
+  const equipment = character.equipamentos ?? [];
+  const items = character.items ?? [];
+  const equipamentosKg = equipment.reduce((sum, entry) => sum + (entry.pesoKg ?? 0), 0);
+  const itensKg = items.reduce((sum, item) => sum + (itemTotalWeight(item) ?? 0), 0);
+  const coins = COINS.reduce((sum, { field }) => sum + (character[field] ?? 0), 0);
+  const moedasKg = coins * WEIGHT_PER_COIN_KG;
+  const totalKg = roundKg(equipamentosKg + itensKg + moedasKg);
+  const capacidadeKg = character.attributes.forca * CARRYING_CAPACITY_PER_STRENGTH_KG;
+  return {
+    equipamentosKg: roundKg(equipamentosKg),
+    itensKg: roundKg(itensKg),
+    moedasKg: roundKg(moedasKg),
+    totalKg,
+    capacidadeKg,
+    limiteParaEmpurrarKg: capacidadeKg * 2,
+    semPeso:
+      equipment.filter((entry) => entry.pesoKg == null).length + items.filter((item) => item.pesoKg == null).length,
+    acimaDaCapacidade: totalKg > capacidadeKg,
+  };
+}
+
+export interface Character {  id?: string;
   ownerId?: string;
   name: string;
   kind: CharacterKind;
@@ -265,8 +427,9 @@ export interface Character {
   bonusIniciativa?: number;
   moedasRoladas?: boolean;
   classeArmaduraTotal?: number;
-  itensDoPacote?: string[];
+  itensDoPacote?: SheetItem[];
   attributes: Attributes;
+  rolagensDeAtributos?: AttributeRollDice[];
   backstory?: string;
   /** usado pela IA para incorporar o NPC no chat da mesa */
   personalityPrompt?: string;
@@ -295,10 +458,13 @@ export interface Character {
   habilidadesRaca?: Ability[];
   proficiencyBonus?: number;
   savingThrows?: AttributeBonuses;
-  items?: string[];
+  items?: SheetItem[];
+  aparencia?: Appearance;
+  carga?: CarriedLoad;
+  fotoAtualizadaEm?: string | null;
 }
 
-export type SheetSection = 'personagem' | 'atributos' | 'habilidades' | 'equipamento' | 'magias';
+export type SheetSection = 'personagem' | 'atributos' | 'habilidades' | 'equipamento' | 'magias' | 'aparencia';
 
 export type SheetTab = SheetSection | 'rolagens';
 
@@ -346,6 +512,7 @@ export const SHEET_SECTION_FIELDS: Record<SheetSection, ReadonlyArray<keyof Char
   ],
   equipamento: ['equipamentos', 'items', 'moedasCobre', 'moedasPrata', 'moedasElectro', 'moedasOuro', 'moedasPlatina'],
   magias: ['spells', 'spellSlots', 'spellSlotsCurrent'],
+  aparencia: ['aparencia'],
 };
 
 export const SHEET_SECTIONS = Object.keys(SHEET_SECTION_FIELDS) as SheetSection[];
@@ -360,9 +527,10 @@ export const SHEET_TAB_LABEL: Record<SheetTab, string> = {
   equipamento: 'Equipamento',
   magias: 'Magias',
   rolagens: 'Rolagens',
+  aparencia: 'Aparência',
 };
 
-export const SHEET_TABS: SheetTab[] = ['personagem', 'atributos', 'habilidades', 'equipamento', 'magias', 'rolagens'];
+export const SHEET_TABS: SheetTab[] = ['personagem', 'atributos', 'habilidades', 'equipamento', 'magias', 'rolagens', 'aparencia'];
 
 export const DEATH_SAVE_MARKS = 3;
 export const MAX_ATTRIBUTE_ROLLS = 3;
@@ -444,6 +612,8 @@ export const ATTRIBUTE_LABEL: Record<keyof Attributes, string> = {
   sabedoria: 'Sabedoria',
   carisma: 'Carisma',
 };
+
+export const ALL_KINDS: CharacterKind[] = ['PLAYER', 'NPC_FRIENDLY', 'MONSTER', 'BOSS'];
 
 export const KINDS_BY_ROLE: Record<'MESTRE' | 'JOGADOR', CharacterKind[]> = {
   JOGADOR: ['PLAYER'],
@@ -540,10 +710,11 @@ export function attributeModifier(score: number): number {
 
 export function equipmentDetails(equipment: Equipment): string[] {
   return [
-    equipment.dano ? `Dano ${equipment.dano}` : null,
+    equipment.dano ? `Dano ${[equipment.dano, equipment.tipoDano?.toLowerCase()].filter(Boolean).join(' ')}` : null,
     equipment.atributo ? `Base: ${ATTRIBUTE_LABEL[equipment.atributo]}` : null,
     equipment.classeArmadura != null ? `CA ${equipment.classeArmadura}` : null,
     equipment.propriedades || null,
+    equipment.pesoKg != null ? formatWeight(equipment.pesoKg) : null,
   ].filter((detail): detail is string => detail !== null);
 }
 
@@ -553,11 +724,7 @@ export function parseDamageDice(dano: string | null | undefined): { quantidade: 
 }
 
 export function passivePerception(character: Character): number {
-  return (
-    PASSIVE_PERCEPTION_BASE +
-    attributeModifier(character.attributes.sabedoria) +
-    (character.proficiencyBonus ?? DEFAULT_PROFICIENCY_BONUS)
-  );
+  return PASSIVE_PERCEPTION_BASE + skillRollModifier(character, 'percepcao');
 }
 
 export function attributeRollModifier(character: Character, attribute: keyof Attributes): number {
@@ -572,11 +739,16 @@ export function formatModifier(value: number): string {
   return value >= 0 ? `+${value}` : String(value);
 }
 
-/** Rola 4d6 e descarta o menor — método padrão D&D 5e, resultado entre 3 e 18 */
-export function rollAttribute(): number {
-  const rolls = Array.from({ length: 4 }, () => Math.floor(Math.random() * 6) + 1);
-  rolls.sort((a, b) => a - b);
-  const sum = rolls.slice(1).reduce((a, b) => a + b, 0);
-  // Garante o range solicitado: mínimo 8, máximo 20
-  return Math.min(20, Math.max(8, sum));
+export const ATTRIBUTE_DICE_PER_ROLL = 4;
+const MIN_ROLLED_ATTRIBUTE = 8;
+
+export type AttributeRollDice = Record<keyof Attributes, number[]>;
+
+export function rollAttributeDice(): number[] {
+  return Array.from({ length: ATTRIBUTE_DICE_PER_ROLL }, () => Math.floor(Math.random() * 6) + 1);
+}
+
+export function attributeFromDice(dice: number[]): number {
+  const kept = [...dice].sort((a, b) => b - a).slice(0, ATTRIBUTE_DICE_PER_ROLL - 1);
+  return Math.max(MIN_ROLLED_ATTRIBUTE, kept.reduce((sum, die) => sum + die, 0));
 }

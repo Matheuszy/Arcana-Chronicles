@@ -38,6 +38,7 @@ export interface LoginResponse {
   email: string;
   papel: AccountRole;
   token: string;
+  unificacaoPendente: boolean;
 }
 
 export interface RegisterResponse {
@@ -52,7 +53,7 @@ export const authService = {
     return post('/login', { username, password }).then((r) => handle<LoginResponse>(r));
   },
 
-  register(username: string, email: string, password: string, papel: AccountRole): Promise<RegisterResponse> {
-    return post('/register', { username, email, password, papel }).then((r) => handle<RegisterResponse>(r));
+  register(username: string, email: string, password: string): Promise<RegisterResponse> {
+    return post('/register', { username, email, password }).then((r) => handle<RegisterResponse>(r));
   },
 };

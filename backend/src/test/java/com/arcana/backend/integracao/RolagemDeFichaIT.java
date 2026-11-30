@@ -59,6 +59,52 @@ class RolagemDeFichaIT extends IntegracaoTest {
         assertEquals(50L, rolagensGuardadas(fichaId));
     }
 
+    private Map<String, Object> rolagemDeAtributos(int dado) {
+        List<Integer> dados = List.of(dado, dado, dado, 1);
+        return Map.of("forca", dados, "destreza", dados, "constituicao", dados,
+                "inteligencia", dados, "sabedoria", dados, "carisma", dados);
+    }
+
+    @Test
+    void deveGuardarAsRolagensDeAtributosDaCriacaoForaDoLimiteDoHistorico() throws Exception {
+        Conta dono = registrar("JOGADOR");
+        Map<String, Object> ficha = new HashMap<>(fichaDoTipo("PLAYER"));
+        ficha.put("rolagensDeAtributos", List.of(rolagemDeAtributos(4), rolagemDeAtributos(5)));
+        Long fichaId = corpo(postComo(dono.token(), "/api/characters", ficha).andExpect(status().isCreated()))
+                .get("id").asLong();
+        String url = "/api/characters/" + fichaId + "/rolagens";
+
+        for (int i = 0; i < 52; i++) {
+            postComo(dono.token(), url + "/vida", Map.of("lados", 6, "quantidade", 1)).andExpect(status().isOk());
+        }
+
+        getComo(dono.token(), url)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(52)))
+                .andExpect(jsonPath("$[0].tipo").value("ATRIBUTOS"))
+                .andExpect(jsonPath("$[0].descricao").value("Rolagem 2: For 15 · Des 15 · Con 15 · Int 15 · Sab 15 · Car 15"))
+                .andExpect(jsonPath("$[0].resultados", hasSize(24)))
+                .andExpect(jsonPath("$[0].total").value(90))
+                .andExpect(jsonPath("$[1].descricao").value("Rolagem 1: For 12 · Des 12 · Con 12 · Int 12 · Sab 12 · Car 12"))
+                .andExpect(jsonPath("$[2].tipo").value("VIDA"));
+        assertEquals(52L, rolagensGuardadas(fichaId));
+    }
+
+    @Test
+    void deveRecusarRolagensDeAtributosInvalidasNaCriacao() throws Exception {
+        Conta dono = registrar("JOGADOR");
+        Map<String, Object> comDadoInvalido = new HashMap<>(fichaDoTipo("PLAYER"));
+        Map<String, Object> rolagem = new HashMap<>(rolagemDeAtributos(4));
+        rolagem.put("forca", List.of(7, 6, 6, 6));
+        comDadoInvalido.put("rolagensDeAtributos", List.of(rolagem));
+        Map<String, Object> comRolagensDemais = new HashMap<>(fichaDoTipo("PLAYER"));
+        comRolagensDemais.put("rolagensDeAtributos", List.of(rolagemDeAtributos(4), rolagemDeAtributos(4),
+                rolagemDeAtributos(4), rolagemDeAtributos(4)));
+
+        postComo(dono.token(), "/api/characters", comDadoInvalido).andExpect(status().isBadRequest());
+        postComo(dono.token(), "/api/characters", comRolagensDemais).andExpect(status().isBadRequest());
+    }
+
     private long rolagensGuardadas(Long fichaId) {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ficha_rolagens WHERE personagem_id = ?", Long.class, fichaId);
     }

@@ -1,11 +1,13 @@
 package com.arcana.backend.character;
 
+import com.arcana.backend.character.model.RolagemDeAtributos;
 import com.arcana.backend.character.model.TipoDeslocamento;
 import com.arcana.backend.character.model.TipoEquipamento;
 import com.arcana.backend.character.model.TipoJogador;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -74,8 +76,7 @@ public record PersonagemRequestDto(
                     @Max(value = 20, message = "Bônus do atributo não pode passar de 20") Integer> savingThrows,
 
         @Size(max = 50, message = "A ficha pode ter no máximo 50 itens")
-        List<@NotBlank(message = "Item não pode ser vazio")
-             @Size(max = 100, message = "Item não pode ter mais de 100 caracteres") String> items,
+        List<@Valid ItemDto> items,
 
         @Size(max = 30, message = "A ficha pode ter no máximo 30 habilidades de classe e subclasse")
         List<@Valid HabilidadeDto> habilidades,
@@ -175,9 +176,70 @@ public record PersonagemRequestDto(
 
         @Min(value = -10, message = "O bônus de iniciativa não pode ser menor que -10")
         @Max(value = 20, message = "O bônus de iniciativa não pode passar de 20")
-        Integer bonusIniciativa
+        Integer bonusIniciativa,
+
+        @Valid
+        AparenciaDto aparencia,
+
+        @Size(max = 3, message = "A ficha pode guardar no máximo 3 rolagens de atributos")
+        List<@NotNull(message = "Rolagem de atributos inválida") @Valid RolagemDeAtributosDto> rolagensDeAtributos
 
 ) {
+    public record RolagemDeAtributosDto(
+            @NotNull(message = "Faltam os dados de Força")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> forca,
+
+            @NotNull(message = "Faltam os dados de Destreza")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> destreza,
+
+            @NotNull(message = "Faltam os dados de Constituição")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> constituicao,
+
+            @NotNull(message = "Faltam os dados de Inteligência")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> inteligencia,
+
+            @NotNull(message = "Faltam os dados de Sabedoria")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> sabedoria,
+
+            @NotNull(message = "Faltam os dados de Carisma")
+            @Size(min = 4, max = 4, message = "Cada atributo rolado tem 4 dados")
+            List<@NotNull @Min(value = 1, message = "Dado de atributo inválido") @Max(value = 6, message = "Dado de atributo inválido") Integer> carisma
+    ) {
+        public RolagemDeAtributos paraModelo() {
+            return new RolagemDeAtributos(List.of(forca, destreza, constituicao, inteligencia, sabedoria, carisma));
+        }
+    }
+
+    public record AparenciaDto(
+            @Size(max = 30, message = "A idade não pode ter mais de 30 caracteres")
+            String idade,
+
+            @DecimalMin(value = "0.01", message = "A altura deve ser maior que zero")
+            @Digits(integer = 2, fraction = 2, message = "A altura deve ter no máximo 2 dígitos inteiros e 2 decimais")
+            BigDecimal alturaM,
+
+            @DecimalMin(value = "0.01", message = "O peso do personagem deve ser maior que zero")
+            @Digits(integer = 4, fraction = 2, message = "O peso do personagem deve ter no máximo 4 dígitos inteiros e 2 decimais")
+            BigDecimal pesoKg,
+
+            @Size(max = 40, message = "A cor dos olhos não pode ter mais de 40 caracteres")
+            String olhos,
+
+            @Size(max = 40, message = "A pele não pode ter mais de 40 caracteres")
+            String pele,
+
+            @Size(max = 40, message = "O cabelo não pode ter mais de 40 caracteres")
+            String cabelo,
+
+            @Size(max = 2000, message = "A descrição da aparência não pode ter mais de 2000 caracteres")
+            String descricao
+    ) {}
+
     public record ClasseDto(
             @NotBlank(message = "Toda classe precisa de um nome")
             @Size(max = 60, message = "Classe não pode ter mais de 60 caracteres")
@@ -229,8 +291,44 @@ public record PersonagemRequestDto(
             Integer classeArmadura,
 
             @Size(max = 200, message = "As propriedades não podem ter mais de 200 caracteres")
-            String propriedades
-    ) {}
+            String propriedades,
+
+            @Size(max = 20, message = "O tipo de dano não pode ter mais de 20 caracteres")
+            String tipoDano,
+
+            @DecimalMin(value = "0", message = "O peso não pode ser negativo")
+            @Digits(integer = 4, fraction = 3, message = "O peso deve ter no máximo 4 dígitos inteiros e 3 decimais")
+            BigDecimal pesoKg,
+
+            @Size(max = 60, message = "A chave do catálogo não pode ter mais de 60 caracteres")
+            String catalogKey
+    ) {
+        public EquipamentoDto(TipoEquipamento tipo, String nome, String dano, String atributo,
+                              Integer classeArmadura, String propriedades) {
+            this(tipo, nome, dano, atributo, classeArmadura, propriedades, null, null, null);
+        }
+    }
+
+    public record ItemDto(
+            @NotBlank(message = "Item não pode ser vazio")
+            @Size(max = 100, message = "Item não pode ter mais de 100 caracteres")
+            String nome,
+
+            @Min(value = 1, message = "A quantidade do item deve ser de 1 a 9999")
+            @Max(value = 9999, message = "A quantidade do item deve ser de 1 a 9999")
+            Integer quantidade,
+
+            @DecimalMin(value = "0", message = "O peso do item não pode ser negativo")
+            @Digits(integer = 4, fraction = 4, message = "O peso do item deve ter no máximo 4 dígitos inteiros e 4 decimais")
+            BigDecimal pesoKg,
+
+            @Size(max = 60, message = "A chave do catálogo não pode ter mais de 60 caracteres")
+            String catalogKey
+    ) {
+        public ItemDto(String nome) {
+            this(nome, 1, null, null);
+        }
+    }
 
     public record DeslocamentoAdicionalDto(
             @NotNull(message = "Escolha o tipo do deslocamento adicional")

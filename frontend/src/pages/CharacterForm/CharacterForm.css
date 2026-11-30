@@ -296,6 +296,9 @@
 .equipment-type--arma { color: var(--ember-bright); }
 .equipment-type--armadura { color: var(--info-text); }
 .equipment-details { font-size: 0.8rem; color: var(--parchment-dim); }
+.sheet-item-row .equipment-summary { flex: 1; }
+.sheet-item-row .item-from-pack { margin-left: 0; }
+.sheet-item-quantity { width: 5.5rem; flex-shrink: 0; }
 
 .add-equipment { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.75rem; }
 .add-equipment .btn { align-self: flex-start; }
@@ -585,6 +588,7 @@
 .spell-suggestion--active { background: rgba(201, 150, 47, 0.14); }
 .spell-suggestion--taken { cursor: not-allowed; opacity: 0.55; }
 .spell-suggestion-name { font-weight: 600; }
+.spell-suggestion-alias { font-weight: 400; color: var(--parchment-dim); font-size: 0.85em; }
 .spell-suggestion-meta { font-size: 0.75rem; color: var(--parchment-dim); }
 .spell-suggestion-state { padding: 0.5rem 0.6rem; font-size: 0.82rem; color: var(--parchment-dim); }
 .spell-suggestion-error { color: var(--seal, #c0392b); }
@@ -596,3 +600,12 @@
 .spell-flags { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.25rem 0 0.5rem; }
 .spell-flag { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
 .spell-flag input[type="checkbox"] { accent-color: var(--ember); }
+
+.load-summary { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.3rem; }
+.load-summary li { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
+.load-summary li span { color: var(--parchment-dim); }
+.load-summary-total { padding-top: 0.3rem; border-top: 1px solid var(--ink-700); }
+.load-summary-total span { color: inherit; }
+.load-meter { height: 0.5rem; border-radius: 99px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--ink-700); overflow: hidden; margin-bottom: 0.5rem; }
+.load-meter span { display: block; height: 100%; background: var(--ember); transition: width 0.2s ease; }
+.load-meter--over span { background: var(--danger-text); }

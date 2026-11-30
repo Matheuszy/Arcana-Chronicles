@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.net.http.WebSocket;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +30,71 @@ class ChatIT extends IntegracaoTest {
         return cliente;
     }
 
+    @FunctionalInterface
+    private interface Condicao {
+        boolean atendida() throws Exception;
+    }
+
+    private void aguardarAte(Condicao condicao) throws Exception {
+        long limite = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (!condicao.atendida()) {
+            if (System.nanoTime() > limite) {
+                throw new AssertionError("A condição não foi atendida a tempo.");
+            }
+            Thread.sleep(50);
+        }
+    }
+
     private static final Map<String, Object> ROLAGEM_D20 = Map.of(
             "type", "ROLAGEM",
             "canal", "ROLAGENS",
             "rollRequest", Map.of("lados", 20, "quantidade", 1, "modificador", 3, "modo", "NORMAL"));
+
+    @Test
+    void deveRecusarATrocaDePapelEnquantoAContaEstaConectadaAUmaSala() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat cliente = conectar(mesaId, jogador.conta());
+
+        putComo(jogador.conta().token(), "/api/users/papel-ativo", Map.of("papel", "MESTRE"))
+                .andExpect(status().isConflict());
+        putComo(mestre.token(), "/api/users/papel-ativo", Map.of("papel", "JOGADOR"))
+                .andExpect(status().isOk());
+
+        cliente.fechar();
+        clientes.remove(cliente);
+        aguardarAte(() -> putComo(jogador.conta().token(), "/api/users/papel-ativo", Map.of("papel", "MESTRE"))
+                .andReturn().getResponse().getStatus() == 200);
+    }
+
+    @Test
+    void deveSincronizarONomeNaSalaQuandoAContaERenomeadaDuranteASessao() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        String nomeAntigo = jogador.conta().username();
+        String novoNome = nomeAntigo + "r";
+
+        putComo(jogador.conta().token(), "/api/users/" + jogador.conta().id(),
+                Map.of("username", novoNome, "email", novoNome + "@arcana.test"))
+                .andExpect(status().isOk());
+
+        chatDoMestre.aguardarConteudo(nomeAntigo + " agora se chama " + novoNome + ".");
+        chatDoJogador.enviar(Map.of(
+                "type", "ROLAGEM",
+                "canal", "ROLAGENS",
+                "diceResult", Map.of("expression", "1d20", "rolls", List.of(20), "modifier", 0, "total", 20),
+                "rollRequest", Map.of("lados", 20, "quantidade", 1, "modificador", 0, "modo", "NORMAL")));
+        assertEquals(novoNome, chatDoMestre.aguardar("ROLAGEM").get("authorName").asText());
+
+        String participantes = corpo(getComo(jogador.conta().token(), "/api/tables/" + mesaId))
+                .get("participants").toString();
+        assertTrue(participantes.contains(novoNome));
+        assertTrue(!participantes.contains("\"" + nomeAntigo + "\""));
+    }
 
     @Test
     void deveRecusarConexaoSemTokenOuComTokenInvalido() throws Exception {

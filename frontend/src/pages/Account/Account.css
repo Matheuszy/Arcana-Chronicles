@@ -49,6 +49,8 @@
 .account-friend-actions .btn { flex: 1 1 auto; }
 .account-friend-info { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
 .account-friend-username { font-weight: 600; overflow-wrap: anywhere; }
+.account-friend-identity { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.account-photo { display: flex; flex-direction: column; gap: 0.5rem; }
 .account-friend-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .account-friend-meta > * { flex-shrink: 0; white-space: nowrap; }
 .account-friends { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -82,3 +84,31 @@
   border: 1px dashed var(--leather);
   border-radius: var(--radius-sm);
 }
+
+.account-merge { max-width: 640px; gap: 0.75rem; }
+.account-merge p { margin: 0; }
+.account-merge-effects {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+.account-merge-names {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.account-merge-names legend { margin-bottom: 0.4rem; }
+.account-merge-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+.account-merge-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.account-merge-notice { display: grid; gap: 0.5rem; justify-items: start; }
+.account-merge-notice p { margin: 0; }

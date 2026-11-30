@@ -1,13 +1,18 @@
 package com.arcana.backend;
 
+import com.arcana.backend.character.model.Personagem;
+import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.config.security.TokenService;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
+import com.arcana.backend.table.model.Mesa;
+import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.service.MesaService;
 import com.arcana.backend.user.dto.request.AtualizarUsuarioRequestDto;
 import com.arcana.backend.user.dto.request.LoginRequestDto;
 import com.arcana.backend.user.dto.request.UsuarioRequestDto;
 import com.arcana.backend.user.dto.response.LoginResponseDto;
+import com.arcana.backend.user.dto.response.ResumoDeExclusaoDto;
 import com.arcana.backend.user.dto.response.UsuarioResponseDto;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
@@ -19,9 +24,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.arcana.backend.user.UsuarioRenomeadoEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -49,12 +57,21 @@ class UsuarioServiceTest {
     @Mock
     private GeradorCodigoAmigo geradorCodigoAmigo;
 
+    @Mock
+    private PersonagemRepository personagemRepository;
+
+    @Mock
+    private MesaRepository mesaRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     private UsuarioService service;
 
     @Test
     void deveCadastrarUsuario() {
-        UsuarioRequestDto dto = new UsuarioRequestDto("joao", "joao@gmail.com", "12334", PapelUsuario.JOGADOR);
+        UsuarioRequestDto dto = new UsuarioRequestDto("joao", "joao@gmail.com", "12334");
         Usuario newUser = new Usuario("joao", "joao@gmail.com", "encodedPassword");
 
         when(passwordEncoder.encode("12334")).thenReturn("encodedPassword");
@@ -70,20 +87,43 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void deveGravarPapelEscolhidoNoCadastro() {
-        UsuarioRequestDto dto = new UsuarioRequestDto("gandalf", "gandalf@arcana.com", "123456", PapelUsuario.MESTRE);
+    void deveComecarTodaContaNovaComOPapelJogador() {
+        UsuarioRequestDto dto = new UsuarioRequestDto("gandalf", "gandalf@arcana.com", "123456");
 
         when(passwordEncoder.encode("123456")).thenReturn("encodedPassword");
         when(repository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UsuarioResponseDto dtoReturn = service.criar(dto);
 
-        assertEquals(PapelUsuario.MESTRE, dtoReturn.papel());
+        assertEquals(PapelUsuario.JOGADOR, dtoReturn.papel());
+    }
+
+    @Test
+    void deveTrocarOPapelAtivoDevolvendoNovaSessao() {
+        Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(repository.save(usuario)).thenReturn(usuario);
+        when(tokenService.gerarToken(usuario)).thenReturn("token");
+
+        LoginResponseDto resposta = service.trocarPapelAtivo(1L, PapelUsuario.MESTRE);
+
+        assertEquals(PapelUsuario.MESTRE, usuario.getPapelAtivo());
+        assertEquals(PapelUsuario.JOGADOR, usuario.getPapel());
+        assertEquals(PapelUsuario.MESTRE, resposta.papel());
+        assertEquals("token", resposta.token());
+    }
+
+    @Test
+    void deveRecusarTrocaDePapelDuranteUmaSessaoDeMesa() {
+        when(sessoesAtivas.usuarioEmSessao(1L)).thenReturn(true);
+
+        assertThrows(RegraDeNegocioException.class, () -> service.trocarPapelAtivo(1L, PapelUsuario.MESTRE));
+        verify(repository, never()).save(any());
     }
 
     @Test
     void deveLancarExcecaoQuandoUsernameJaExistir() {
-        UsuarioRequestDto dto = new UsuarioRequestDto("theron", "joao@gmail.com", "12334", PapelUsuario.JOGADOR);
+        UsuarioRequestDto dto = new UsuarioRequestDto("theron", "joao@gmail.com", "12334");
         Usuario existsUser = new Usuario("theron", "joao@gmail.com", "12334");
 
         when(repository.findByUsernameIgnoreCase(dto.username())).thenReturn(Optional.of(existsUser));
@@ -174,7 +214,7 @@ class UsuarioServiceTest {
         when(repository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UsuarioResponseDto criado = service.criar(
-                new UsuarioRequestDto("aria", "aria@arcana.com", "123456", PapelUsuario.JOGADOR));
+                new UsuarioRequestDto("aria", "aria@arcana.com", "123456"));
 
         assertEquals("ARC-7K9M-X2QP", criado.codigoAmigo());
     }
@@ -188,7 +228,7 @@ class UsuarioServiceTest {
         when(repository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UsuarioResponseDto criado = service.criar(
-                new UsuarioRequestDto("aria", "aria@arcana.com", "123456", PapelUsuario.JOGADOR));
+                new UsuarioRequestDto("aria", "aria@arcana.com", "123456"));
 
         assertEquals("ARC-BBBB-BBBB", criado.codigoAmigo());
     }
@@ -200,7 +240,7 @@ class UsuarioServiceTest {
         when(repository.existsByCodigoAmigo("AAAAAAAA")).thenReturn(true);
 
         assertThrows(IllegalStateException.class, () -> service.criar(
-                new UsuarioRequestDto("aria", "aria@arcana.com", "123456", PapelUsuario.JOGADOR)));
+                new UsuarioRequestDto("aria", "aria@arcana.com", "123456")));
         verify(repository, never()).save(any());
     }
 
@@ -244,7 +284,7 @@ class UsuarioServiceTest {
         Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
         when(repository.findById(1L)).thenReturn(Optional.of(usuario));
         when(repository.findByUsernameIgnoreCase("joao2")).thenReturn(Optional.empty());
-        when(repository.findByEmailIgnoreCaseAndPapel("novo@arcana.com", PapelUsuario.JOGADOR)).thenReturn(Optional.empty());
+        when(repository.existsByEmailIgnoreCase("novo@arcana.com")).thenReturn(false);
         when(repository.save(usuario)).thenReturn(usuario);
 
         when(tokenService.gerarToken(usuario)).thenReturn("token-novo");
@@ -257,7 +297,21 @@ class UsuarioServiceTest {
         assertEquals("token-novo", resposta.token());
         assertEquals("hash-antigo", usuario.getPassword());
         assertEquals(PapelUsuario.JOGADOR, usuario.getPapel());
+        assertEquals(PapelUsuario.JOGADOR, usuario.getPapelAtivo());
         verify(passwordEncoder, never()).encode(any());
+        verify(eventPublisher).publishEvent(new UsuarioRenomeadoEvent(1L, "joao", "joao2"));
+    }
+
+    @Test
+    void deveNaoAvisarRenomeQuandoONomeNaoMuda() {
+        Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(repository.findByUsernameIgnoreCase("joao")).thenReturn(Optional.of(usuario));
+        when(repository.save(usuario)).thenReturn(usuario);
+
+        service.atualizar(1L, new AtualizarUsuarioRequestDto("joao", "joao@arcana.com", null), 1L);
+
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
@@ -265,7 +319,6 @@ class UsuarioServiceTest {
         Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
         when(repository.findById(1L)).thenReturn(Optional.of(usuario));
         when(repository.findByUsernameIgnoreCase("joao")).thenReturn(Optional.of(usuario));
-        when(repository.findByEmailIgnoreCaseAndPapel("joao@arcana.com", PapelUsuario.JOGADOR)).thenReturn(Optional.of(usuario));
         when(passwordEncoder.encode("segredo1")).thenReturn("hash-novo");
         when(repository.save(usuario)).thenReturn(usuario);
 
@@ -281,7 +334,7 @@ class UsuarioServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(usuario));
         when(repository.findByUsernameIgnoreCase("maria")).thenReturn(Optional.of(outro));
         when(repository.findByUsernameIgnoreCase("joao")).thenReturn(Optional.of(usuario));
-        when(repository.findByEmailIgnoreCaseAndPapel("maria@arcana.com", PapelUsuario.JOGADOR)).thenReturn(Optional.of(outro));
+        when(repository.existsByEmailIgnoreCase("maria@arcana.com")).thenReturn(true);
 
         assertThrows(RegraDeNegocioException.class, () -> service.atualizar(1L,
                 new AtualizarUsuarioRequestDto("maria", "joao@arcana.com", null), 1L));
@@ -291,31 +344,31 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void devePermitirOMesmoEmailEmUmaContaDeMestreEOutraDeJogador() {
-        when(repository.findByUsernameIgnoreCase("joao_mestre")).thenReturn(Optional.empty());
-        when(repository.findByEmailIgnoreCaseAndPapel("joao@arcana.com", PapelUsuario.MESTRE)).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("123456")).thenReturn("hash");
-        when(repository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    void deveRecusarNovaContaComEmailJaUsadoPorContaDeQualquerPapel() {
+        when(repository.findByUsernameIgnoreCase("gandalf2")).thenReturn(Optional.empty());
+        when(repository.existsByEmailIgnoreCase("gandalf@arcana.com")).thenReturn(true);
 
-        UsuarioResponseDto criado = service.criar(
-                new UsuarioRequestDto("joao_mestre", "joao@arcana.com", "123456", PapelUsuario.MESTRE));
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.criar(
+                new UsuarioRequestDto("gandalf2", "Gandalf@Arcana.com", "123456")));
 
-        assertEquals("joao@arcana.com", criado.email());
-        assertEquals(PapelUsuario.MESTRE, criado.papel());
+        assertEquals("Este email já está em uso por outra conta.", erro.getMessage());
+        verify(repository, never()).save(any());
     }
 
     @Test
-    void deveRecusarSegundaContaDoMesmoPapelNoEmailExplicandoOLimite() {
-        when(repository.findByUsernameIgnoreCase("gandalf2")).thenReturn(Optional.empty());
-        when(repository.findByEmailIgnoreCaseAndPapel("gandalf@arcana.com", PapelUsuario.MESTRE))
-                .thenReturn(Optional.of(usuarioComId(1L, "gandalf", "gandalf@arcana.com")));
+    void devePermitirQueUmaContaComParAtualizeOsDadosMantendoOEmailCompartilhado() {
+        Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(repository.findByUsernameIgnoreCase("joao")).thenReturn(Optional.of(usuario));
+        when(repository.save(usuario)).thenReturn(usuario);
+        when(repository.findFirstByEmailIgnoreCaseAndIdNot("joao@arcana.com", 1L))
+                .thenReturn(Optional.of(usuarioComId(2L, "joao_mestre", "joao@arcana.com")));
 
-        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.criar(
-                new UsuarioRequestDto("gandalf2", "Gandalf@Arcana.com", "123456", PapelUsuario.MESTRE)));
+        LoginResponseDto resposta = service.atualizar(1L,
+                new AtualizarUsuarioRequestDto("joao", "joao@arcana.com", null), 1L);
 
-        assertEquals("Este email já tem uma conta de mestre. Cada email pode ter uma conta de mestre e uma de jogador.",
-                erro.getMessage());
-        verify(repository, never()).save(any());
+        assertTrue(resposta.unificacaoPendente());
+        verify(repository, never()).existsByEmailIgnoreCase(any());
     }
 
     @Test
@@ -324,7 +377,7 @@ class UsuarioServiceTest {
                 .thenReturn(Optional.of(usuarioComId(1L, "theron", "theron@arcana.com")));
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.criar(
-                new UsuarioRequestDto("Theron", "outro@arcana.com", "123456", PapelUsuario.JOGADOR)));
+                new UsuarioRequestDto("Theron", "outro@arcana.com", "123456")));
 
         assertEquals("O usuário \"Theron\" já existe. Escolha outro nome.", erro.getMessage());
         verify(repository, never()).save(any());
@@ -333,24 +386,28 @@ class UsuarioServiceTest {
     @Test
     void deveRecusarCadastroComEmailJaUsado() {
         when(repository.findByUsernameIgnoreCase("novo")).thenReturn(Optional.empty());
-        when(repository.findByEmailIgnoreCaseAndPapel("joao@arcana.com", PapelUsuario.JOGADOR))
-                .thenReturn(Optional.of(usuarioComId(1L, "joao", "joao@arcana.com")));
+        when(repository.existsByEmailIgnoreCase("joao@arcana.com")).thenReturn(true);
 
         assertThrows(RegraDeNegocioException.class, () -> service.criar(
-                new UsuarioRequestDto("novo", "joao@arcana.com", "123456", PapelUsuario.JOGADOR)));
+                new UsuarioRequestDto("novo", "joao@arcana.com", "123456")));
         verify(repository, never()).save(any());
     }
 
     @Test
-    void deveBloquearDadosDaContaEnquantoOUsuarioEstaEmUmaMesa() {
+    void devePermitirVerERenomearMasNaoExcluirAContaEnquantoOUsuarioEstaEmUmaMesa() {
+        Usuario usuario = usuarioComId(1L, "joao", "joao@arcana.com");
         when(sessoesAtivas.usuarioEmSessao(1L)).thenReturn(true);
+        when(repository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(repository.findByUsernameIgnoreCase("joana")).thenReturn(Optional.empty());
+        when(repository.save(usuario)).thenReturn(usuario);
 
-        assertThrows(RegraDeNegocioException.class, () -> service.buscarPorId(1L, 1L));
-        assertThrows(RegraDeNegocioException.class, () -> service.atualizar(1L,
-                new AtualizarUsuarioRequestDto("joao", "joao@arcana.com", null), 1L));
+        assertEquals("joao", service.buscarPorId(1L, 1L).username());
+        service.atualizar(1L, new AtualizarUsuarioRequestDto("joana", "joao@arcana.com", null), 1L);
+
+        assertEquals("joana", usuario.getUsername());
         assertThrows(RegraDeNegocioException.class, () -> service.deletar(1L, 1L));
-        verify(repository, never()).save(any());
         verify(mesaService, never()).removerVinculosDoUsuario(any());
+        verify(repository, never()).deleteById(any());
     }
 
     @Test
@@ -362,6 +419,20 @@ class UsuarioServiceTest {
         var ordem = inOrder(mesaService, repository);
         ordem.verify(mesaService).removerVinculosDoUsuario(1L);
         ordem.verify(repository).deleteById(1L);
+    }
+
+    @Test
+    void deveInformarQuantasFichasEMesasSeraoApagadasNaExclusao() {
+        when(personagemRepository.findByOwnerId(1L)).thenReturn(List.of(mock(Personagem.class), mock(Personagem.class)));
+        when(mesaRepository.findByMasterId(1L)).thenReturn(List.of(mock(Mesa.class)));
+
+        assertEquals(new ResumoDeExclusaoDto(2, 1), service.resumoDaExclusao(1L, 1L));
+    }
+
+    @Test
+    void deveNegarResumoDeExclusaoDeOutroUsuario() {
+        assertThrows(AccessDeniedException.class, () -> service.resumoDaExclusao(1L, 2L));
+        verifyNoInteractions(personagemRepository, mesaRepository);
     }
 
     @Test

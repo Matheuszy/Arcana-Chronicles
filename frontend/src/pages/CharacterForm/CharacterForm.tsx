@@ -16,11 +16,15 @@ import AbilityListEditor from './AbilityListEditor';
 import AdditionalMovementsEditor from './AdditionalMovementsEditor';
 import EquipmentPackPicker from './EquipmentPackPicker';
 import SpellEditor from './SpellEditor';
+import EquipmentNameField from './EquipmentNameField';
 import HitPointRolls from '../../components/sheet/HitPointRolls';
 import CoinRolls from '../../components/sheet/CoinRolls';
 import SheetRollHistory from '../../components/sheet/SheetRollHistory';
 import SpellDetails from '../../components/sheet/SpellDetails';
+import CharacterPhoto from '../../components/sheet/CharacterPhoto';
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { spellCatalogService } from '../../services/spellCatalogService';
+import { equipmentCatalogService } from '../../services/equipmentCatalogService';
 import {
   attributeModifier,
   attributeRollModifier,
@@ -50,13 +54,18 @@ import {
   DEFAULT_PROFICIENCY_BONUS,
   EMPTY_ATTRIBUTES,
   EMPTY_SPELL_SLOTS,
+  CatalogEquipment,
   Equipment,
   equipmentDetails,
+  equipmentFromCatalog,
+  MAX_EQUIPMENT_DAMAGE_TYPE_LENGTH,
+  MAX_EQUIPMENT_WEIGHT_KG,
   EQUIPMENT_TYPE_LABEL,
   EquipmentType,
   formatModifier,
   KIND_LABEL,
   KINDS_BY_ROLE,
+  ALL_KINDS,
   MAX_ALIGNMENT_LENGTH,
   MAX_CLASS_LENGTH,
   MAX_CLASS_LEVEL,
@@ -66,13 +75,29 @@ import {
   MAX_EQUIPMENT_NAME_LENGTH,
   MAX_EQUIPMENT_PROPERTIES_LENGTH,
   MAX_ITEM_LENGTH,
+  MAX_ITEM_QUANTITY,
+  Appearance,
+  carriedLoad,
+  EMPTY_APPEARANCE,
+  MAX_AGE_LENGTH,
+  MAX_APPEARANCE_DESCRIPTION_LENGTH,
+  MAX_APPEARANCE_TRAIT_LENGTH,
+  MAX_CHARACTER_WEIGHT_KG,
+  MAX_HEIGHT_M,
   MAX_ITEMS,
+  itemFromCatalog,
+  itemTotalWeight,
+  formatWeight,
+  sameItem,
+  SheetItem,
   MAX_PROFICIENCY_BONUS,
   MAX_RACE_LENGTH,
   MAX_SPELL_SLOTS,
   passivePerception,
   remainingSpellSlots,
-  rollAttribute,
+  rollAttributeDice,
+  attributeFromDice,
+  AttributeRollDice,
   totalClassLevel,
   SHEET_SECTIONS,
   SHEET_TAB_LABEL,
@@ -112,7 +137,19 @@ const NEW_EQUIPMENT: Equipment = {
   atributo: null,
   classeArmadura: null,
   propriedades: '',
+  tipoDano: '',
+  pesoKg: null,
+  catalogKey: null,
+  editada: false,
 };
+
+const APPEARANCE_TRAITS: ReadonlyArray<{ key: 'olhos' | 'pele' | 'cabelo'; label: string; placeholder: string }> = [
+  { key: 'olhos', label: 'Olhos', placeholder: 'ex: Verdes' },
+  { key: 'pele', label: 'Pele', placeholder: 'ex: Morena' },
+  { key: 'cabelo', label: 'Cabelo', placeholder: 'ex: Ruivo, trançado' },
+];
+
+const NEW_ITEM: SheetItem = { nome: '', quantidade: 1, pesoKg: null, catalogKey: null, editado: false };
 
 const EMPTY_CHARACTER: Character = {
   name: '',
@@ -137,6 +174,7 @@ const EMPTY_CHARACTER: Character = {
   proficiencyBonus: DEFAULT_PROFICIENCY_BONUS,
   savingThrows: {},
   items: [],
+  aparencia: { ...EMPTY_APPEARANCE },
   inspiracao: false,
   sucessosContraMorte: 0,
   falhasContraMorte: 0,
@@ -188,6 +226,18 @@ const normalizeSheet = (data: Partial<Character>): Partial<Character> => {
     normalized.classes = loaded.length > 0 ? loaded : [newClassEntry(Math.min(MAX_CLASS_LEVEL, data.level ?? 1))];
   }
   if ('equipamentos' in data) normalized.equipamentos = data.equipamentos ?? [];
+  if ('aparencia' in data) {
+    const loaded = data.aparencia ?? EMPTY_APPEARANCE;
+    normalized.aparencia = {
+      idade: loaded.idade ?? '',
+      alturaM: loaded.alturaM ?? null,
+      pesoKg: loaded.pesoKg ?? null,
+      olhos: loaded.olhos ?? '',
+      pele: loaded.pele ?? '',
+      cabelo: loaded.cabelo ?? '',
+      descricao: loaded.descricao ?? '',
+    };
+  }
   if ('spellSlots' in data) normalized.spellSlots = { ...EMPTY_SPELL_SLOTS, ...(data.spellSlots ?? {}) };
   return normalized;
 };
@@ -210,12 +260,13 @@ interface CharacterEditorProps {
 export function CharacterEditor({ id, initialCharacter, embedded = false, onSaved, onCancel }: CharacterEditorProps) {
   const { role, userId } = useSession();
   const confirm = useConfirm();
-  const allowedKinds = KINDS_BY_ROLE[role === 'MESTRE' ? 'MESTRE' : 'JOGADOR'];
+  const kindsOfActiveRole = KINDS_BY_ROLE[role === 'MESTRE' ? 'MESTRE' : 'JOGADOR'];
+  const allowedKinds = embedded ? kindsOfActiveRole : ALL_KINDS;
   const preloaded = !id || Boolean(initialCharacter);
   const [form, setForm] = useState<Character>(() =>
     initialCharacter
       ? ({ ...EMPTY_CHARACTER, ...normalizeSheet(initialCharacter) } as Character)
-      : { ...EMPTY_CHARACTER, kind: allowedKinds[0] },
+      : { ...EMPTY_CHARACTER, kind: kindsOfActiveRole[0] },
   );
   const [baseline, setBaseline] = useState<Character>(form);
   const [tab, setTab] = useState<SheetTab>('personagem');
@@ -225,9 +276,13 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
   const [tabErrors, setTabErrors] = useState<Partial<Record<SheetTab, string>>>({});
   const [rollData, setRollData] = useState<Partial<Character> | null>(null);
   const requestedTabs = useRef(new Set<SheetTab>());
-  const [newItem, setNewItem] = useState('');
+  const [newItem, setNewItem] = useState<SheetItem>({ ...NEW_ITEM });
+  const [restoringItem, setRestoringItem] = useState<number | null>(null);
+  const [itemError, setItemError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<Blob | null>(null);
+  const pendingPhotoRef = useRef<Blob | null>(null);
   const [newSpell, setNewSpell] = useState<Spell>({ ...EMPTY_SPELL });
   const [newSpellSlots, setNewSpellSlots] = useState(1);
   const [newCantrip, setNewCantrip] = useState<Spell>({ ...EMPTY_SPELL });
@@ -235,14 +290,16 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
   const [restoringSpell, setRestoringSpell] = useState<number | null>(null);
   const [spellError, setSpellError] = useState<string | null>(null);
   const [newEquipment, setNewEquipment] = useState<Equipment>({ ...NEW_EQUIPMENT });
+  const [restoringEquipment, setRestoringEquipment] = useState<number | null>(null);
+  const [equipmentError, setEquipmentError] = useState<string | null>(null);
   const [myTables, setMyTables] = useState<GameTable[]>([]);
   const [linkedTableIds, setLinkedTableIds] = useState<string[]>([]);
   const [selectedTableIds, setSelectedTableIds] = useState<string[]>([]);
   const [tablesLoading, setTablesLoading] = useState(false);
   const [tablesError, setTablesError] = useState<string | null>(null);
   const [lastRollId, setLastRollId] = useState<string | null>(null);
-  const [attributeRollsUsed, setAttributeRollsUsed] = useState(0);
-  const attributeRollsLeft = MAX_ATTRIBUTE_ROLLS - attributeRollsUsed;
+  const [attributeRolls, setAttributeRolls] = useState<AttributeRollDice[]>([]);
+  const attributeRollsLeft = MAX_ATTRIBUTE_ROLLS - attributeRolls.length;
   const { notify } = useToast();
 
   const absorb = useCallback((data: Partial<Character>) => {
@@ -278,7 +335,25 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
 
   useEffect(() => loadTab(tab), [tab, loadTab]);
 
+  useEffect(() => {
+    if (tab !== 'aparencia') return;
+    loadTab('atributos');
+    loadTab('equipamento');
+  }, [tab, loadTab]);
+
   const loadRollHistory = useCallback(() => characterService.rollHistory(String(id)), [id]);
+  const loadPhoto = useCallback(() => characterService.photo(String(id)), [id]);
+  const savePhoto = useCallback((photo: Blob) => characterService.savePhoto(String(id), photo), [id]);
+  const removePhoto = useCallback(() => characterService.removePhoto(String(id)), [id]);
+  const loadPendingPhoto = useCallback(() => Promise.resolve(pendingPhotoRef.current), []);
+  const keepPendingPhoto = useCallback(async (photo: Blob) => {
+    pendingPhotoRef.current = photo;
+    setPendingPhoto(photo);
+  }, []);
+  const discardPendingPhoto = useCallback(async () => {
+    pendingPhotoRef.current = null;
+    setPendingPhoto(null);
+  }, []);
 
   const showTableLinks = !embedded && role === 'MESTRE' && form.kind !== 'PLAYER';
 
@@ -309,6 +384,8 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     (selectedTableIds.length !== linkedTableIds.length || selectedTableIds.some((t) => !linkedTableIds.includes(t)));
   const dirty = dirtySections.length > 0 || linksChanged;
 
+  useUnsavedChanges(dirty && !saving);
+
   useEffect(() => {
     if (!dirty || saving) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -336,8 +413,15 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
   const legacyKind = !allowedKinds.includes(form.kind);
   const kindOptions = legacyKind ? [form.kind, ...allowedKinds] : allowedKinds;
   const items = form.items ?? [];
-  const trimmedNewItem = newItem.trim();
-  const canAddItem = trimmedNewItem.length > 0 && items.length < MAX_ITEMS;
+  const trimmedNewItem = newItem.nome.trim();
+  const newItemWeight = newItem.pesoKg ?? null;
+  const newItemWeightInvalid =
+    newItemWeight !== null &&
+    (!Number.isFinite(newItemWeight) || newItemWeight < 0 || newItemWeight > MAX_EQUIPMENT_WEIGHT_KG);
+  const newItemQuantityInvalid =
+    !Number.isInteger(newItem.quantidade) || newItem.quantidade < 1 || newItem.quantidade > MAX_ITEM_QUANTITY;
+  const canAddItem =
+    trimmedNewItem.length > 0 && !newItemWeightInvalid && !newItemQuantityInvalid && items.length < MAX_ITEMS;
   const rollCharacter: Character = rollData ? { ...form, ...rollData } : form;
 
   const setField = <K extends keyof Character>(key: K, value: Character[K]) =>
@@ -438,24 +522,80 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
 
   const removeClass = (index: number) => updateClasses(classes.filter((_, i) => i !== index));
 
+  const changeNewItem = (changes: Partial<SheetItem>) =>
+    setNewItem((current) => ({ ...current, ...changes, editado: current.catalogKey ? true : false }));
+
+  const chooseCatalogItem = (catalog: CatalogEquipment) => setNewItem(itemFromCatalog(catalog));
+
   const addItem = () => {
     if (!canAddItem) return;
-    setField('items', [...items, trimmedNewItem]);
-    setNewItem('');
+    const entry: SheetItem = {
+      nome: trimmedNewItem,
+      quantidade: newItem.quantidade,
+      pesoKg: newItemWeight,
+      catalogKey: newItem.catalogKey ?? null,
+      editado: Boolean(newItem.catalogKey && newItem.editado),
+    };
+    setField('items', [...items, entry]);
+    setNewItem({ ...NEW_ITEM });
+  };
+
+  const addItemOnEnter = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    addItem();
+  };
+
+  const changeItemQuantity = (index: number, quantidade: number) =>
+    setField(
+      'items',
+      items.map((item, i) =>
+        i === index ? { ...item, quantidade: Math.min(MAX_ITEM_QUANTITY, Math.max(1, Math.trunc(quantidade) || 1)) } : item,
+      ),
+    );
+
+  const restoreItem = async (index: number) => {
+    const current = items[index];
+    if (!current?.catalogKey) return;
+    setRestoringItem(index);
+    setItemError(null);
+    try {
+      const restored = itemFromCatalog(await equipmentCatalogService.detail(current.catalogKey), current.quantidade);
+      setField('items', items.map((item, i) => (i === index ? restored : item)));
+    } catch (e: unknown) {
+      setItemError(e instanceof Error ? e.message : 'Não foi possível restaurar o item original.');
+    } finally {
+      setRestoringItem(null);
+    }
   };
 
   const removeItem = (index: number) => setField('items', items.filter((_, i) => i !== index));
+
+  const fromPack = (item: SheetItem) => (form.itensDoPacote ?? []).some((packItem) => sameItem(packItem, item));
 
   const equipamentos = form.equipamentos ?? [];
   const newEquipmentIsWeapon = newEquipment.tipo === 'ARMA';
   const newEquipmentDamage = (newEquipment.dano ?? '').trim().toLowerCase();
   const newEquipmentDamageInvalid =
     newEquipmentIsWeapon && newEquipmentDamage !== '' && !DAMAGE_DICE_PATTERN.test(newEquipmentDamage);
+  const newEquipmentWeight = newEquipment.pesoKg ?? null;
+  const newEquipmentWeightInvalid =
+    newEquipmentWeight !== null &&
+    (!Number.isFinite(newEquipmentWeight) || newEquipmentWeight < 0 || newEquipmentWeight > MAX_EQUIPMENT_WEIGHT_KG);
   const canAddEquipment =
-    newEquipment.nome.trim().length > 0 && !newEquipmentDamageInvalid && equipamentos.length < MAX_EQUIPMENT;
+    newEquipment.nome.trim().length > 0 &&
+    !newEquipmentDamageInvalid &&
+    !newEquipmentWeightInvalid &&
+    equipamentos.length < MAX_EQUIPMENT;
 
   const changeNewEquipment = (changes: Partial<Equipment>) =>
-    setNewEquipment((current) => ({ ...current, ...changes }));
+    setNewEquipment((current) => ({ ...current, ...changes, editada: current.catalogKey ? true : false }));
+
+  const changeNewEquipmentType = (tipo: EquipmentType) =>
+    setNewEquipment((current) => ({ ...current, tipo, catalogKey: null, editada: false }));
+
+  const chooseCatalogEquipment = (catalog: CatalogEquipment) =>
+    setNewEquipment(equipmentFromCatalog(catalog, form.attributes));
 
   const addEquipment = () => {
     if (!canAddEquipment) return;
@@ -466,9 +606,28 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       atributo: newEquipmentIsWeapon ? newEquipment.atributo ?? null : null,
       classeArmadura: newEquipmentIsWeapon ? null : newEquipment.classeArmadura ?? null,
       propriedades: newEquipment.propriedades?.trim() || null,
+      tipoDano: newEquipmentIsWeapon ? newEquipment.tipoDano?.trim() || null : null,
+      pesoKg: newEquipmentWeight,
+      catalogKey: newEquipment.catalogKey ?? null,
+      editada: Boolean(newEquipment.catalogKey && newEquipment.editada),
     };
     setField('equipamentos', [...equipamentos, entry]);
     setNewEquipment({ ...NEW_EQUIPMENT, tipo: newEquipment.tipo });
+  };
+
+  const restoreEquipment = async (index: number) => {
+    const current = equipamentos[index];
+    if (!current?.catalogKey) return;
+    setRestoringEquipment(index);
+    setEquipmentError(null);
+    try {
+      const restored = equipmentFromCatalog(await equipmentCatalogService.detail(current.catalogKey), form.attributes, current);
+      setField('equipamentos', equipamentos.map((equipment, i) => (i === index ? restored : equipment)));
+    } catch (e: unknown) {
+      setEquipmentError(e instanceof Error ? e.message : 'Não foi possível restaurar o equipamento original.');
+    } finally {
+      setRestoringEquipment(null);
+    }
   };
 
   const removeEquipment = (index: number) =>
@@ -482,15 +641,23 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
 
   const rollAllAttributes = () => {
     if (attributeRollsLeft <= 0) return;
-    setAttributeRollsUsed((used) => used + 1);
-    const rolled: Attributes = {
-      forca: rollAttribute(),
-      destreza: rollAttribute(),
-      constituicao: rollAttribute(),
-      inteligencia: rollAttribute(),
-      sabedoria: rollAttribute(),
-      carisma: rollAttribute(),
+    const dice: AttributeRollDice = {
+      forca: rollAttributeDice(),
+      destreza: rollAttributeDice(),
+      constituicao: rollAttributeDice(),
+      inteligencia: rollAttributeDice(),
+      sabedoria: rollAttributeDice(),
+      carisma: rollAttributeDice(),
     };
+    const rolled: Attributes = {
+      forca: attributeFromDice(dice.forca),
+      destreza: attributeFromDice(dice.destreza),
+      constituicao: attributeFromDice(dice.constituicao),
+      inteligencia: attributeFromDice(dice.inteligencia),
+      sabedoria: attributeFromDice(dice.sabedoria),
+      carisma: attributeFromDice(dice.carisma),
+    };
+    setAttributeRolls((previous) => [...previous, dice]);
     setForm((prev) => ({ ...prev, attributes: rolled }));
   };
 
@@ -672,8 +839,15 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = id ? await saveSections(id) : await characterService.create(form);
+      const saved = id ? await saveSections(id) : await characterService.create({ ...form, rolagensDeAtributos: attributeRolls });
       const savedId = id ?? saved.id;
+      if (!id && pendingPhoto && savedId) {
+        try {
+          await characterService.savePhoto(String(savedId), pendingPhoto);
+        } catch (e: unknown) {
+          notify(`A ficha foi salva, mas a foto não: ${e instanceof Error ? e.message : 'tente de novo editando a ficha.'}`, 'danger');
+        }
+      }
       if (showTableLinks && savedId) await syncTableLinks(String(savedId));
       onSaved(saved);
     } catch (e: unknown) {
@@ -983,7 +1157,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
           />
         </div>
         <div className="field">
-          <label htmlFor="passivePerception" title="10 + modificador de Sabedoria + bônus de proficiência">
+          <label htmlFor="passivePerception" title="10 + modificador de Sabedoria + bônus da perícia Percepção, se tiver proficiência">
             Percepção passiva
           </label>
           <output id="passivePerception" className="computed-value" aria-live="polite">
@@ -1053,7 +1227,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       {!id && (
         <p className="muted-hint" aria-live="polite">
           {attributeRollsLeft > 0
-            ? `Você tem ${attributeRollsLeft} de ${MAX_ATTRIBUTE_ROLLS} rolagens para esta ficha. Cada uma rola os seis atributos.`
+            ? `Você tem ${attributeRollsLeft} de ${MAX_ATTRIBUTE_ROLLS} rolagens para esta ficha. Cada uma rola os seis atributos e fica no histórico da ficha.`
             : 'Você usou as 3 rolagens desta ficha. Fique com os valores rolados ou edite os atributos manualmente.'}
         </p>
       )}
@@ -1233,8 +1407,23 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
                     {EQUIPMENT_TYPE_LABEL[equipment.tipo]}
                   </span>
                   <strong>{equipment.nome}</strong>
+                  {equipment.catalogKey && (
+                    <span className={`spell-origin ${equipment.editada ? 'spell-origin--edited' : ''}`}>
+                      {equipment.editada ? 'Editada' : 'SRD 5.1'}
+                    </span>
+                  )}
                   {details.length > 0 && <span className="equipment-details">{details.join(' · ')}</span>}
                 </span>
+                {equipment.catalogKey && equipment.editada && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost spell-action"
+                    onClick={() => void restoreEquipment(i)}
+                    disabled={restoringEquipment === i}
+                  >
+                    {restoringEquipment === i ? 'Restaurando…' : 'Restaurar original'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn-remove"
@@ -1250,6 +1439,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       ) : (
         <p className="muted-hint">Nenhuma arma ou armadura na ficha.</p>
       )}
+      {equipmentError && <p className="text-list-warning">{equipmentError}</p>}
 
       <div className="add-spell card-inner add-equipment">
         <h4>
@@ -1263,25 +1453,29 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
               role="radio"
               aria-checked={newEquipment.tipo === type}
               className={`btn btn-ghost choice-toggle-option ${newEquipment.tipo === type ? 'choice-toggle-option--active' : ''}`}
-              onClick={() => changeNewEquipment({ tipo: type })}
+              onClick={() => changeNewEquipmentType(type)}
             >
               {EQUIPMENT_TYPE_LABEL[type]}
             </button>
           ))}
         </div>
-        <div className="field">
-          <label htmlFor="equipment-name">Nome</label>
-          <input
-            id="equipment-name"
-            type="text"
-            maxLength={MAX_EQUIPMENT_NAME_LENGTH}
-            value={newEquipment.nome}
-            onChange={(e) => changeNewEquipment({ nome: e.target.value })}
-            onKeyDown={addEquipmentOnEnter}
-            placeholder={newEquipmentIsWeapon ? 'ex: Espada longa' : 'ex: Cota de malha'}
-            disabled={equipamentos.length >= MAX_EQUIPMENT}
-          />
-        </div>
+        <EquipmentNameField
+          id="equipment-name"
+          category={newEquipment.tipo}
+          emptyMessage={`Nenhuma ${newEquipmentIsWeapon ? 'arma' : 'armadura'} do catálogo com esse nome. Você pode cadastrar uma personalizada.`}
+          value={newEquipment.nome}
+          maxLength={MAX_EQUIPMENT_NAME_LENGTH}
+          placeholder={newEquipmentIsWeapon ? 'ex: Espada longa' : 'ex: Cota de malha'}
+          disabled={equipamentos.length >= MAX_EQUIPMENT}
+          onChange={(nome) => changeNewEquipment({ nome })}
+          onChoose={chooseCatalogEquipment}
+          onSubmit={addEquipment}
+        />
+        {newEquipment.catalogKey && (
+          <p className="muted-hint">
+            Preenchido pelo SRD 5.1.{newEquipment.editada ? ' Você alterou algum campo, então vai aparecer como editada.' : ''}
+          </p>
+        )}
         {newEquipmentIsWeapon ? (
           <div className="row">
             <div className="field">
@@ -1298,10 +1492,24 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
                 placeholder="ex: 1d8"
               />
             </div>
+            <div className="field">
+              <label htmlFor="equipment-damage-type">Tipo de dano</label>
+              <input
+                id="equipment-damage-type"
+                type="text"
+                maxLength={MAX_EQUIPMENT_DAMAGE_TYPE_LENGTH}
+                value={newEquipment.tipoDano ?? ''}
+                onChange={(e) => changeNewEquipment({ tipoDano: e.target.value })}
+                onKeyDown={addEquipmentOnEnter}
+                placeholder="ex: Cortante"
+              />
+            </div>
             <Select
               label="Atributo base"
               value={newEquipment.atributo ?? ''}
-              onChange={(atributo) => changeNewEquipment({ atributo: atributo === '' ? null : atributo })}
+              onChange={(atributo) =>
+                setNewEquipment((current) => ({ ...current, atributo: atributo === '' ? null : atributo }))
+              }
               options={[
                 { value: '', label: 'Nenhum' },
                 ...ATTRIBUTE_KEYS.map((key) => ({ value: key, label: ATTRIBUTE_LABEL[key] })),
@@ -1334,6 +1542,27 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
             placeholder={newEquipmentIsWeapon ? 'ex: Versátil, acuidade' : 'ex: Pesada, desvantagem em Furtividade'}
           />
         </div>
+        <div className="field">
+          <label htmlFor="equipment-weight">Peso (kg)</label>
+          <NumberInput
+            id="equipment-weight"
+            min={0}
+            max={MAX_EQUIPMENT_WEIGHT_KG}
+            step={0.5}
+            inputMode="decimal"
+            value={newEquipment.pesoKg ?? undefined}
+            onChange={(pesoKg) => changeNewEquipment({ pesoKg })}
+            onClear={() => changeNewEquipment({ pesoKg: null })}
+            onKeyDown={addEquipmentOnEnter}
+            aria-invalid={newEquipmentWeightInvalid}
+            aria-describedby={newEquipmentWeightInvalid ? 'equipment-weight-error' : undefined}
+          />
+        </div>
+        {newEquipmentWeightInvalid && (
+          <p id="equipment-weight-error" className="form-error">
+            O peso deve ficar entre 0 e {MAX_EQUIPMENT_WEIGHT_KG} kg.
+          </p>
+        )}
         {newEquipmentDamageInvalid && (
           <p id="equipment-damage-error" className="form-error">
             Use um dado como 1d8 ou 2d6.
@@ -1356,40 +1585,126 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       <h3 className="section-title">Itens</h3>
       {items.length > 0 ? (
         <ul className="items-list">
-          {items.map((item, i) => (
-            <li key={`${item}-${i}`} className="item-row">
-              <span>
-                {item}
-                {(form.itensDoPacote ?? []).includes(item) && <span className="item-from-pack">do pacote</span>}
-              </span>
-              <button type="button" className="btn-remove" onClick={() => removeItem(i)} aria-label={`Remover ${item}`}>
-                ✕
-              </button>
-            </li>
-          ))}
+          {items.map((item, i) => {
+            const totalWeight = itemTotalWeight(item);
+            return (
+              <li key={`${item.nome}-${i}`} className="item-row sheet-item-row">
+                <span className="equipment-summary">
+                  <strong>{item.nome}</strong>
+                  {item.catalogKey && (
+                    <span className={`spell-origin ${item.editado ? 'spell-origin--edited' : ''}`}>
+                      {item.editado ? 'Editado' : 'SRD 5.1'}
+                    </span>
+                  )}
+                  {fromPack(item) && <span className="item-from-pack">do pacote</span>}
+                  {totalWeight !== null && (
+                    <span className="equipment-details">
+                      {item.quantidade > 1
+                        ? `${formatWeight(totalWeight)} (${formatWeight(item.pesoKg ?? 0)} cada)`
+                        : formatWeight(totalWeight)}
+                    </span>
+                  )}
+                </span>
+                <div className="sheet-item-quantity">
+                  <NumberInput
+                    id={`item-quantity-${i}`}
+                    aria-label={`Quantidade de ${item.nome}`}
+                    min={1}
+                    max={MAX_ITEM_QUANTITY}
+                    value={item.quantidade}
+                    onChange={(quantidade) => changeItemQuantity(i, quantidade)}
+                  />
+                </div>
+                {item.catalogKey && item.editado && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost spell-action"
+                    onClick={() => void restoreItem(i)}
+                    disabled={restoringItem === i}
+                  >
+                    {restoringItem === i ? 'Restaurando…' : 'Restaurar original'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-remove"
+                  onClick={() => removeItem(i)}
+                  aria-label={`Remover ${item.nome}`}
+                >
+                  ✕
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="muted-hint">Nenhum item na ficha.</p>
       )}
-      <div className="row add-item">
-        <div className="field grow">
-          <label htmlFor="new-item">Novo item ({items.length}/{MAX_ITEMS})</label>
-          <input
-            id="new-item"
-            type="text"
-            maxLength={MAX_ITEM_LENGTH}
-            value={newItem}
-            onChange={(e) => setNewItem(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                addItem();
-              }
-            }}
-            placeholder="ex: Poção de cura"
-            disabled={items.length >= MAX_ITEMS}
-          />
+      {itemError && <p className="text-list-warning">{itemError}</p>}
+
+      <div className="add-spell card-inner add-equipment">
+        <h4>
+          Adicionar item ({items.length}/{MAX_ITEMS})
+        </h4>
+        <EquipmentNameField
+          id="new-item"
+          value={newItem.nome}
+          maxLength={MAX_ITEM_LENGTH}
+          placeholder="ex: Corda de cânhamo"
+          disabled={items.length >= MAX_ITEMS}
+          emptyMessage="Nenhum item do catálogo com esse nome. Você pode cadastrar um personalizado."
+          onChange={(nome) => changeNewItem({ nome })}
+          onChoose={chooseCatalogItem}
+          onSubmit={addItem}
+        />
+        {newItem.catalogKey && (
+          <p className="muted-hint">
+            Preenchido pelo SRD 5.1.{newItem.editado ? ' Você alterou o nome ou o peso, então vai aparecer como editado.' : ''}
+          </p>
+        )}
+        <div className="row">
+          <div className="field">
+            <label htmlFor="new-item-quantity">Quantidade</label>
+            <NumberInput
+              id="new-item-quantity"
+              min={1}
+              max={MAX_ITEM_QUANTITY}
+              value={newItem.quantidade}
+              onChange={(quantidade) => setNewItem((current) => ({ ...current, quantidade }))}
+              onKeyDown={addItemOnEnter}
+              aria-invalid={newItemQuantityInvalid}
+              aria-describedby={newItemQuantityInvalid ? 'new-item-quantity-error' : undefined}
+              disabled={items.length >= MAX_ITEMS}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="new-item-weight">Peso por unidade (kg)</label>
+            <NumberInput
+              id="new-item-weight"
+              min={0}
+              max={MAX_EQUIPMENT_WEIGHT_KG}
+              step={0.5}
+              inputMode="decimal"
+              value={newItem.pesoKg ?? undefined}
+              onChange={(pesoKg) => changeNewItem({ pesoKg })}
+              onClear={() => changeNewItem({ pesoKg: null })}
+              onKeyDown={addItemOnEnter}
+              aria-invalid={newItemWeightInvalid}
+              aria-describedby={newItemWeightInvalid ? 'new-item-weight-error' : undefined}
+              disabled={items.length >= MAX_ITEMS}
+            />
+          </div>
         </div>
+        {newItemQuantityInvalid && (
+          <p id="new-item-quantity-error" className="form-error">
+            A quantidade deve ficar entre 1 e {MAX_ITEM_QUANTITY}.
+          </p>
+        )}
+        {newItemWeightInvalid && (
+          <p id="new-item-weight-error" className="form-error">
+            O peso deve ficar entre 0 e {MAX_EQUIPMENT_WEIGHT_KG} kg.
+          </p>
+        )}
         <button type="button" className="btn btn-ghost" onClick={addItem} disabled={!canAddItem}>
           + Adicionar item
         </button>
@@ -1624,8 +1939,182 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     </>
   );
 
-  const renderTab = () => {
-    const status = tabStatus[tab];
+  const appearance = form.aparencia ?? EMPTY_APPEARANCE;
+  const setAppearance = (changes: Partial<Appearance>) =>
+    setField('aparencia', { ...(form.aparencia ?? EMPTY_APPEARANCE), ...changes });
+  const heightInvalid = appearance.alturaM !== null && !(appearance.alturaM > 0 && appearance.alturaM <= MAX_HEIGHT_M);
+  const bodyWeightInvalid =
+    appearance.pesoKg !== null && !(appearance.pesoKg > 0 && appearance.pesoKg <= MAX_CHARACTER_WEIGHT_KG);
+
+  const renderAparencia = () => {
+    const liveLoad = tabStatus.atributos === 'loaded' && tabStatus.equipamento === 'loaded';
+    const load = liveLoad || !form.carga ? carriedLoad(form) : form.carga;
+    const usage = load.capacidadeKg > 0 ? Math.min(100, (load.totalKg / load.capacidadeKg) * 100) : 100;
+    const overPushLimit = load.totalKg > load.limiteParaEmpurrarKg;
+    return (
+      <>
+        <h3 className="section-title">Foto (opcional)</h3>
+        {id ? (
+          <CharacterPhoto name={form.name} load={loadPhoto} onSave={savePhoto} onRemove={removePhoto} />
+        ) : (
+          <CharacterPhoto
+            name={form.name}
+            load={loadPendingPhoto}
+            onSave={keepPendingPhoto}
+            onRemove={discardPendingPhoto}
+            hint="A foto é reduzida para até 512 px e salva junto com a ficha."
+          />
+        )}
+        <h3 className="section-title">Descrição física</h3>
+        <div className="row">
+          <div className="field">
+            <label htmlFor="appearance-age">Idade</label>
+            <input
+              id="appearance-age"
+              type="text"
+              maxLength={MAX_AGE_LENGTH}
+              value={appearance.idade}
+              onChange={(e) => setAppearance({ idade: e.target.value })}
+              placeholder="ex: 27 anos"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="appearance-height">Altura (m)</label>
+            <NumberInput
+              id="appearance-height"
+              min={0}
+              max={MAX_HEIGHT_M}
+              step={0.01}
+              inputMode="decimal"
+              placeholder="ex: 1,75"
+              value={appearance.alturaM ?? undefined}
+              onChange={(alturaM) => setAppearance({ alturaM })}
+              onClear={() => setAppearance({ alturaM: null })}
+              aria-invalid={heightInvalid}
+              aria-describedby={heightInvalid ? 'appearance-height-error' : undefined}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="appearance-weight">Peso (kg)</label>
+            <NumberInput
+              id="appearance-weight"
+              min={0}
+              max={MAX_CHARACTER_WEIGHT_KG}
+              step={0.5}
+              inputMode="decimal"
+              placeholder="ex: 70"
+              value={appearance.pesoKg ?? undefined}
+              onChange={(pesoKg) => setAppearance({ pesoKg })}
+              onClear={() => setAppearance({ pesoKg: null })}
+              aria-invalid={bodyWeightInvalid}
+              aria-describedby={bodyWeightInvalid ? 'appearance-weight-error' : undefined}
+            />
+          </div>
+        </div>
+        {heightInvalid && (
+          <p id="appearance-height-error" className="form-error">
+            A altura deve ser maior que zero e no máximo {MAX_HEIGHT_M.toLocaleString('pt-BR')} m.
+          </p>
+        )}
+        {bodyWeightInvalid && (
+          <p id="appearance-weight-error" className="form-error">
+            O peso deve ser maior que zero e no máximo {MAX_CHARACTER_WEIGHT_KG.toLocaleString('pt-BR')} kg.
+          </p>
+        )}
+        <div className="row">
+          {APPEARANCE_TRAITS.map(({ key, label, placeholder }) => (
+            <div key={key} className="field">
+              <label htmlFor={`appearance-${key}`}>{label}</label>
+              <input
+                id={`appearance-${key}`}
+                type="text"
+                maxLength={MAX_APPEARANCE_TRAIT_LENGTH}
+                value={appearance[key]}
+                onChange={(e) => setAppearance({ [key]: e.target.value })}
+                placeholder={placeholder}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="field">
+          <label htmlFor="appearance-description">Aparência</label>
+          <textarea
+            id="appearance-description"
+            rows={4}
+            maxLength={MAX_APPEARANCE_DESCRIPTION_LENGTH}
+            value={appearance.descricao}
+            onChange={(e) => setAppearance({ descricao: e.target.value })}
+            placeholder="Marcas, cicatrizes, tatuagens, roupas, postura, voz..."
+          />
+          <span className="muted">
+            {appearance.descricao.length}/{MAX_APPEARANCE_DESCRIPTION_LENGTH}
+          </span>
+        </div>
+
+        <h3 className="section-title">Carga</h3>
+        <ul className="load-summary">
+          <li>
+            <span>Armas e armaduras</span>
+            <strong>{formatWeight(load.equipamentosKg)}</strong>
+          </li>
+          <li>
+            <span>Itens</span>
+            <strong>{formatWeight(load.itensKg)}</strong>
+          </li>
+          <li>
+            <span>Moedas (50 moedas pesam 0,5 kg)</span>
+            <strong>{formatWeight(load.moedasKg)}</strong>
+          </li>
+          <li className="load-summary-total">
+            <span>Total carregado</span>
+            <strong>{formatWeight(load.totalKg)}</strong>
+          </li>
+          <li>
+            <span>Capacidade de carga (Força {form.attributes.forca} × 7,5 kg)</span>
+            <strong>{formatWeight(load.capacidadeKg)}</strong>
+          </li>
+          {appearance.pesoKg !== null && !bodyWeightInvalid && (
+            <li>
+              <span>Personagem com tudo o que carrega</span>
+              <strong>{formatWeight(Math.round((appearance.pesoKg + load.totalKg) * 100) / 100)}</strong>
+            </li>
+          )}
+        </ul>
+        <div
+          className={`load-meter ${load.acimaDaCapacidade ? 'load-meter--over' : ''}`}
+          role="meter"
+          aria-label="Carga em relação à capacidade"
+          aria-valuemin={0}
+          aria-valuemax={load.capacidadeKg}
+          aria-valuenow={load.totalKg}
+        >
+          <span style={{ width: `${usage}%` }} />
+        </div>
+        {load.acimaDaCapacidade ? (
+          <p className="text-list-warning" role="status">
+            {overPushLimit
+              ? `A carga passou também do limite para empurrar, arrastar ou erguer (${formatWeight(load.limiteParaEmpurrarKg)}).`
+              : `A carga passou da capacidade. Até ${formatWeight(load.limiteParaEmpurrarKg)} o personagem ainda consegue empurrar, arrastar ou erguer, mas com deslocamento de no máximo 1,5 m.`}
+          </p>
+        ) : (
+          <p className="muted-hint">
+            Dentro da capacidade. O personagem consegue empurrar, arrastar ou erguer até{' '}
+            {formatWeight(load.limiteParaEmpurrarKg)}.
+          </p>
+        )}
+        {load.semPeso > 0 && (
+          <p className="muted-hint">
+            {load.semPeso === 1
+              ? '1 arma, armadura ou item está sem peso e não entra na conta.'
+              : `${load.semPeso} armas, armaduras ou itens estão sem peso e não entram na conta.`}{' '}
+            Informe o peso na aba Equipamento.
+          </p>
+        )}
+      </>
+    );
+  };
+
+  const renderTab = () => {    const status = tabStatus[tab];
     if (status === 'error') {
       return (
         <LoadError
@@ -1651,6 +2140,8 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
         return renderMagias();
       case 'rolagens':
         return renderRolagens();
+      case 'aparencia':
+        return renderAparencia();
     }
   };
 

@@ -26,19 +26,41 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AutenticacaoIT extends IntegracaoTest {
 
     @Test
-    void deveCadastrarEEntrarDevolvendoTokenEPapel() throws Exception {
+    void deveCadastrarComoJogadorEEntrarDevolvendoTokenEPapel() throws Exception {
         String username = nomeUnico("aria");
         postComo(null, "/api/users/register", Map.of(
-                "username", username, "email", username + "@arcana.test",
-                "password", "senha-secreta", "papel", "MESTRE"))
+                "username", username, "email", username + "@arcana.test", "password", "senha-secreta"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value(username))
+                .andExpect(jsonPath("$.papel").value("JOGADOR"))
                 .andExpect(jsonPath("$.password").doesNotExist());
 
         postComo(null, "/api/users/login", Map.of("username", username, "password", "senha-secreta"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.papel").value("JOGADOR"))
+                .andExpect(jsonPath("$.token").isNotEmpty());
+    }
+
+    @Test
+    void deveTrocarOPapelAtivoDaPropriaContaEEntrarComOUltimoPapel() throws Exception {
+        Conta conta = registrar("JOGADOR");
+
+        putComo(conta.token(), "/api/users/papel-ativo", Map.of("papel", "MESTRE"))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.papel").value("MESTRE"))
                 .andExpect(jsonPath("$.token").isNotEmpty());
+        criarMesa(conta);
+        postComo(null, "/api/users/login", Map.of("username", conta.username(), "password", "senha-secreta"))
+                .andExpect(jsonPath("$.papel").value("MESTRE"));
+
+        putComo(conta.token(), "/api/users/papel-ativo", Map.of("papel", "JOGADOR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.papel").value("JOGADOR"));
+        postComo(conta.token(), "/api/tables", Map.of("name", nomeUnico("mesa"), "description", "teste"))
+                .andExpect(status().isForbidden());
+
+        putComo(conta.token(), "/api/users/papel-ativo", Map.of("papel", "REI")).andExpect(status().isBadRequest());
+        putComo(null, "/api/users/papel-ativo", Map.of("papel", "MESTRE")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -56,14 +78,14 @@ class AutenticacaoIT extends IntegracaoTest {
 
         postComo(null, "/api/users/register", Map.of(
                 "username", conta.username(), "email", "outro@arcana.test",
-                "password", "senha-secreta", "papel", "JOGADOR"))
+                "password", "senha-secreta"))
                 .andExpect(status().isConflict());
     }
 
     @Test
     void deveRecusarCadastroInvalidoListandoMensagensEmPortugues() throws Exception {
         postComo(null, "/api/users/register", Map.of(
-                "username", "", "email", "nao-e-email", "password", "123", "papel", "JOGADOR"))
+                "username", "", "email", "nao-e-email", "password", "123"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Dados inválidos."))
                 .andExpect(jsonPath("$.details", hasItem("Email inválido. Use o formato nome@dominio.com")))
@@ -193,26 +215,21 @@ class AutenticacaoIT extends IntegracaoTest {
         postComo(null, "/api/users/register", Map.of(
                 "username", nomeUnico("outro"),
                 "email", existente.username() + "@arcana.test",
-                "password", "senha-secreta",
-                "papel", "JOGADOR"))
+                "password", "senha-secreta"))
                 .andExpect(status().isConflict());
     }
 
     @Test
-    void devePermitirUmaContaDeMestreEUmaDeJogadorPorEmailAteUmaSerExcluida() throws Exception {
+    void deveAceitarUmaUnicaContaPorEmailAteElaSerExcluida() throws Exception {
         String email = nomeUnico("dono") + "@arcana.test";
         Map<String, String> jogador = Map.of("username", nomeUnico("jogador"), "email", email,
-                "password", "senha-secreta", "papel", "JOGADOR");
+                "password", "senha-secreta");
 
         postComo(null, "/api/users/register", jogador).andExpect(status().isCreated());
         postComo(null, "/api/users/register", Map.of("username", nomeUnico("mestre"), "email", email.toUpperCase(),
-                "password", "senha-secreta", "papel", "MESTRE"))
-                .andExpect(status().isCreated());
-        postComo(null, "/api/users/register", Map.of("username", nomeUnico("segundo"), "email", email,
-                "password", "senha-secreta", "papel", "JOGADOR"))
+                "password", "senha-secreta"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value(
-                        "Este email já tem uma conta de jogador. Cada email pode ter uma conta de mestre e uma de jogador."));
+                .andExpect(jsonPath("$.message").value("Este email já está em uso por outra conta."));
 
         JsonNode login = corpo(postComo(null, "/api/users/login", Map.of(
                 "username", jogador.get("username"), "password", "senha-secreta")).andExpect(status().isOk()));
@@ -220,7 +237,7 @@ class AutenticacaoIT extends IntegracaoTest {
                 .andExpect(status().isNoContent());
 
         postComo(null, "/api/users/register", Map.of("username", nomeUnico("novo"), "email", email,
-                "password", "senha-secreta", "papel", "JOGADOR"))
+                "password", "senha-secreta"))
                 .andExpect(status().isCreated());
     }
 
@@ -230,7 +247,7 @@ class AutenticacaoIT extends IntegracaoTest {
 
         postComo(null, "/api/users/register", Map.of(
                 "username", conta.username().toUpperCase(), "email", nomeUnico("x") + "@arcana.test",
-                "password", "senha-secreta", "papel", "MESTRE"))
+                "password", "senha-secreta"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(
                         "O usuário \"" + conta.username().toUpperCase() + "\" já existe. Escolha outro nome."));
@@ -267,7 +284,7 @@ class AutenticacaoIT extends IntegracaoTest {
                 largada.await();
                 return postComo(null, "/api/users/register", Map.of(
                         "username", username, "email", "corrida" + indice + "_" + username + "@arcana.test",
-                        "password", "senha-secreta", "papel", "JOGADOR"))
+                        "password", "senha-secreta"))
                         .andReturn().getResponse().getStatus();
             };
             resultados.add(executor.submit(cadastro));
@@ -291,7 +308,7 @@ class AutenticacaoIT extends IntegracaoTest {
     void deveRecusarSenhaMaiorQueOLimiteDoBcrypt() throws Exception {
         postComo(null, "/api/users/register", Map.of(
                 "username", nomeUnico("longa"), "email", nomeUnico("longa") + "@arcana.test",
-                "password", "x".repeat(73), "papel", "JOGADOR"))
+                "password", "x".repeat(73)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.details", hasItem("Senha deve ter entre 6 e 72 caracteres")));
     }

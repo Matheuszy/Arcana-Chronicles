@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Character, KIND_LABEL } from '../../types/character';
 import { characterService } from '../../services/characterService';
 import { RollRequest } from '../../types/chat';
@@ -41,6 +41,10 @@ export default function PrivateSheetsPanel({
   const [openId, setOpenId] = useState<string | null>(null);
   const [linkBusyId, setLinkBusyId] = useState<string | null>(null);
   const openCharacter = characters.find((c) => String(c.id) === openId);
+  const loadOpenPhoto = useCallback(
+    () => (openId ? characterService.photo(openId) : Promise.resolve(null)),
+    [openId],
+  );
 
   const toggleLink = async (characterId: string, linked: boolean) => {
     if (!npcLinks) return;
@@ -121,6 +125,7 @@ export default function PrivateSheetsPanel({
           rollDisabledReason={rollDisabledReason}
           onCharacterUpdated={onCharacterUpdated}
           loadRollHistory={() => characterService.rollHistory(String(openCharacter.id))}
+          loadPhoto={loadOpenPhoto}
         />}
     </div>
   );

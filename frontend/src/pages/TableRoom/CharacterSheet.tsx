@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Modal from '../../components/ui/Modal';
 import SwipeTabs from '../../components/ui/SwipeTabs';
+import CharacterPhoto from '../../components/sheet/CharacterPhoto';
 import {
   ATTRIBUTE_KEYS,
   ATTRIBUTE_LABEL,
@@ -9,6 +10,10 @@ import {
   DEATH_SAVE_MARKS,
   DEFAULT_HIT_DIE,
   equipmentPackName,
+  carriedLoad,
+  EMPTY_APPEARANCE,
+  itemLabel,
+  itemTotalWeight,
   totalArmorClass,
   SheetRoll,
   SHEET_TAB_LABEL,
@@ -25,6 +30,7 @@ import {
   attributeRollModifier,
   formatClasses,
   formatModifier,
+  formatWeight,
   passivePerception,
   remainingSpellSlots,
   skillRollModifier,
@@ -57,6 +63,7 @@ interface CharacterSheetProps {
   rollDisabledReason?: string | null;
   onCharacterUpdated?: (character: Character) => void;
   loadRollHistory?: () => Promise<SheetRoll[]>;
+  loadPhoto?: () => Promise<Blob | null>;
 }
 
 export default function CharacterSheet({
@@ -68,6 +75,7 @@ export default function CharacterSheet({
   rollDisabledReason = null,
   onCharacterUpdated,
   loadRollHistory,
+  loadPhoto,
 }: CharacterSheetProps) {
   const [lastRollId, setLastRollId] = useState<string | null>(null);
   const [tab, setTab] = useState<SheetTab>('atributos');
@@ -81,6 +89,16 @@ export default function CharacterSheet({
   const savingThrows = character.savingThrows ?? {};
   const skills = character.skills ?? {};
   const items = character.items ?? [];
+  const appearance = character.aparencia ?? EMPTY_APPEARANCE;
+  const load = character.carga ?? carriedLoad(character);
+  const appearanceFacts = [
+    { label: 'Idade', value: appearance.idade },
+    { label: 'Altura', value: appearance.alturaM != null ? `${appearance.alturaM.toLocaleString('pt-BR')} m` : '' },
+    { label: 'Peso', value: appearance.pesoKg != null ? formatWeight(appearance.pesoKg) : '' },
+    { label: 'Olhos', value: appearance.olhos },
+    { label: 'Pele', value: appearance.pele },
+    { label: 'Cabelo', value: appearance.cabelo },
+  ].filter(({ value }) => Boolean(value));
   const equipment = character.equipamentos ?? [];
   const weapons = equipment.filter((entry) => entry.tipo === 'ARMA');
   const armors = equipment.filter((entry) => entry.tipo === 'ARMADURA');
@@ -276,6 +294,7 @@ export default function CharacterSheet({
                         <div className="paper-equipment-head">
                           <strong>{armor.nome}</strong>
                           {armor.classeArmadura != null && <span className="paper-tag">CA {armor.classeArmadura}</span>}
+                          {armor.pesoKg != null && <span className="paper-tag">{formatWeight(armor.pesoKg)}</span>}
                         </div>
                         {armor.propriedades && <p className="paper-equipment-props">{armor.propriedades}</p>}
                       </li>
@@ -306,9 +325,15 @@ export default function CharacterSheet({
                 )}
                 {items.length > 0 ? (
                   <ul className="paper-items">
-                    {items.map((item, index) => (
-                      <li key={`${item}-${index}`}>{item}</li>
-                    ))}
+                    {items.map((item, index) => {
+                      const weight = itemTotalWeight(item);
+                      return (
+                        <li key={`${item.nome}-${index}`}>
+                          {itemLabel(item)}
+                          {weight !== null && <span className="paper-item-weight"> · {formatWeight(weight)}</span>}
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <p className="paper-text paper-empty">Nenhum item na ficha.</p>
@@ -449,12 +474,55 @@ export default function CharacterSheet({
                   {loadRollHistory && (
                     <section className="paper-inventory-block" aria-labelledby="sheet-roll-history">
                       <h4 id="sheet-roll-history">Histórico de rolagens</h4>
-                      <SheetRollHistory load={loadRollHistory} refreshKey={`${character.id}-${lastRollId ?? ""}`} />
+                      <SheetRollHistory load={loadRollHistory} refreshKey={`${character.id}-${lastRollId ?? ""}`} headingLevel={5} />
                     </section>
                   )}
                 </div>
             </>
 
+          )}
+          {tab === 'aparencia' && (
+            <>
+              <h3 className="paper-title">Aparência</h3>
+              {loadPhoto && <CharacterPhoto name={character.name} load={loadPhoto} variant="paper" />}
+              {appearanceFacts.length > 0 ? (
+                <dl className="paper-appearance">
+                  {appearanceFacts.map(({ label, value }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                !appearance.descricao && <p className="paper-text paper-empty">Nenhuma descrição física registrada.</p>
+              )}
+              {appearance.descricao && <p className="paper-text">{appearance.descricao}</p>}
+
+              <h3 className="paper-title">Carga</h3>
+              <p className="paper-text">
+                <strong>{formatWeight(load.totalKg)}</strong> de {formatWeight(load.capacidadeKg)} (Força{' '}
+                {character.attributes.forca} × 7,5 kg)
+              </p>
+              <p className="paper-text paper-hint">
+                Armas e armaduras {formatWeight(load.equipamentosKg)} · Itens {formatWeight(load.itensKg)} · Moedas{' '}
+                {formatWeight(load.moedasKg)}
+                {appearance.pesoKg != null &&
+                  ` · Com o personagem: ${formatWeight(Math.round((appearance.pesoKg + load.totalKg) * 100) / 100)}`}
+              </p>
+              {load.acimaDaCapacidade && (
+                <p className="paper-text paper-warning" role="status">
+                  Acima da capacidade de carga. Empurrar, arrastar ou erguer vai até{' '}
+                  {formatWeight(load.limiteParaEmpurrarKg)}, com deslocamento de no máximo 1,5 m.
+                </p>
+              )}
+              {load.semPeso > 0 && (
+                <p className="paper-text paper-hint">
+                  {load.semPeso === 1 ? '1 entrada sem peso não entra' : `${load.semPeso} entradas sem peso não entram`} na
+                  conta.
+                </p>
+              )}
+            </>
           )}
         </SwipeTabs>
       </article>

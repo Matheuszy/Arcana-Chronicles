@@ -110,6 +110,12 @@ public class GerenciadorMesasAtivas implements SessoesAtivasDeMesa {
         return Optional.ofNullable(encerrada[0]);
     }
 
+    public List<MesaAtiva> renomearUsuario(Long userId, String novoNome) {
+        return mesas.values().stream()
+                .filter(mesa -> mesa.renomearUsuario(userId, novoNome))
+                .toList();
+    }
+
     public Optional<MesaAtiva> buscar(Long mesaId) {
         return Optional.ofNullable(mesas.get(mesaId));
     }

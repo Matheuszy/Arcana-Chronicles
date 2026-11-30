@@ -63,6 +63,17 @@
   color: var(--arcane-bright);
 }
 .who-role.master { border-color: var(--ember); color: var(--ember-bright); }
+.who-role-switch {
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  min-height: 2rem;
+  transition: background 0.15s;
+}
+.who-role-switch:hover { background: rgba(91, 75, 158, 0.15); }
+.who-role-switch.master:hover { background: rgba(201, 150, 47, 0.12); }
+.who-role-switch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.who-role-switch:disabled { opacity: 0.6; cursor: wait; }
 .who-name { color: var(--parchment-dim); }
 
 .who-logout {

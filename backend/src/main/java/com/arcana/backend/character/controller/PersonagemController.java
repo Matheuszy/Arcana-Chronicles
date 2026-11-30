@@ -3,6 +3,7 @@ package com.arcana.backend.character.controller;
 import com.arcana.backend.character.AcrescimoDeMoedasRequestDto;
 import com.arcana.backend.character.AplicarPacoteRequestDto;
 import com.arcana.backend.character.CaAdicionalRequestDto;
+import com.arcana.backend.character.FotoDoPersonagemDto;
 import com.arcana.backend.character.GastoDeDadosDeVidaRequestDto;
 import com.arcana.backend.character.PersonagemRequestDto;
 import com.arcana.backend.character.PersonagemResponseDto;
@@ -11,6 +12,8 @@ import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.character.RolagemDeMoedasRequestDto;
 import com.arcana.backend.character.RolagemDeVidaRequestDto;
 import com.arcana.backend.character.model.TipoJogador;
+import com.arcana.backend.character.secao.SecaoAparenciaDto;
+import com.arcana.backend.character.secao.SecaoAparenciaRequestDto;
 import com.arcana.backend.character.secao.SecaoAtributosDto;
 import com.arcana.backend.character.secao.SecaoAtributosRequestDto;
 import com.arcana.backend.character.secao.SecaoEquipamentoDto;
@@ -22,6 +25,7 @@ import com.arcana.backend.character.secao.SecaoMagiasRequestDto;
 import com.arcana.backend.character.secao.SecaoPersonagemDto;
 import com.arcana.backend.character.secao.SecaoPersonagemRequestDto;
 import com.arcana.backend.character.secao.SecaoRolagensDto;
+import com.arcana.backend.character.service.FotoDoPersonagemService;
 import com.arcana.backend.character.service.PacoteEquipamentoService;
 import com.arcana.backend.character.service.PersonagemService;
 import com.arcana.backend.character.service.RolagemDeFichaService;
@@ -32,6 +36,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.InputStream;
 import java.util.List;
 
 @RestController
@@ -41,12 +46,15 @@ public class PersonagemController {
     private final PersonagemService personagemService;
     private final RolagemDeFichaService rolagemDeFichaService;
     private final PacoteEquipamentoService pacoteEquipamentoService;
+    private final FotoDoPersonagemService fotoDoPersonagemService;
 
     public PersonagemController(PersonagemService personagemService, RolagemDeFichaService rolagemDeFichaService,
-                                PacoteEquipamentoService pacoteEquipamentoService) {
+                                PacoteEquipamentoService pacoteEquipamentoService,
+                                FotoDoPersonagemService fotoDoPersonagemService) {
         this.personagemService = personagemService;
         this.rolagemDeFichaService = rolagemDeFichaService;
         this.pacoteEquipamentoService = pacoteEquipamentoService;
+        this.fotoDoPersonagemService = fotoDoPersonagemService;
     }
 
     @GetMapping("/{id}/ficha/personagem")
@@ -123,6 +131,38 @@ public class PersonagemController {
     public ResponseEntity<SecaoRolagensDto> buscarSecaoRolagens(
             @PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
         return ResponseEntity.ok(personagemService.buscarSecaoRolagens(id, usuario.getId()));
+    }
+
+    @GetMapping("/{id}/ficha/aparencia")
+    public ResponseEntity<SecaoAparenciaDto> buscarSecaoAparencia(
+            @PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(personagemService.buscarSecaoAparencia(id, usuario.getId()));
+    }
+
+    @PutMapping("/{id}/ficha/aparencia")
+    public ResponseEntity<SecaoAparenciaDto> atualizarSecaoAparencia(
+            @PathVariable Long id,
+            @Valid @RequestBody SecaoAparenciaRequestDto dto,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(personagemService.atualizarSecaoAparencia(id, dto, usuario.getId()));
+    }
+
+    @GetMapping("/{id}/foto")
+    public ResponseEntity<byte[]> buscarFoto(@PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
+        return FotoDoPersonagemDto.comoResposta(fotoDoPersonagemService.buscar(id, usuario.getId()));
+    }
+
+    @PutMapping("/{id}/foto")
+    public ResponseEntity<Void> salvarFoto(
+            @PathVariable Long id, InputStream corpo, @AuthenticationPrincipal Usuario usuario) {
+        fotoDoPersonagemService.salvar(id, usuario.getId(), corpo);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}/foto")
+    public ResponseEntity<Void> removerFoto(@PathVariable Long id, @AuthenticationPrincipal Usuario usuario) {
+        fotoDoPersonagemService.remover(id, usuario.getId());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/moedas")
