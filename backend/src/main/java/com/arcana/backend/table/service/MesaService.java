@@ -30,8 +30,10 @@ import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
+import com.arcana.backend.user.FotoDePerfilAlteradaEvent;
 import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.FotoDePerfilService;
 import com.arcana.backend.user.service.RegrasDePapel;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -43,8 +45,10 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class MesaService {
@@ -58,6 +62,7 @@ public class MesaService {
     private final RolagemDeFichaRepository rolagemDeFichaRepository;
     private final FotoDoPersonagemService fotoDoPersonagemService;
     private final RegrasDePapel regrasDePapel;
+    private final FotoDePerfilService fotoDePerfilService;
 
     public MesaService(MesaRepository mesaRepository,
                        PersonagemRepository personagemRepository,
@@ -67,7 +72,8 @@ public class MesaService {
                        SessoesAtivasDeMesa sessoesAtivas,
                        RolagemDeFichaRepository rolagemDeFichaRepository,
                        FotoDoPersonagemService fotoDoPersonagemService,
-                       RegrasDePapel regrasDePapel) {
+                       RegrasDePapel regrasDePapel,
+                       FotoDePerfilService fotoDePerfilService) {
         this.mesaRepository = mesaRepository;
         this.personagemRepository = personagemRepository;
         this.solicitacaoRepository = solicitacaoRepository;
@@ -77,20 +83,33 @@ public class MesaService {
         this.rolagemDeFichaRepository = rolagemDeFichaRepository;
         this.fotoDoPersonagemService = fotoDoPersonagemService;
         this.regrasDePapel = regrasDePapel;
+        this.fotoDePerfilService = fotoDePerfilService;
+    }
+
+    private MesaResponseDto resposta(Mesa mesa) {
+        return MesaResponseDto.from(mesa, fotoDePerfilService.atualizacoes(idsDosParticipantes(List.of(mesa))));
+    }
+
+    private Set<Long> idsDosParticipantes(List<Mesa> mesas) {
+        return mesas.stream()
+                .flatMap(mesa -> mesa.getParticipants().stream())
+                .map(Participante::getUserId)
+                .collect(Collectors.toSet());
     }
 
     /** Lista todas as mesas (frontend usa GET /api/tables sem filtro) */
     public List<MesaResponseDto> listarTodas() {
-        return mesaRepository.findAll()
-                .stream()
-                .map(MesaResponseDto::from)
+        List<Mesa> mesas = mesaRepository.findAll();
+        Map<Long, LocalDateTime> fotos = fotoDePerfilService.atualizacoes(idsDosParticipantes(mesas));
+        return mesas.stream()
+                .map(mesa -> MesaResponseDto.from(mesa, fotos))
                 .toList();
     }
 
     /** Busca mesa por ID */
     public MesaResponseDto buscarPorId(Long id) {
         Mesa mesa = findOrThrow(id);
-        return MesaResponseDto.from(mesa);
+        return resposta(mesa);
     }
 
     /** Cria uma nova mesa — o mestre entra automaticamente como participante */
@@ -118,7 +137,7 @@ public class MesaService {
             });
         }
 
-        return MesaResponseDto.from(mesaRepository.save(mesa));
+        return resposta(mesaRepository.save(mesa));
     }
 
     @Transactional
@@ -355,7 +374,7 @@ public class MesaService {
         }
 
         participante.setCharacterId(characterId);
-        MesaResponseDto resposta = MesaResponseDto.from(mesaRepository.save(mesa));
+        MesaResponseDto resposta = resposta(mesaRepository.save(mesa));
         eventPublisher.publishEvent(new ParticipantesAlteradosEvent(mesaId));
         return resposta;
     }
@@ -393,7 +412,7 @@ public class MesaService {
 
     private MesaResponseDto removerParticipanteDaMesa(Mesa mesa, Participante participante, boolean removidoPeloMestre) {
         mesa.getParticipants().remove(participante);
-        MesaResponseDto resposta = MesaResponseDto.from(mesaRepository.save(mesa));
+        MesaResponseDto resposta = resposta(mesaRepository.save(mesa));
         eventPublisher.publishEvent(new ParticipanteRemovidoEvent(
                 mesa.getId(), participante.getUserId(), participante.getDisplayName(), removidoPeloMestre));
         return resposta;
@@ -417,11 +436,11 @@ public class MesaService {
         }
 
         if (mesa.getStatus() == novoStatus) {
-            return MesaResponseDto.from(mesa);
+            return resposta(mesa);
         }
 
         mesa.setStatus(novoStatus);
-        MesaResponseDto resposta = MesaResponseDto.from(mesaRepository.save(mesa));
+        MesaResponseDto resposta = resposta(mesaRepository.save(mesa));
         eventPublisher.publishEvent(new MesaStatusAlteradoEvent(mesaId, novoStatus));
         return resposta;
     }
@@ -441,7 +460,7 @@ public class MesaService {
             mesa.getNpcIds().add(npcId);
         }
 
-        return MesaResponseDto.from(mesaRepository.save(mesa));
+        return resposta(mesaRepository.save(mesa));
     }
 
     /** Remove um NPC da mesa — apenas o mestre */
@@ -454,7 +473,7 @@ public class MesaService {
         }
 
         mesa.getNpcIds().remove(npcId);
-        return MesaResponseDto.from(mesaRepository.save(mesa));
+        return resposta(mesaRepository.save(mesa));
     }
 
     @EventListener
@@ -480,6 +499,15 @@ public class MesaService {
                 solicitacaoRepository.findByUserIdAndStatus(usuarioId, StatusSolicitacao.PENDENTE);
         pendentes.forEach(solicitacao -> solicitacao.setDisplayName(evento.novoNome()));
         solicitacaoRepository.saveAll(pendentes);
+    }
+
+    @EventListener
+    @Transactional(readOnly = true)
+    public void aoAlterarFotoDePerfil(FotoDePerfilAlteradaEvent evento) {
+        Set<Long> mesas = new LinkedHashSet<>();
+        mesaRepository.findByMasterId(evento.usuarioId()).forEach(mesa -> mesas.add(mesa.getId()));
+        mesaRepository.findByParticipantsUserId(evento.usuarioId()).forEach(mesa -> mesas.add(mesa.getId()));
+        mesas.forEach(mesaId -> eventPublisher.publishEvent(new ParticipantesAlteradosEvent(mesaId)));
     }
 
     @Transactional

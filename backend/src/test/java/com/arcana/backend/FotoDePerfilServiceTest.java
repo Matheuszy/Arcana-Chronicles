@@ -1,5 +1,6 @@
 package com.arcana.backend;
 
+import com.arcana.backend.user.FotoDePerfilAlteradaEvent;
 import com.arcana.backend.user.model.FotoDePerfil;
 import com.arcana.backend.user.repository.FotoDePerfilRepository;
 import com.arcana.backend.user.service.FotoDePerfilService;
@@ -16,6 +17,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,11 +33,12 @@ class FotoDePerfilServiceTest {
     @Mock
     private FotoDePerfilRepository fotoRepository;
 
+    private final List<Object> eventosPublicados = new ArrayList<>();
     private FotoDePerfilService service;
 
     @BeforeEach
     void setUp() {
-        service = new FotoDePerfilService(fotoRepository, Clock.fixed(AGORA, ZoneOffset.UTC));
+        service = new FotoDePerfilService(fotoRepository, Clock.fixed(AGORA, ZoneOffset.UTC), eventosPublicados::add);
     }
 
     private static byte[] png(int tamanho) {
@@ -55,6 +59,21 @@ class FotoDePerfilServiceTest {
         assertEquals(1L, salva.getValue().getUsuarioId());
         assertEquals("image/png", salva.getValue().getTipo());
         assertEquals(LocalDateTime.of(2026, 11, 30, 12, 0), salva.getValue().getAtualizadaEm());
+        assertEquals(List.of(new FotoDePerfilAlteradaEvent(1L)), eventosPublicados);
+    }
+
+    @Test
+    void deveAvisarQueAFotoMudouAoRemover() {
+        service.remover(1L, 1L);
+
+        verify(fotoRepository).deleteById(1L);
+        assertEquals(List.of(new FotoDePerfilAlteradaEvent(1L)), eventosPublicados);
+    }
+
+    @Test
+    void naoDeveConsultarFotosSemUsuarios() {
+        assertTrue(service.atualizacoes(List.of()).isEmpty());
+        verifyNoInteractions(fotoRepository);
     }
 
     @Test

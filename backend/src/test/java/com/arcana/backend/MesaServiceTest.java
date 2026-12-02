@@ -27,9 +27,12 @@ import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
 import com.arcana.backend.table.service.MesaService;
+import com.arcana.backend.table.MesaResponseDto;
+import com.arcana.backend.user.FotoDePerfilAlteradaEvent;
 import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.user.model.PapelUsuario;
 import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.FotoDePerfilService;
 import com.arcana.backend.user.service.RegrasDePapel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +44,7 @@ import org.springframework.security.access.AccessDeniedException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.time.Clock;
 import java.time.Duration;
@@ -69,6 +73,9 @@ class MesaServiceTest {
     @Mock
     private FotoDoPersonagemService fotoDoPersonagemService;
 
+    @Mock
+    private FotoDePerfilService fotoDePerfilService;
+
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 10, 29, 15, 0);
 
     private final List<Object> eventosPublicados = new ArrayList<>();
@@ -80,7 +87,7 @@ class MesaServiceTest {
         Clock relogio = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         service = new MesaService(mesaRepository, personagemRepository, solicitacaoRepository, relogio,
                 eventosPublicados::add, mesasComSessaoAtiva::contains, rolagemDeFichaRepository,
-                fotoDoPersonagemService, new RegrasDePapel());
+                fotoDoPersonagemService, new RegrasDePapel(), fotoDePerfilService);
     }
 
     private SolicitacaoEntrada solicitacaoRecusadaHa(Duration tempoDesdeARecusa) {
@@ -435,6 +442,34 @@ class MesaServiceTest {
         assertEquals("mithrandir", pendente.getDisplayName());
         assertEquals(List.of(new ParticipantesAlteradosEvent(1L), new ParticipantesAlteradosEvent(2L)),
                 eventosPublicados.stream().filter(ParticipantesAlteradosEvent.class::isInstance).toList());
+    }
+
+    @Test
+    void deveAvisarAsMesasDoUsuarioQuandoAFotoDePerfilMuda() {
+        Mesa mesaDoMestre = mesaAbertaDoMestre(1L);
+        Mesa mesaComoJogador = mesaAbertaDoMestre(5L);
+        mesaComoJogador.setId(2L);
+        when(mesaRepository.findByMasterId(1L)).thenReturn(List.of(mesaDoMestre));
+        when(mesaRepository.findByParticipantsUserId(1L)).thenReturn(List.of(mesaDoMestre, mesaComoJogador));
+
+        service.aoAlterarFotoDePerfil(new FotoDePerfilAlteradaEvent(1L));
+
+        assertEquals(List.of(new ParticipantesAlteradosEvent(1L), new ParticipantesAlteradosEvent(2L)), eventosPublicados);
+    }
+
+    @Test
+    void deveInformarQuandoAFotoDePerfilDeCadaParticipanteMudou() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(1L, "gandalf", "MESTRE", null));
+        mesa.getParticipants().add(new Participante(2L, "frodo", "JOGADOR", 100L));
+        LocalDateTime fotoDoFrodo = LocalDateTime.of(2026, 12, 1, 10, 0);
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+        when(fotoDePerfilService.atualizacoes(Set.of(1L, 2L))).thenReturn(Map.of(2L, fotoDoFrodo));
+
+        MesaResponseDto resposta = service.buscarPorId(1L);
+
+        assertNull(resposta.participants().get(0).fotoAtualizadaEm());
+        assertEquals(fotoDoFrodo, resposta.participants().get(1).fotoAtualizadaEm());
     }
 
     private Mesa mesaAbertaDoMestre(Long masterId) {

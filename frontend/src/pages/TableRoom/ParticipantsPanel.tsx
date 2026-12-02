@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useConfirm } from '../../components/ui/Confirm';
+import ProfileAvatar from '../../components/ui/ProfileAvatar';
 import { tableService } from '../../services/tableService';
 import { Character } from '../../types/character';
 import { GameTable, TableParticipant } from '../../types/table';
@@ -80,7 +81,11 @@ export default function ParticipantsPanel({
                 className={`medallion ${p.role === 'MESTRE' ? 'medallion--master' : ''} ${isOnline(p) ? 'medallion--online' : ''}`}
                 aria-hidden="true"
               >
-                {p.displayName.charAt(0).toUpperCase()}
+                <ProfileAvatar
+                  userId={Number(p.userId)}
+                  name={p.displayName}
+                  photoUpdatedAt={p.fotoAtualizadaEm ?? null}
+                />
               </span>
               <span className="medallion-text">
                 <span className="medallion-name">{p.displayName}</span>

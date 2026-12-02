@@ -279,9 +279,10 @@ export default function Account() {
 
           <section className="card account-photo" aria-labelledby="accountPhoto">
             <h2 id="accountPhoto">Foto de perfil</h2>
-            <p className="muted">Opcional. Aparece no topo da tela e para os seus amigos.</p>
+            <p className="muted">Opcional. Aparece no topo da tela, nas mesas e para os seus amigos.</p>
             <CharacterPhoto
               name="seu perfil"
+              hint={null}
               load={loadProfilePhoto}
               onSave={saveProfilePhoto}
               onRemove={removeProfilePhoto}
