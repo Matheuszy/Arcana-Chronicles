@@ -12,6 +12,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ChatIT extends IntegracaoTest {
@@ -94,6 +95,31 @@ class ChatIT extends IntegracaoTest {
                 .get("participants").toString();
         assertTrue(participantes.contains(novoNome));
         assertTrue(!participantes.contains("\"" + nomeAntigo + "\""));
+    }
+
+    @Test
+    void deveAvisarASalaQuandoUmParticipanteTrocaAFotoDePerfilDuranteASessao() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        conectar(mesaId, jogador.conta());
+        byte[] imagem = new byte[1024];
+        byte[] assinatura = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+        System.arraycopy(assinatura, 0, imagem, 0, assinatura.length);
+
+        mockMvc.perform(put("/api/users/" + jogador.conta().id() + "/foto")
+                        .header("Authorization", "Bearer " + jogador.conta().token())
+                        .contentType("image/png")
+                        .content(imagem))
+                .andExpect(status().isNoContent());
+
+        chatDoMestre.aguardar("PARTICIPANTES");
+        JsonNode participantes = corpo(getComo(mestre.token(), "/api/tables/" + mesaId)).get("participants");
+        for (JsonNode participante : participantes) {
+            boolean ehOJogador = participante.get("userId").asLong() == jogador.conta().id();
+            assertEquals(ehOJogador, !participante.get("fotoAtualizadaEm").isNull());
+        }
     }
 
     @Test

@@ -1962,7 +1962,6 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
             load={loadPendingPhoto}
             onSave={keepPendingPhoto}
             onRemove={discardPendingPhoto}
-            hint="A foto é reduzida para até 512 px e salva junto com a ficha."
           />
         )}
         <h3 className="section-title">Descrição física</h3>

@@ -12,6 +12,7 @@ export interface TableParticipant {
   displayName: string;
   characterId?: string;
   role: 'MESTRE' | 'JOGADOR';
+  fotoAtualizadaEm?: string | null;
 }
 
 export type JoinRequestStatus = 'PENDENTE' | 'ACEITA' | 'RECUSADA';
