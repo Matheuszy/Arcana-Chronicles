@@ -5,6 +5,7 @@ import com.arcana.backend.table.model.StatusMesa;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public record MesaResponseDto(
 
@@ -23,17 +24,23 @@ public record MesaResponseDto(
             Long userId,
             String displayName,
             String role,
-            Long characterId
+            Long characterId,
+            LocalDateTime fotoAtualizadaEm
     ) {}
 
     public static MesaResponseDto from(Mesa m) {
+        return from(m, Map.of());
+    }
+
+    public static MesaResponseDto from(Mesa m, Map<Long, LocalDateTime> fotosAtualizadasEm) {
         List<ParticipanteDto> parts = m.getParticipants() == null ? List.of() :
                 m.getParticipants().stream()
                         .map(p -> new ParticipanteDto(
                                 p.getUserId(),
                                 p.getDisplayName(),
                                 p.getRole(),
-                                p.getCharacterId()))
+                                p.getCharacterId(),
+                                fotosAtualizadasEm.get(p.getUserId())))
                         .toList();
 
         return new MesaResponseDto(
