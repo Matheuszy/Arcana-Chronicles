@@ -123,6 +123,21 @@ class ChatIT extends IntegracaoTest {
     }
 
     @Test
+    void deveExigirOPapelCertoParaEntrarNaSalaDaMesa() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+
+        trocarPapel(jogador.conta(), "MESTRE");
+        assertEquals(403, statusDoHandshake(mesaId, jogador.conta().token()));
+        trocarPapel(jogador.conta(), "JOGADOR");
+        assertEquals(101, statusDoHandshake(mesaId, jogador.conta().token()));
+
+        trocarPapel(mestre, "JOGADOR");
+        assertEquals(403, statusDoHandshake(mesaId, mestre.token()));
+    }
+
+    @Test
     void deveRecusarConexaoSemTokenOuComTokenInvalido() throws Exception {
         Conta mestre = registrar("MESTRE");
         Long mesaId = criarMesa(mestre);

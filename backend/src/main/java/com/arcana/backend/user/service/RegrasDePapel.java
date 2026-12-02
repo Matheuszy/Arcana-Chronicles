@@ -23,6 +23,15 @@ public class RegrasDePapel {
         }
     }
 
+    public void exigirPapelParaEntrarNaMesa(Usuario usuario, boolean mestreDaMesa) {
+        if (mestreDaMesa && !ehMestre(usuario)) {
+            throw new RegraDeNegocioException("Você é o mestre desta mesa. Troque para o papel Mestre para entrar.");
+        }
+        if (!mestreDaMesa && !ehJogador(usuario)) {
+            throw new RegraDeNegocioException("Você participa desta mesa como jogador. Troque para o papel Jogador para entrar.");
+        }
+    }
+
     public void exigirReceberConviteDeMesa(Usuario convidado) {
         if (!ehJogador(convidado)) {
             throw new RegraDeNegocioException("Para aceitar este convite, troque para o papel Jogador.");

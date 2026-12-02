@@ -141,8 +141,9 @@ public class MesaService {
     }
 
     @Transactional
-    public AcessoMesaDto validarAcessoAoChat(Long mesaId, Long userId) {
+    public AcessoMesaDto validarAcessoAoChat(Long mesaId, Usuario usuario) {
         Mesa mesa = findOrThrow(mesaId);
+        Long userId = usuario.getId();
 
         if (mesa.getStatus() == StatusMesa.ENCERRADA) {
             throw new RegraDeNegocioException("A mesa está encerrada.");
@@ -152,6 +153,7 @@ public class MesaService {
                 .filter(p -> p.getUserId().equals(userId))
                 .findFirst()
                 .orElseThrow(() -> new AccessDeniedException("Apenas participantes da mesa podem entrar no chat."));
+        regrasDePapel.exigirPapelParaEntrarNaMesa(usuario, userId.equals(mesa.getMasterId()));
 
         return new AcessoMesaDto(
                 mesaId, userId, participante.getDisplayName(), participante.getRole(), mesa.getStatus());

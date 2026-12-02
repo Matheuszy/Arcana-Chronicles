@@ -18,7 +18,7 @@ export function useRoleSwitch() {
   const confirm = useConfirm();
   const [switching, setSwitching] = useState(false);
 
-  const switchTo = async (role: AccountRole) => {
+  const switchTo = async (role: AccountRole, destination = '/mesas') => {
     if (
       hasUnsavedChanges() &&
       !(await confirm({
@@ -36,7 +36,7 @@ export function useRoleSwitch() {
       const session = await accountService.switchRole(role);
       chooseRole(session.papel, session.username, session.id, session.token);
       notify(`Agora você está como ${ROLE_NAME[session.papel]}.`, 'success');
-      navigate('/mesas');
+      navigate(destination);
     } catch (e: unknown) {
       notify(e instanceof Error ? e.message : 'Não foi possível trocar de papel.', 'danger');
     } finally {

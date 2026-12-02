@@ -58,7 +58,7 @@ public class AutenticacaoHandshakeInterceptor implements HandshakeInterceptor {
 
         Long userId = usuario.get().getId();
         try {
-            AcessoMesaDto acesso = mesaService.validarAcessoAoChat(mesaId.get(), userId);
+            AcessoMesaDto acesso = mesaService.validarAcessoAoChat(mesaId.get(), usuario.get());
             attributes.put(ATRIBUTO_ACESSO, acesso);
             return true;
         } catch (RecursoNaoEncontradoException e) {
