@@ -103,7 +103,7 @@ class MesaServiceTest {
         mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
 
-        var acesso = service.validarAcessoAoChat(1L, 2L);
+        var acesso = service.validarAcessoAoChat(1L, conta(2L, "joao", PapelUsuario.JOGADOR));
 
         assertEquals(2L, acesso.userId());
         assertEquals("joao", acesso.displayName());
@@ -111,10 +111,41 @@ class MesaServiceTest {
     }
 
     @Test
+    void deveNegarChatParaJogadorDaMesaQueEstaNoPapelMestre() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
+                () -> service.validarAcessoAoChat(1L, conta(2L, "joao", PapelUsuario.MESTRE)));
+        assertEquals("Você participa desta mesa como jogador. Troque para o papel Jogador para entrar.", erro.getMessage());
+    }
+
+    @Test
+    void deveNegarChatParaMestreDaMesaQueEstaNoPapelJogador() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(1L, "gandalf", "MESTRE", null));
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
+                () -> service.validarAcessoAoChat(1L, conta(1L, "gandalf", PapelUsuario.JOGADOR)));
+        assertEquals("Você é o mestre desta mesa. Troque para o papel Mestre para entrar.", erro.getMessage());
+    }
+
+    @Test
+    void devePermitirChatParaOMestreDaMesaNoPapelMestre() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(1L, "gandalf", "MESTRE", null));
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+
+        assertEquals("MESTRE", service.validarAcessoAoChat(1L, conta(1L, "gandalf", PapelUsuario.MESTRE)).role());
+    }
+
+    @Test
     void deveNegarChatParaQuemNaoParticipaDaMesa() {
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesaAbertaDoMestre(1L)));
 
-        assertThrows(AccessDeniedException.class, () -> service.validarAcessoAoChat(1L, 2L));
+        assertThrows(AccessDeniedException.class, () -> service.validarAcessoAoChat(1L, conta(2L, "joao", PapelUsuario.JOGADOR)));
     }
 
     @Test
@@ -124,7 +155,7 @@ class MesaServiceTest {
         mesa.getParticipants().add(new Participante(1L, "gandalf", "MESTRE", null));
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
 
-        assertThrows(RegraDeNegocioException.class, () -> service.validarAcessoAoChat(1L, 1L));
+        assertThrows(RegraDeNegocioException.class, () -> service.validarAcessoAoChat(1L, conta(1L, "gandalf", PapelUsuario.MESTRE)));
     }
 
     @Test
@@ -628,7 +659,7 @@ class MesaServiceTest {
         mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
 
-        var acesso = service.validarAcessoAoChat(1L, 2L);
+        var acesso = service.validarAcessoAoChat(1L, conta(2L, "joao", PapelUsuario.JOGADOR));
 
         assertEquals(StatusMesa.PAUSADA, acesso.statusMesa());
     }

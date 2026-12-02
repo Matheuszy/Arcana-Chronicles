@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSession } from '../../context/SessionContext';
+import { ROLE_NAME, useRoleSwitch } from '../../hooks/useRoleSwitch';
 import { tableService } from '../../services/tableService';
 import { characterService } from '../../services/characterService';
 import { chatService, ConnectionState, ConnectionStatus, MAX_RECONNECT_ATTEMPTS } from '../../services/chatService';
@@ -135,7 +136,8 @@ const EMPTY_CHANNEL_TEXT: Record<Channel, string> = {
 export default function TableRoom() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { userId, token } = useSession();
+  const { userId, token, role } = useSession();
+  const { switchTo, switching } = useRoleSwitch();
   const { notify } = useToast();
   const confirm = useConfirm();
 
@@ -168,6 +170,8 @@ export default function TableRoom() {
   const me = table?.participants.find((p) => String(p.userId) === String(userId));
   const isParticipant = Boolean(me);
   const isMaster = table !== null && String(table.masterId) === String(userId);
+  const requiredRole = isMaster ? 'MESTRE' : 'JOGADOR';
+  const wrongRole = isParticipant && role !== requiredRole;
   const isClosed = table?.status === 'ENCERRADA';
   const isPaused = table?.status === 'PAUSADA';
   const activeCharacterId = me?.characterId ? String(me.characterId) : '';
@@ -307,7 +311,7 @@ export default function TableRoom() {
   }, [isParticipant, isMaster]);
 
   useEffect(() => {
-    if (!id || !isParticipant || !token || isClosed) return;
+    if (!id || !isParticipant || wrongRole || !token || isClosed) return;
 
     setSessionEndedReason(null);
     chatService.connect(id, token);
@@ -361,6 +365,7 @@ export default function TableRoom() {
   }, [
     id,
     isParticipant,
+    wrongRole,
     token,
     isClosed,
     connectionAttempt,
@@ -557,6 +562,28 @@ export default function TableRoom() {
             Você ainda não participa desta mesa. Peça para entrar na lista de mesas e aguarde o mestre aceitar.
           </p>
         )}
+        <Link className="btn btn-ghost" to="/mesas">Voltar para as mesas</Link>
+      </section>
+    );
+  }
+
+  if (wrongRole) {
+    return (
+      <section className="room-blocked card">
+        <h2>{table.name}</h2>
+        <p className="muted">
+          {isMaster
+            ? 'Você é o mestre desta mesa. Para entrar, troque para o papel Mestre.'
+            : 'Você participa desta mesa como jogador. Para entrar, troque para o papel Jogador.'}
+        </p>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => switchTo(requiredRole, `/mesas/${table.id}`)}
+          disabled={switching}
+        >
+          {switching ? 'Trocando...' : `Trocar para ${ROLE_NAME[requiredRole]}`}
+        </button>
         <Link className="btn btn-ghost" to="/mesas">Voltar para as mesas</Link>
       </section>
     );
