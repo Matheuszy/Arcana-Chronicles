@@ -43,19 +43,27 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 .addValue("rodada", retrato.rodada())
                 .addValue("indiceDoTurno", retrato.indiceDoTurno())
                 .addValue("monstrosAdicionados", retrato.monstrosAdicionados())
+                .addValue("larguraDaArena", retrato.larguraDaArena())
+                .addValue("alturaDaArena", retrato.alturaDaArena())
+                .addValue("metrosPorQuadrado", retrato.metrosPorQuadrado())
                 .addValue("criadoEm", Timestamp.from(retrato.criadoEm()))
                 .addValue("atualizadoEm", Timestamp.from(Instant.now(clock)));
         jdbc.update("""
                 INSERT INTO mesa_combates (id, mesa_id, nome, mestre_id, fase, rodada, indice_do_turno,
-                                           monstros_adicionados, criado_em, atualizado_em)
+                                           monstros_adicionados, arena_largura, arena_altura, metros_por_quadrado,
+                                           criado_em, atualizado_em)
                 VALUES (:id, :mesaId, :nome, :mestreId, :fase, :rodada, :indiceDoTurno,
-                        :monstrosAdicionados, :criadoEm, :atualizadoEm)
+                        :monstrosAdicionados, :larguraDaArena, :alturaDaArena, :metrosPorQuadrado,
+                        :criadoEm, :atualizadoEm)
                 ON CONFLICT (id) DO UPDATE SET
                     nome = EXCLUDED.nome,
                     fase = EXCLUDED.fase,
                     rodada = EXCLUDED.rodada,
                     indice_do_turno = EXCLUDED.indice_do_turno,
                     monstros_adicionados = EXCLUDED.monstros_adicionados,
+                    arena_largura = EXCLUDED.arena_largura,
+                    arena_altura = EXCLUDED.arena_altura,
+                    metros_por_quadrado = EXCLUDED.metros_por_quadrado,
                     atualizado_em = EXCLUDED.atualizado_em
                 """, combate);
 
@@ -71,11 +79,13 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 INSERT INTO mesa_combate_entradas (combate_id, entrada_id, sequencia, posicao_na_ordem, tipo,
                     controlador_id, personagem_id, grupo, nome_jogador, nome_personagem, modificador_destreza,
                     bonus_iniciativa, iniciativa_dados, iniciativa_mantido, iniciativa_total, iniciativa_modo,
-                    rerolagem_liberada, aguardando_fim_do_turno, oculto, reacao_usada, reacao_tipo, reacao_descricao)
+                    rerolagem_liberada, aguardando_fim_do_turno, oculto, reacao_usada, reacao_tipo, reacao_descricao,
+                    token_x, token_y, tamanho, categoria)
                 VALUES (:combateId, :entradaId, :sequencia, :posicaoNaOrdem, :tipo,
                     :controladorId, :personagemId, :grupo, :nomeJogador, :nomePersonagem, :modificadorDestreza,
                     :bonusIniciativa, :iniciativaDados, :iniciativaMantido, :iniciativaTotal, :iniciativaModo,
-                    :rerolagemLiberada, :aguardandoFimDoTurno, :oculto, :reacaoUsada, :reacaoTipo, :reacaoDescricao)
+                    :rerolagemLiberada, :aguardandoFimDoTurno, :oculto, :reacaoUsada, :reacaoTipo, :reacaoDescricao,
+                    :tokenX, :tokenY, :tamanho, :categoria)
                 """, linhas);
     }
 
@@ -114,6 +124,9 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 linha.getInt("rodada"),
                 linha.getInt("indice_do_turno"),
                 linha.getInt("monstros_adicionados"),
+                linha.getInt("arena_largura"),
+                linha.getInt("arena_altura"),
+                linha.getDouble("metros_por_quadrado"),
                 List.copyOf(entradasPorCombate.getOrDefault(linha.getString("id"), List.of()))));
     }
 
@@ -142,7 +155,11 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 .addValue("oculto", entrada.oculto())
                 .addValue("reacaoUsada", entrada.reacaoUsada())
                 .addValue("reacaoTipo", reacao == null ? null : reacao.tipo().name())
-                .addValue("reacaoDescricao", reacao == null ? null : reacao.descricao());
+                .addValue("reacaoDescricao", reacao == null ? null : reacao.descricao())
+                .addValue("tokenX", entrada.posicao() == null ? null : entrada.posicao().x())
+                .addValue("tokenY", entrada.posicao() == null ? null : entrada.posicao().y())
+                .addValue("tamanho", entrada.tamanho().name())
+                .addValue("categoria", entrada.categoria() == null ? null : entrada.categoria().name());
     }
 
     private RetratoDoCombate.Entrada entradaDaLinha(ResultSet linha) throws SQLException {
@@ -159,6 +176,9 @@ public class CombatesSalvos implements ArmazemDeCombates {
         String tipoReacao = linha.getString("reacao_tipo");
         Combate.Reacao reacao = tipoReacao == null ? null
                 : new Combate.Reacao(Combate.TipoReacao.valueOf(tipoReacao), linha.getString("reacao_descricao"));
+        String categoria = linha.getString("categoria");
+        Integer tokenX = linha.getObject("token_x", Integer.class);
+        Integer tokenY = linha.getObject("token_y", Integer.class);
         return new RetratoDoCombate.Entrada(
                 linha.getString("entrada_id"),
                 linha.getObject("posicao_na_ordem", Integer.class),
@@ -175,7 +195,10 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 linha.getBoolean("aguardando_fim_do_turno"),
                 linha.getBoolean("oculto"),
                 linha.getBoolean("reacao_usada"),
-                reacao);
+                reacao,
+                tokenX == null || tokenY == null ? null : new Combate.Posicao(tokenX, tokenY),
+                Combate.Tamanho.valueOf(linha.getString("tamanho")),
+                categoria == null ? null : Combate.Categoria.valueOf(categoria));
     }
 
     private static String juntarDados(List<Integer> dados) {

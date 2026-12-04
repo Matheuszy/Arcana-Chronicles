@@ -15,11 +15,18 @@ public record ComandoCombate(
         ModoRolagem modo,
         String entradaId,
         Combate.TipoReacao tipoReacao,
-        String descricao
+        String descricao,
+        Integer x,
+        Integer y,
+        Integer largura,
+        Integer altura,
+        Double metrosPorQuadrado,
+        Combate.Tamanho tamanho
 ) {
 
     public static ComandoCombate vazio() {
-        return new ComandoCombate(null, null, null, null, null, null, null, null, null);
+        return new ComandoCombate(null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null);
     }
 
     public record GrupoDeMonstros(Long personagemId, Integer quantidade, String nome, Boolean oculto) {

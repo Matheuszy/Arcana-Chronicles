@@ -10,8 +10,11 @@ public record CombateDto(
         String turnoDe,
         Long controladorDoTurno,
         boolean turnoOculto,
+        ArenaDto arena,
         List<EntradaDto> participantes
 ) {
+
+    public record ArenaDto(int largura, int altura, double metrosPorQuadrado) {}
 
     public record EntradaDto(
             String id,
@@ -27,7 +30,11 @@ public record CombateDto(
             boolean oculto,
             boolean reacaoUsada,
             Combate.Reacao reacaoAberta,
-            Iniciativa iniciativa
+            Iniciativa iniciativa,
+            Integer x,
+            Integer y,
+            Combate.Tamanho tamanho,
+            Combate.Categoria categoria
     ) {
 
         static EntradaDto de(Combate.Entrada entrada) {
@@ -35,7 +42,10 @@ public record CombateDto(
                     entrada.getPersonagemId(), entrada.getGrupo(), entrada.getNomeJogador(),
                     entrada.getNomePersonagem(), entrada.aguardandoRolagem(), entrada.isRerolagemLiberada(),
                     entrada.isAguardandoFimDoTurno(), entrada.isOculto(), entrada.isReacaoUsada(),
-                    entrada.getReacaoAberta(), entrada.getIniciativa());
+                    entrada.getReacaoAberta(), entrada.getIniciativa(),
+                    entrada.getPosicao() == null ? null : entrada.getPosicao().x(),
+                    entrada.getPosicao() == null ? null : entrada.getPosicao().y(),
+                    entrada.getTamanho(), entrada.getCategoria());
         }
     }
 
@@ -48,6 +58,7 @@ public record CombateDto(
                 combate.idDoTurno(),
                 combate.controladorDoTurno(),
                 combate.turnoOculto(),
+                new ArenaDto(combate.getLarguraDaArena(), combate.getAlturaDaArena(), combate.getMetrosPorQuadrado()),
                 combate.entradasEmOrdem().stream().map(EntradaDto::de).toList());
     }
 
@@ -64,6 +75,7 @@ public record CombateDto(
                 completo.turnoOculto() ? null : completo.turnoDe(),
                 completo.controladorDoTurno(),
                 completo.turnoOculto(),
+                completo.arena(),
                 completo.participantes().stream()
                         .filter(entrada -> !entrada.oculto())
                         .toList());

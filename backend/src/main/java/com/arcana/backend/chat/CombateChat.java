@@ -44,7 +44,10 @@ public class CombateChat {
             ChatMessage.Type.COMBATE_ADICIONAR,
             ChatMessage.Type.COMBATE_REVELAR,
             ChatMessage.Type.COMBATE_REAGIR,
-            ChatMessage.Type.COMBATE_ENCERRAR_REACAO);
+            ChatMessage.Type.COMBATE_ENCERRAR_REACAO,
+            ChatMessage.Type.ARENA_MOVER,
+            ChatMessage.Type.ARENA_CONFIGURAR,
+            ChatMessage.Type.ARENA_TAMANHO);
 
     private static final Logger log = LoggerFactory.getLogger(CombateChat.class);
 
@@ -89,6 +92,12 @@ public class CombateChat {
                     comando.entradaId(), comando.tipoReacao(), comando.descricao());
             case COMBATE_ENCERRAR_REACAO -> combateService.encerrarReacao(mesa, acesso, comando.combateId(),
                     comando.entradaId());
+            case ARENA_MOVER -> combateService.moverToken(mesa, acesso, comando.combateId(), comando.entradaId(),
+                    comando.x(), comando.y());
+            case ARENA_CONFIGURAR -> combateService.configurarArena(mesa, acesso, comando.combateId(),
+                    comando.largura(), comando.altura(), comando.metrosPorQuadrado());
+            case ARENA_TAMANHO -> combateService.mudarTamanho(mesa, acesso, comando.combateId(),
+                    comando.entradaId(), comando.tamanho());
             default -> throw new IllegalArgumentException("Comando de combate desconhecido.");
         }
 

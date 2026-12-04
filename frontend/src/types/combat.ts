@@ -32,6 +32,46 @@ export function reactionLabel(reaction: Reaction): string {
   return reaction.tipo === 'OUTRA' ? reaction.descricao : `${REACTION_KIND_LABEL[reaction.tipo]}: ${reaction.descricao}`;
 }
 
+export type TokenSize = 'MINUSCULO' | 'PEQUENO' | 'MEDIO' | 'GRANDE' | 'ENORME' | 'IMENSO';
+
+export const TOKEN_SIZES: TokenSize[] = ['MINUSCULO', 'PEQUENO', 'MEDIO', 'GRANDE', 'ENORME', 'IMENSO'];
+
+export const TOKEN_SIZE_LABEL: Record<TokenSize, string> = {
+  MINUSCULO: 'Minúsculo',
+  PEQUENO: 'Pequeno',
+  MEDIO: 'Médio',
+  GRANDE: 'Grande',
+  ENORME: 'Enorme',
+  IMENSO: 'Imenso',
+};
+
+export const TOKEN_SIDE: Record<TokenSize, number> = {
+  MINUSCULO: 1,
+  PEQUENO: 1,
+  MEDIO: 1,
+  GRANDE: 2,
+  ENORME: 3,
+  IMENSO: 4,
+};
+
+export type TokenCategory = 'JOGADOR' | 'ALIADO' | 'MONSTRO' | 'CHEFE';
+
+export const TOKEN_CATEGORY_LABEL: Record<TokenCategory, string> = {
+  JOGADOR: 'jogador',
+  ALIADO: 'NPC aliado',
+  MONSTRO: 'monstro',
+  CHEFE: 'chefe',
+};
+
+export interface ArenaConfig {
+  largura: number;
+  altura: number;
+  metrosPorQuadrado: number;
+}
+
+export const ARENA_MIN_SIDE = 5;
+export const ARENA_MAX_SIDE = 50;
+
 export interface CombatEntry {
   id: string;
   tipo: CombatEntryKind;
@@ -47,6 +87,10 @@ export interface CombatEntry {
   reacaoUsada: boolean;
   reacaoAberta: Reaction | null;
   iniciativa: Initiative | null;
+  x: number | null;
+  y: number | null;
+  tamanho: TokenSize;
+  categoria: TokenCategory;
 }
 
 export interface Combat {
@@ -57,6 +101,7 @@ export interface Combat {
   turnoDe: string | null;
   controladorDoTurno: number | null;
   turnoOculto: boolean;
+  arena: ArenaConfig;
   participantes: CombatEntry[];
 }
 
@@ -96,6 +141,12 @@ export interface CombatCommand {
   entradaId?: string;
   tipoReacao?: ReactionKind;
   descricao?: string;
+  x?: number;
+  y?: number;
+  largura?: number;
+  altura?: number;
+  metrosPorQuadrado?: number;
+  tamanho?: TokenSize;
 }
 
 export const MAX_MONSTERS_PER_GROUP = 20;

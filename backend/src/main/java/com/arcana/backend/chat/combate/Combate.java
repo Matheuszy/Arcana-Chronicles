@@ -35,6 +35,34 @@ public class Combate {
         }
     }
 
+    public enum Tamanho {
+        MINUSCULO(1),
+        PEQUENO(1),
+        MEDIO(1),
+        GRANDE(2),
+        ENORME(3),
+        IMENSO(4);
+
+        private final int lado;
+
+        Tamanho(int lado) {
+            this.lado = lado;
+        }
+
+        public int getLado() {
+            return lado;
+        }
+    }
+
+    public enum Categoria {
+        JOGADOR,
+        ALIADO,
+        MONSTRO,
+        CHEFE
+    }
+
+    public record Posicao(int x, int y) {}
+
     public record Reacao(TipoReacao tipo, String descricao) {
 
         public String rotulo() {
@@ -62,6 +90,9 @@ public class Combate {
         private boolean oculto;
         private boolean reacaoUsada;
         private Reacao reacaoAberta;
+        private Posicao posicao;
+        private Tamanho tamanho = Tamanho.MEDIO;
+        private Categoria categoria;
 
         Entrada(String id, TipoEntrada tipo, Long controladorId, Long personagemId, String grupo,
                 String nomeJogador, String nomePersonagem, int modificadorDestreza, int bonusIniciativa) {
@@ -136,10 +167,38 @@ public class Combate {
             return reacaoAberta;
         }
 
+        public Posicao getPosicao() {
+            return posicao;
+        }
+
+        public Tamanho getTamanho() {
+            return tamanho;
+        }
+
+        public Categoria getCategoria() {
+            return categoria != null ? categoria : tipo == TipoEntrada.JOGADOR ? Categoria.JOGADOR : Categoria.MONSTRO;
+        }
+
         public boolean aguardandoRolagem() {
             return iniciativa == null || rerolagemLiberada;
         }
+
+        private int lado() {
+            return tamanho.getLado();
+        }
+
+        private boolean sobrepoe(int x, int y, int lado) {
+            return posicao != null
+                    && x < posicao.x() + lado() && posicao.x() < x + lado
+                    && y < posicao.y() + lado() && posicao.y() < y + lado;
+        }
     }
+
+    public static final int LADO_MINIMO_DA_ARENA = 5;
+    public static final int LADO_MAXIMO_DA_ARENA = 50;
+    public static final int LARGURA_PADRAO_DA_ARENA = 20;
+    public static final int ALTURA_PADRAO_DA_ARENA = 15;
+    public static final double METROS_PADRAO_POR_QUADRADO = 1.5;
 
     private static final String PREFIXO_MONSTRO = "monstro-";
 
@@ -153,6 +212,9 @@ public class Combate {
     private int indiceDoTurno;
     private int rodada = 1;
     private int monstrosAdicionados;
+    private int larguraDaArena = LARGURA_PADRAO_DA_ARENA;
+    private int alturaDaArena = ALTURA_PADRAO_DA_ARENA;
+    private double metrosPorQuadrado = METROS_PADRAO_POR_QUADRADO;
 
     public Combate(String id, String nome, Long mestreId, Instant criadoEm) {
         this.id = id;
@@ -171,6 +233,9 @@ public class Combate {
         combate.rodada = retrato.rodada();
         combate.indiceDoTurno = retrato.indiceDoTurno();
         combate.monstrosAdicionados = retrato.monstrosAdicionados();
+        combate.larguraDaArena = retrato.larguraDaArena();
+        combate.alturaDaArena = retrato.alturaDaArena();
+        combate.metrosPorQuadrado = retrato.metrosPorQuadrado();
         List<RetratoDoCombate.Entrada> naOrdem = new ArrayList<>();
         for (RetratoDoCombate.Entrada salva : retrato.entradas()) {
             Entrada entrada = new Entrada(salva.id(), salva.tipo(), salva.controladorId(), salva.personagemId(),
@@ -182,6 +247,9 @@ public class Combate {
             entrada.oculto = salva.oculto();
             entrada.reacaoUsada = salva.reacaoUsada();
             entrada.reacaoAberta = salva.reacaoAberta();
+            entrada.tamanho = salva.tamanho() == null ? Tamanho.MEDIO : salva.tamanho();
+            entrada.posicao = salva.posicao();
+            entrada.categoria = salva.categoria();
             combate.entradas.put(entrada.id, entrada);
             if (salva.posicaoNaOrdem() != null) {
                 naOrdem.add(salva);
@@ -194,6 +262,9 @@ public class Combate {
         if (combate.emAndamento() && (combate.ordem.isEmpty() || combate.indiceDoTurno >= combate.ordem.size())) {
             combate.indiceDoTurno = 0;
         }
+        combate.entradas.values().stream()
+                .filter(entrada -> entrada.posicao == null)
+                .forEach(combate::posicionarAutomaticamente);
         return combate;
     }
 
@@ -203,10 +274,10 @@ public class Combate {
                         entrada.controladorId, entrada.personagemId, entrada.grupo, entrada.nomeJogador,
                         entrada.nomePersonagem, entrada.modificadorDestreza, entrada.bonusIniciativa,
                         entrada.iniciativa, entrada.rerolagemLiberada, entrada.aguardandoFimDoTurno, entrada.oculto,
-                        entrada.reacaoUsada, entrada.reacaoAberta))
+                        entrada.reacaoUsada, entrada.reacaoAberta, entrada.posicao, entrada.tamanho, entrada.getCategoria()))
                 .toList();
         return new RetratoDoCombate(id, nome, mestreId, criadoEm, fase, rodada, indiceDoTurno, monstrosAdicionados,
-                salvas);
+                larguraDaArena, alturaDaArena, metrosPorQuadrado, salvas);
     }
 
     private Integer posicaoNaOrdem(String entradaId) {
@@ -236,6 +307,18 @@ public class Combate {
 
     public int getRodada() {
         return rodada;
+    }
+
+    public int getLarguraDaArena() {
+        return larguraDaArena;
+    }
+
+    public int getAlturaDaArena() {
+        return alturaDaArena;
+    }
+
+    public double getMetrosPorQuadrado() {
+        return metrosPorQuadrado;
     }
 
     public boolean emAndamento() {
@@ -326,10 +409,17 @@ public class Combate {
 
     void adicionarMonstro(Long personagemId, String grupo, String nomeMonstro, String nomeMestre,
                           int modificadorDestreza, int bonusIniciativa, boolean oculto) {
+        adicionarMonstro(personagemId, grupo, nomeMonstro, nomeMestre, modificadorDestreza, bonusIniciativa, oculto,
+                Categoria.MONSTRO);
+    }
+
+    void adicionarMonstro(Long personagemId, String grupo, String nomeMonstro, String nomeMestre,
+                          int modificadorDestreza, int bonusIniciativa, boolean oculto, Categoria categoria) {
         String entradaId = PREFIXO_MONSTRO + (++monstrosAdicionados);
         Entrada monstro = new Entrada(entradaId, TipoEntrada.MONSTRO, mestreId, personagemId, grupo,
                 nomeMestre, nomeMonstro, modificadorDestreza, bonusIniciativa);
         monstro.oculto = oculto;
+        monstro.categoria = categoria;
         adicionar(monstro);
     }
 
@@ -341,6 +431,9 @@ public class Combate {
             }
         }
         escolhidas.forEach(entrada -> entrada.oculto = false);
+        escolhidas.stream()
+                .filter(entrada -> entrada.posicao != null && !cabe(entrada, entrada.posicao.x(), entrada.posicao.y(), true))
+                .forEach(entrada -> entrada.posicao = espacoLivreMaisProximo(entrada, entrada.posicao.x(), entrada.posicao.y()));
         return escolhidas.stream().map(Entrada::getNomePersonagem).toList();
     }
 
@@ -382,7 +475,153 @@ public class Combate {
 
     private void adicionar(Entrada entrada) {
         entrada.aguardandoFimDoTurno = emAndamento();
+        posicionarAutomaticamente(entrada);
         entradas.put(entrada.id, entrada);
+    }
+
+    void moverToken(String entradaId, int x, int y, Long autorId, boolean autorEhMestre) {
+        Entrada entrada = entrada(entradaId);
+        if (!autorEhMestre) {
+            exigirJogadorNoProprioTurno(entrada, autorId);
+        }
+        if (!dentroDaArena(x, y, entrada.lado())) {
+            throw new IllegalArgumentException("O token precisa ficar dentro da Arena.");
+        }
+        if (!cabe(entrada, x, y, autorEhMestre)) {
+            throw new IllegalStateException("Esse espaço já está ocupado.");
+        }
+        entrada.posicao = new Posicao(x, y);
+    }
+
+    void configurarArena(int largura, int altura, double metros) {
+        if (largura < LADO_MINIMO_DA_ARENA || largura > LADO_MAXIMO_DA_ARENA
+                || altura < LADO_MINIMO_DA_ARENA || altura > LADO_MAXIMO_DA_ARENA) {
+            throw new IllegalArgumentException("A Arena deve ter entre " + LADO_MINIMO_DA_ARENA + " e "
+                    + LADO_MAXIMO_DA_ARENA + " quadrados de largura e de altura.");
+        }
+        if (!(metros >= 0.5 && metros <= 10)) {
+            throw new IllegalArgumentException("Cada quadrado deve valer entre 0,5 e 10 metros.");
+        }
+        int larguraAnterior = larguraDaArena;
+        int alturaAnterior = alturaDaArena;
+        Map<String, Posicao> posicoesAnteriores = new LinkedHashMap<>();
+        entradas.values().forEach(entrada -> posicoesAnteriores.put(entrada.id, entrada.posicao));
+        larguraDaArena = largura;
+        alturaDaArena = altura;
+        try {
+            realocarQuemNaoCabe();
+        } catch (IllegalStateException e) {
+            larguraDaArena = larguraAnterior;
+            alturaDaArena = alturaAnterior;
+            entradas.values().forEach(entrada -> entrada.posicao = posicoesAnteriores.get(entrada.id));
+            throw new IllegalStateException("A Arena ficaria pequena demais para todos os tokens.");
+        }
+        metrosPorQuadrado = metros;
+    }
+
+    void mudarTamanho(String entradaId, Tamanho tamanho) {
+        if (tamanho == null) {
+            throw new IllegalArgumentException("Escolha o tamanho da criatura.");
+        }
+        Entrada entrada = entrada(entradaId);
+        if (tamanho.getLado() > Math.min(larguraDaArena, alturaDaArena)) {
+            throw new IllegalStateException("A Arena é pequena demais para uma criatura desse tamanho.");
+        }
+        Tamanho anterior = entrada.tamanho;
+        Posicao origem = entrada.posicao == null ? new Posicao(0, 0) : entrada.posicao;
+        entrada.tamanho = tamanho;
+        if (dentroDaArena(origem.x(), origem.y(), tamanho.getLado()) && cabe(entrada, origem.x(), origem.y(), true)) {
+            entrada.posicao = origem;
+            return;
+        }
+        Posicao livre = procurarEspacoLivre(entrada, origem.x(), origem.y());
+        if (livre == null) {
+            entrada.tamanho = anterior;
+            throw new IllegalStateException("Não há espaço livre para uma criatura desse tamanho.");
+        }
+        entrada.posicao = livre;
+    }
+
+    private void exigirJogadorNoProprioTurno(Entrada entrada, Long autorId) {
+        if (entrada.tipo != TipoEntrada.JOGADOR || !entrada.controladorId.equals(autorId)) {
+            throw new IllegalStateException("Você só pode mover o seu próprio token.");
+        }
+        if (!emAndamento()) {
+            throw new IllegalStateException("Aguarde todos rolarem a iniciativa para mover o seu token.");
+        }
+        if (!entrada.id.equals(idDoTurno())) {
+            throw new IllegalStateException("Você só pode mover o seu token no seu turno.");
+        }
+    }
+
+    private boolean dentroDaArena(int x, int y, int lado) {
+        return x >= 0 && y >= 0 && x + lado <= larguraDaArena && y + lado <= alturaDaArena;
+    }
+
+    private boolean cabe(Entrada entrada, int x, int y, boolean consideraOcultos) {
+        return entradas.values().stream()
+                .filter(outra -> outra != entrada)
+                .filter(outra -> consideraOcultos || !outra.oculto)
+                .noneMatch(outra -> outra.sobrepoe(x, y, entrada.lado()));
+    }
+
+    private void realocarQuemNaoCabe() {
+        for (Entrada entrada : entradas.values()) {
+            Posicao posicao = entrada.posicao;
+            if (posicao == null) {
+                continue;
+            }
+            if (!dentroDaArena(posicao.x(), posicao.y(), entrada.lado()) || !cabe(entrada, posicao.x(), posicao.y(), true)) {
+                entrada.posicao = espacoLivreMaisProximo(entrada, posicao.x(), posicao.y());
+            }
+        }
+    }
+
+    private Posicao espacoLivreMaisProximo(Entrada entrada, int x, int y) {
+        Posicao livre = procurarEspacoLivre(entrada, x, y);
+        if (livre == null) {
+            throw new IllegalStateException("Não há espaço livre na Arena para " + entrada.nomePersonagem
+                    + ". Aumente a Arena.");
+        }
+        return livre;
+    }
+
+    private Posicao procurarEspacoLivre(Entrada entrada, int x, int y) {
+        int lado = entrada.lado();
+        int origemX = Math.max(0, Math.min(x, larguraDaArena - lado));
+        int origemY = Math.max(0, Math.min(y, alturaDaArena - lado));
+        int alcance = Math.max(larguraDaArena, alturaDaArena);
+        for (int distancia = 0; distancia <= alcance; distancia++) {
+            for (int dy = -distancia; dy <= distancia; dy++) {
+                for (int dx = -distancia; dx <= distancia; dx++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) != distancia) {
+                        continue;
+                    }
+                    int candidatoX = origemX + dx;
+                    int candidatoY = origemY + dy;
+                    if (dentroDaArena(candidatoX, candidatoY, lado) && cabe(entrada, candidatoX, candidatoY, true)) {
+                        return new Posicao(candidatoX, candidatoY);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private void posicionarAutomaticamente(Entrada entrada) {
+        int lado = entrada.lado();
+        boolean daDireita = entrada.tipo == TipoEntrada.MONSTRO;
+        for (int coluna = 0; coluna + lado <= larguraDaArena; coluna++) {
+            int x = daDireita ? larguraDaArena - lado - coluna : coluna;
+            for (int y = 0; y + lado <= alturaDaArena; y++) {
+                if (cabe(entrada, x, y, true)) {
+                    entrada.posicao = new Posicao(x, y);
+                    return;
+                }
+            }
+        }
+        throw new IllegalStateException("Não há espaço livre na Arena para " + entrada.nomePersonagem
+                + ". Aumente a Arena.");
     }
 
     void exigirAguardandoRolagem(String entradaId) {

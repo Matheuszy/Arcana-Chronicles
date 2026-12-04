@@ -389,4 +389,35 @@ class ChatIT extends IntegracaoTest {
 
         assertEquals(0, combatesSalvos(mesaId));
     }
+
+    @Test
+    void deveGuardarAArenaEAsPosicoesDosTokensEntreSessoes() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+        String entradaDoJogador = String.valueOf(jogador.conta().id());
+
+        chatDoMestre.enviar(Map.of("type", "ARENA_CONFIGURAR",
+                "comandoCombate", Map.of("largura", 24, "altura", 18, "metrosPorQuadrado", 3)));
+        chatDoMestre.enviar(Map.of("type", "ARENA_MOVER",
+                "comandoCombate", Map.of("entradaId", entradaDoJogador, "x", 11, "y", 9)));
+        chatDoMestre.enviar(Map.of("type", "ARENA_TAMANHO",
+                "comandoCombate", Map.of("entradaId", entradaDoJogador, "tamanho", "GRANDE")));
+        aguardarCombates(chatDoJogador, combates ->
+                "GRANDE".equals(combates.path("completos").path(0).path("participantes").path(0).path("tamanho").asText()));
+        encerrarSessao(chatDoMestre, chatDoJogador);
+
+        JsonNode retomado = conectar(mesaId, jogador.conta()).aguardar("COMBATE").get("combates").get("completos").get(0);
+
+        assertEquals(24, retomado.get("arena").get("largura").asInt());
+        assertEquals(18, retomado.get("arena").get("altura").asInt());
+        assertEquals(3.0, retomado.get("arena").get("metrosPorQuadrado").asDouble());
+        JsonNode token = retomado.get("participantes").get(0);
+        assertEquals(11, token.get("x").asInt());
+        assertEquals(9, token.get("y").asInt());
+        assertEquals("GRANDE", token.get("tamanho").asText());
+    }
 }
