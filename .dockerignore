@@ -9,6 +9,7 @@
 # Dados locais
 *.log
 *.tmp
+backups
 
 # Node modules (se houver no root)
 node_modules
