@@ -73,8 +73,9 @@ export default function TableInvites() {
 
   useEffect(() => {
     setError(null);
-    setCharacterId('');
-  }, [current?.id]);
+    const onlyCharacterId = characters?.length === 1 ? characters[0].id : undefined;
+    setCharacterId(onlyCharacterId ? String(onlyCharacterId) : '');
+  }, [current?.id, characters]);
 
   if (current === null) return null;
 
