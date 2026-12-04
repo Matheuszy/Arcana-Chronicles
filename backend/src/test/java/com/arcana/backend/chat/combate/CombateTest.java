@@ -349,4 +349,158 @@ class CombateTest {
         assertEquals(12, restaurado.entrada("20").getIniciativa().total());
         assertTrue(restaurado.entrada("30").aguardandoRolagem());
     }
+
+    private Combate.Posicao posicao(String entradaId) {
+        return combate.entrada(entradaId).getPosicao();
+    }
+
+    private void mestreMove(String entradaId, int x, int y) {
+        combate.moverToken(entradaId, x, y, MESTRE, true);
+    }
+
+    @Test
+    void deveColocarJogadoresAEsquerdaEMonstrosADireitaSemSobrepor() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 1, false);
+
+        assertEquals(new Combate.Posicao(0, 0), posicao("20"));
+        assertEquals(new Combate.Posicao(0, 1), posicao("30"));
+        assertEquals(new Combate.Posicao(0, 2), posicao("40"));
+        assertEquals(new Combate.Posicao(19, 0), posicao("monstro-1"));
+    }
+
+    @Test
+    void deveDeixarOJogadorMoverSoOProprioTokenNoProprioTurno() {
+        todosRolam(20, 15, 10);
+
+        IllegalStateException foraDoTurno = assertThrows(IllegalStateException.class,
+                () -> combate.moverToken("30", 5, 5, 30L, false));
+        IllegalStateException alheio = assertThrows(IllegalStateException.class,
+                () -> combate.moverToken("30", 5, 5, 20L, false));
+        combate.moverToken("20", 5, 5, 20L, false);
+
+        assertEquals("Você só pode mover o seu token no seu turno.", foraDoTurno.getMessage());
+        assertEquals("Você só pode mover o seu próprio token.", alheio.getMessage());
+        assertEquals(new Combate.Posicao(5, 5), posicao("20"));
+    }
+
+    @Test
+    void deveRecusarMovimentoDoJogadorAntesDeTodosRolaremAIniciativa() {
+        IllegalStateException erro = assertThrows(IllegalStateException.class,
+                () -> combate.moverToken("20", 5, 5, 20L, false));
+
+        assertEquals("Aguarde todos rolarem a iniciativa para mover o seu token.", erro.getMessage());
+    }
+
+    @Test
+    void deveDeixarOMestreMoverQualquerTokenAQualquerMomento() {
+        mestreMove("30", 7, 3);
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 1, true);
+        mestreMove("monstro-1", 8, 3);
+
+        assertEquals(new Combate.Posicao(7, 3), posicao("30"));
+        assertEquals(new Combate.Posicao(8, 3), posicao("monstro-1"));
+    }
+
+    @Test
+    void deveManterOTokenInteiroDentroDaArena() {
+        mestreMove("20", 19, 14);
+        combate.mudarTamanho("30", Combate.Tamanho.GRANDE);
+
+        assertThrows(IllegalArgumentException.class, () -> mestreMove("40", 20, 0));
+        assertThrows(IllegalArgumentException.class, () -> mestreMove("40", -1, 0));
+        IllegalArgumentException grande = assertThrows(IllegalArgumentException.class, () -> mestreMove("30", 19, 0));
+        assertEquals("O token precisa ficar dentro da Arena.", grande.getMessage());
+    }
+
+    @Test
+    void deveRecusarEspacoOcupadoContandoAAreaDosTokensGrandes() {
+        mestreMove("20", 10, 10);
+        combate.mudarTamanho("20", Combate.Tamanho.ENORME);
+
+        IllegalStateException erro = assertThrows(IllegalStateException.class, () -> mestreMove("30", 12, 12));
+        mestreMove("30", 13, 12);
+
+        assertEquals("Esse espaço já está ocupado.", erro.getMessage());
+        assertEquals(new Combate.Posicao(13, 12), posicao("30"));
+    }
+
+    @Test
+    void naoDeveDeixarOTokenOcultoDenunciarSuaPosicaoAoJogador() {
+        todosRolam(20, 15, 10);
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 1, true);
+        mestreMove("monstro-1", 3, 3);
+
+        combate.moverToken("20", 3, 3, 20L, false);
+        assertThrows(IllegalStateException.class, () -> mestreMove("30", 3, 3));
+        combate.revelar(List.of("monstro-1"));
+
+        assertEquals(new Combate.Posicao(3, 3), posicao("20"));
+        assertNotEquals(new Combate.Posicao(3, 3), posicao("monstro-1"));
+        assertEquals(1, Math.max(Math.abs(posicao("monstro-1").x() - 3), Math.abs(posicao("monstro-1").y() - 3)));
+    }
+
+    @Test
+    void deveLevarParaOEspacoLivreMaisProximoQuandoAArenaDiminui() {
+        mestreMove("20", 18, 12);
+        mestreMove("30", 9, 9);
+
+        combate.configurarArena(10, 10, 3);
+
+        assertEquals(new Combate.Posicao(8, 8), posicao("20"));
+        assertEquals(new Combate.Posicao(9, 9), posicao("30"));
+        assertEquals(10, combate.getLarguraDaArena());
+        assertEquals(3, combate.getMetrosPorQuadrado());
+    }
+
+    @Test
+    void deveRecusarArenaForaDosLimitesDeTamanho() {
+        assertThrows(IllegalArgumentException.class, () -> combate.configurarArena(4, 10, 1.5));
+        assertThrows(IllegalArgumentException.class, () -> combate.configurarArena(10, 51, 1.5));
+        assertThrows(IllegalArgumentException.class, () -> combate.configurarArena(10, 10, 0));
+    }
+
+    @Test
+    void deveDesfazerAConfiguracaoQuandoOsTokensNaoCabemNaArenaMenor() {
+        combate.mudarTamanho("20", Combate.Tamanho.IMENSO);
+        combate.mudarTamanho("30", Combate.Tamanho.IMENSO);
+        Combate.Posicao antes20 = posicao("20");
+        Combate.Posicao antes30 = posicao("30");
+
+        IllegalStateException erro = assertThrows(IllegalStateException.class,
+                () -> combate.configurarArena(5, 5, 1.5));
+
+        assertEquals("A Arena ficaria pequena demais para todos os tokens.", erro.getMessage());
+        assertEquals(20, combate.getLarguraDaArena());
+        assertEquals(15, combate.getAlturaDaArena());
+        assertEquals(antes20, posicao("20"));
+        assertEquals(antes30, posicao("30"));
+    }
+
+    @Test
+    void deveAfastarOTokenQueCresceuSemEspacoNoLugarAtual() {
+        combate.mudarTamanho("30", Combate.Tamanho.GRANDE);
+
+        Combate.Posicao novo = posicao("30");
+        assertEquals(Combate.Tamanho.GRANDE, combate.entrada("30").getTamanho());
+        for (String outro : List.of("20", "40")) {
+            Combate.Posicao alheia = posicao(outro);
+            boolean sobrepoe = alheia.x() >= novo.x() && alheia.x() < novo.x() + 2
+                    && alheia.y() >= novo.y() && alheia.y() < novo.y() + 2;
+            assertFalse(sobrepoe, outro);
+        }
+    }
+
+    @Test
+    void deveRestaurarPosicoesTamanhosEAArena() {
+        combate.configurarArena(30, 20, 3);
+        mestreMove("20", 12, 7);
+        combate.mudarTamanho("30", Combate.Tamanho.GRANDE);
+
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        assertEquals(CombateDto.de(combate), CombateDto.de(restaurado));
+        assertEquals(new Combate.Posicao(12, 7), restaurado.entrada("20").getPosicao());
+        assertEquals(Combate.Tamanho.GRANDE, restaurado.entrada("30").getTamanho());
+        assertEquals(30, restaurado.getLarguraDaArena());
+    }
 }

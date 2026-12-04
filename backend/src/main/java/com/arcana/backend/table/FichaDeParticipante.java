@@ -3,6 +3,7 @@ package com.arcana.backend.table;
 import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.Pericia;
 import com.arcana.backend.character.model.Personagem;
+import com.arcana.backend.character.model.TipoJogador;
 
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -16,10 +17,18 @@ public record FichaDeParticipante(
         Map<Atributo, Integer> valores,
         Map<Atributo, Integer> bonusAtributos,
         Map<Pericia, Integer> bonusPericias,
-        int bonusIniciativa
+        int bonusIniciativa,
+        TipoJogador tipo
 ) {
 
     private static final int VALOR_NEUTRO = 10;
+
+    public FichaDeParticipante(Long jogadorId, String nomeJogador, Long personagemId, String nomePersonagem,
+                               Map<Atributo, Integer> valores, Map<Atributo, Integer> bonusAtributos,
+                               Map<Pericia, Integer> bonusPericias, int bonusIniciativa) {
+        this(jogadorId, nomeJogador, personagemId, nomePersonagem, valores, bonusAtributos, bonusPericias,
+                bonusIniciativa, null);
+    }
 
     public FichaDeParticipante {
         valores = Map.copyOf(valores);
@@ -40,7 +49,7 @@ public record FichaDeParticipante(
                 .forEach(pericia -> pericias.put(pericia, personagem.getSkills().get(pericia.getChave())));
 
         return new FichaDeParticipante(jogadorId, nomeJogador, personagem.getId(), personagem.getName(),
-                valores, personagem.getSalvaguardas(), pericias, personagem.getBonusIniciativa());
+                valores, personagem.getSalvaguardas(), pericias, personagem.getBonusIniciativa(), personagem.getKind());
     }
 
     public static int modificadorDoValor(int valor) {

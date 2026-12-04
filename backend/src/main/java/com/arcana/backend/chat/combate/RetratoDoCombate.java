@@ -12,6 +12,9 @@ public record RetratoDoCombate(
         int rodada,
         int indiceDoTurno,
         int monstrosAdicionados,
+        int larguraDaArena,
+        int alturaDaArena,
+        double metrosPorQuadrado,
         List<Entrada> entradas
 ) {
 
@@ -31,6 +34,9 @@ public record RetratoDoCombate(
             boolean aguardandoFimDoTurno,
             boolean oculto,
             boolean reacaoUsada,
-            Combate.Reacao reacaoAberta
+            Combate.Reacao reacaoAberta,
+            Combate.Posicao posicao,
+            Combate.Tamanho tamanho,
+            Combate.Categoria categoria
     ) {}
 }

@@ -1,6 +1,7 @@
 package com.arcana.backend;
 
 import com.arcana.backend.character.model.Atributo;
+import com.arcana.backend.character.model.TipoJogador;
 import com.arcana.backend.chat.AutenticacaoHandshakeInterceptor;
 import com.arcana.backend.chat.CombateChat;
 import com.arcana.backend.chat.DesafioChat;
@@ -15,6 +16,7 @@ import com.arcana.backend.chat.sessao.GerenciadorMesasAtivas;
 import com.arcana.backend.config.JacksonConfig;
 import com.arcana.backend.table.AcessoMesaDto;
 import com.arcana.backend.table.FichaDeParticipante;
+import com.arcana.backend.table.MesaStatusAlteradoEvent;
 import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.service.MesaService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -1079,5 +1081,118 @@ class CombateChatTest {
             assertEquals(1, recebidas(participante, "COMBATE").size());
         }
         assertTrue(recebidas(sessaoCael, "COMBATE").isEmpty());
+    }
+
+    private void mover(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_MOVER\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveMoverOProprioTokenNoTurnoEAvisarOsOutrosDaMesa() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        mover(sessaoBrom, "{\"x\":6,\"y\":4}");
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom)) {
+            JsonNode thorn = participante(ultimoCombate(sessao), "30");
+            assertEquals(6, thorn.get("x").asInt());
+            assertEquals(4, thorn.get("y").asInt());
+        }
+        assertEquals(20, ultimoCombate(sessaoAria).get("arena").get("largura").asInt());
+        assertTrue(recebidas(sessaoCael, "COMBATE").isEmpty());
+    }
+
+    @Test
+    void deveAvisarSoQuemTentouMoverForaDoTurno() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        mover(sessaoAria, "{\"x\":6,\"y\":4}");
+        mover(sessaoAria, "{\"entradaId\":\"30\",\"x\":6,\"y\":4}");
+
+        List<JsonNode> avisos = recebidas(sessaoAria, "SISTEMA");
+        assertEquals("Você só pode mover o seu token no seu turno.", avisos.get(0).get("content").asText());
+        assertEquals("Você só pode mover o seu próprio token.", avisos.get(1).get("content").asText());
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(sessao, "COMBATE").isEmpty());
+        }
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(sessao, "SISTEMA").isEmpty());
+        }
+    }
+
+    @Test
+    void deveMoverOMonstroOcultoSemNadaChegarAosJogadores() throws Exception {
+        iniciarComGoblinOculto();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        mover(sessaoMestre, "{\"entradaId\":\"monstro-1\",\"x\":10,\"y\":7}");
+
+        assertEquals(10, participante(ultimoCombate(sessaoMestre), "monstro-1").get("x").asInt());
+        for (WebSocketSession jogador : List.of(sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(payloads(jogador).isEmpty());
+        }
+    }
+
+    @Test
+    void deveDeixarSoOMestreConfigurarAArenaEMudarOTamanhoDosTokens() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+
+        enviar(sessaoBrom, """
+                {"type":"ARENA_TAMANHO","comandoCombate":{"entradaId":"30","tamanho":"GRANDE"}}
+                """);
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoBrom));
+        enviar(sessaoBrom, """
+                {"type":"ARENA_CONFIGURAR","comandoCombate":{"largura":30,"altura":30}}
+                """);
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoBrom));
+
+        enviar(sessaoMestre, """
+                {"type":"ARENA_TAMANHO","comandoCombate":{"entradaId":"30","tamanho":"GRANDE"}}
+                """);
+        enviar(sessaoMestre, """
+                {"type":"ARENA_CONFIGURAR","comandoCombate":{"largura":30,"altura":25,"metrosPorQuadrado":3}}
+                """);
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        assertEquals("GRANDE", participante(combate, "30").get("tamanho").asText());
+        assertEquals(30, combate.get("arena").get("largura").asInt());
+        assertEquals(25, combate.get("arena").get("altura").asInt());
+        assertEquals(3.0, combate.get("arena").get("metrosPorQuadrado").asDouble());
+    }
+
+    @Test
+    void deveCongelarAArenaEnquantoAMesaEstaPausada() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        handler.aoAlterarStatusDaMesa(new MesaStatusAlteradoEvent(1L, StatusMesa.PAUSADA));
+
+        mover(sessaoBrom, "{\"x\":6,\"y\":4}");
+        mover(sessaoMestre, "{\"entradaId\":\"20\",\"x\":6,\"y\":4}");
+
+        assertEquals("A mesa está pausada. O combate fica congelado até a mesa voltar.", ultimoAviso(sessaoBrom));
+        assertEquals("A mesa está pausada. O combate fica congelado até a mesa voltar.", ultimoAviso(sessaoMestre));
+        assertNotEquals(6, participante(ultimoCombate(sessaoMestre), "30").get("x").asInt());
+    }
+
+    @Test
+    void deveMarcarACategoriaDoTokenPeloTipoDaFichaDoNpc() throws Exception {
+        FichaDeParticipante base = fichaDeMonstro();
+        when(mesaService.buscarFichaDeNpcDaMesa(1L, 600L, MESTRE.userId())).thenReturn(new FichaDeParticipante(
+                MESTRE.userId(), MESTRE.displayName(), 600L, "Dragão", base.valores(), Map.of(), Map.of(), 0,
+                TipoJogador.BOSS));
+        when(mesaService.buscarFichaDeNpcDaMesa(1L, 700L, MESTRE.userId())).thenReturn(new FichaDeParticipante(
+                MESTRE.userId(), MESTRE.displayName(), 700L, "Guarda", base.valores(), Map.of(), Map.of(), 0,
+                TipoJogador.NPC_FRIENDLY));
+
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_INICIAR","comandoCombate":{"jogadores":[20],"monstros":[{"personagemId":500,"quantidade":1},{"personagemId":600,"quantidade":1},{"personagemId":700,"quantidade":1}]}}
+                """);
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        assertEquals("JOGADOR", participante(combate, "20").get("categoria").asText());
+        assertEquals("MONSTRO", participante(combate, "monstro-1").get("categoria").asText());
+        assertEquals("CHEFE", participante(combate, "monstro-2").get("categoria").asText());
+        assertEquals("ALIADO", participante(combate, "monstro-3").get("categoria").asText());
     }
 }

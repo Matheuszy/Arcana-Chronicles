@@ -187,6 +187,48 @@ public class CombateService {
                 combate -> combate.encerrarReacao(Combate.idDoJogador(acesso.userId())));
     }
 
+    public CombateDto moverToken(MesaAtiva mesa, AcessoMesaDto acesso, String combateId, String entradaId,
+                                 Integer x, Integer y) {
+        exigirMesaEmAndamento(mesa);
+        if (x == null || y == null) {
+            throw new IllegalArgumentException("Escolha para onde mover o token.");
+        }
+        if (ehMestre(acesso)) {
+            if (entradaId == null || entradaId.isBlank()) {
+                throw new IllegalArgumentException("Escolha o token que vai se mover.");
+            }
+            return mesa.combate().alterar(combateId,
+                    combate -> combate.moverToken(entradaId, x, y, acesso.userId(), true));
+        }
+        String proprioId = Combate.idDoJogador(acesso.userId());
+        if (entradaId != null && !entradaId.equals(proprioId)) {
+            throw new AccessDeniedException("Você só pode mover o seu próprio token.");
+        }
+        return mesa.combate().alterarDoJogador(acesso.userId(),
+                combate -> combate.moverToken(proprioId, x, y, acesso.userId(), false));
+    }
+
+    public CombateDto configurarArena(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, Integer largura,
+                                      Integer altura, Double metrosPorQuadrado) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (largura == null || altura == null) {
+            throw new IllegalArgumentException("Informe a largura e a altura da Arena.");
+        }
+        double metros = metrosPorQuadrado == null ? Combate.METROS_PADRAO_POR_QUADRADO : metrosPorQuadrado;
+        return mesa.combate().alterar(combateId, combate -> combate.configurarArena(largura, altura, metros));
+    }
+
+    public CombateDto mudarTamanho(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, String entradaId,
+                                   Combate.Tamanho tamanho) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (entradaId == null || entradaId.isBlank()) {
+            throw new IllegalArgumentException("Escolha o token que vai mudar de tamanho.");
+        }
+        return mesa.combate().alterar(combateId, combate -> combate.mudarTamanho(entradaId, tamanho));
+    }
+
     public Optional<ReacaoDeclarada> reacaoAbertaDe(MesaAtiva mesa, Long userId) {
         return mesa.combate().reacaoAbertaDe(userId);
     }
@@ -248,8 +290,20 @@ public class CombateService {
             boolean unico = existentes == 0 && grupo.quantidade() == 1;
             String nome = unico ? nomeBase : nomeBase + " " + (existentes + numero);
             combate.adicionarMonstro(ficha.personagemId(), nomeBase, nome, ficha.nomeJogador(),
-                    destreza, ficha.bonusIniciativa(), grupo.ehOculto());
+                    destreza, ficha.bonusIniciativa(), grupo.ehOculto(), categoriaDaFicha(ficha));
         }
+    }
+
+    private static Combate.Categoria categoriaDaFicha(FichaDeParticipante ficha) {
+        if (ficha.tipo() == null) {
+            return Combate.Categoria.MONSTRO;
+        }
+        return switch (ficha.tipo()) {
+            case NPC_FRIENDLY -> Combate.Categoria.ALIADO;
+            case BOSS -> Combate.Categoria.CHEFE;
+            case PLAYER -> Combate.Categoria.JOGADOR;
+            case MONSTER -> Combate.Categoria.MONSTRO;
+        };
     }
 
     private List<Combate.Entrada> monstrosParaRolar(Combate combate, List<String> entradaIds) {

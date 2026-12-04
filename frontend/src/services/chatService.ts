@@ -2,7 +2,7 @@ import { WS_BASE_URL } from './apiConfig';
 import { ChatMessage, ChatMessageType, OutgoingChatMessage, RollMode, RollRequest } from '../types/chat';
 import { RoomCommand } from '../types/room';
 import { ChallengeChoice, ChallengeCommand, ChallengeMessageTarget, HelpKind } from '../types/challenge';
-import { CombatCommand, MonsterGroup, ReactionKind } from '../types/combat';
+import { ArenaConfig, CombatCommand, MonsterGroup, ReactionKind, TokenSize } from '../types/combat';
 import { UserChannelMessage } from '../types/userChannel';
 
 const AUTH_PROTOCOL = 'arcana.jwt';
@@ -244,6 +244,18 @@ class ChatService {
 
   endCombat(combatId: string): void {
     this.sendCombatCommand('COMBATE_ENCERRAR', { combateId: combatId });
+  }
+
+  moveToken(combatId: string, entryId: string, x: number, y: number): void {
+    this.sendCombatCommand('ARENA_MOVER', { combateId: combatId, entradaId: entryId, x, y });
+  }
+
+  configureArena(combatId: string, arena: ArenaConfig): void {
+    this.sendCombatCommand('ARENA_CONFIGURAR', { combateId: combatId, ...arena });
+  }
+
+  resizeToken(combatId: string, entryId: string, size: TokenSize): void {
+    this.sendCombatCommand('ARENA_TAMANHO', { combateId: combatId, entradaId: entryId, tamanho: size });
   }
 
   saveNote(text: string): void {
