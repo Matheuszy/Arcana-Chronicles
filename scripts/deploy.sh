@@ -43,6 +43,9 @@ publicar() {
 VERSAO_ANTERIOR=$(git rev-parse HEAD)
 git fetch origin main
 
+echo "Salvando backup do banco antes do deploy"
+bash -c "$(git show "$DEPLOY_SHA:scripts/backup.sh")" backup.sh deploy 5
+
 echo "Publicando $DEPLOY_SHA (anterior: $VERSAO_ANTERIOR)"
 
 if publicar "$DEPLOY_SHA"; then
