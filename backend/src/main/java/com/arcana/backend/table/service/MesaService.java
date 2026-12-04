@@ -271,27 +271,32 @@ public class MesaService {
         return decidir(solicitacao, StatusSolicitacao.RECUSADA);
     }
 
-    public PersonagemResponseDto buscarFichaDeParticipante(Long mesaId, Long characterId, Long masterId) {
-        return PersonagemResponseDto.from(buscarPersonagemDeParticipante(mesaId, characterId, masterId));
+    public PersonagemResponseDto buscarFichaDeParticipante(Long mesaId, Long characterId, Long usuarioId) {
+        return PersonagemResponseDto.from(buscarPersonagemDeParticipante(mesaId, characterId, usuarioId, false));
     }
 
     public List<RolagemDeFichaDto> buscarRolagensDeFichaDeParticipante(Long mesaId, Long characterId, Long masterId) {
-        Long personagemId = buscarPersonagemDeParticipante(mesaId, characterId, masterId).getId();
+        Long personagemId = buscarPersonagemDeParticipante(mesaId, characterId, masterId, true).getId();
         return rolagemDeFichaRepository.historico(personagemId).stream()
                 .map(RolagemDeFichaDto::from)
                 .toList();
     }
 
-    public Optional<FotoDoPersonagemDto> buscarFotoDeParticipante(Long mesaId, Long characterId, Long masterId) {
-        Long personagemId = buscarPersonagemDeParticipante(mesaId, characterId, masterId).getId();
+    public Optional<FotoDoPersonagemDto> buscarFotoDeParticipante(Long mesaId, Long characterId, Long usuarioId) {
+        Long personagemId = buscarPersonagemDeParticipante(mesaId, characterId, usuarioId, false).getId();
         return fotoDoPersonagemService.buscarDePersonagem(personagemId);
     }
 
-    private Personagem buscarPersonagemDeParticipante(Long mesaId, Long characterId, Long masterId) {
+    private Personagem buscarPersonagemDeParticipante(Long mesaId, Long characterId, Long usuarioId, boolean somenteMestre) {
         Mesa mesa = findOrThrow(mesaId);
-        validarMestreDaMesa(mesa, masterId, "Apenas o mestre da mesa pode ver fichas de outros participantes.");
+        if (somenteMestre) {
+            validarMestreDaMesa(mesa, usuarioId, "Apenas o mestre da mesa pode ver o histórico de rolagens dos participantes.");
+        } else if (!participaDaMesa(mesa, usuarioId) && !mesa.getMasterId().equals(usuarioId)) {
+            throw new AccessDeniedException("Apenas quem participa da mesa pode ver as fichas dos jogadores.");
+        }
 
         Participante participante = mesa.getParticipants().stream()
+                .filter(p -> "JOGADOR".equals(p.getRole()))
                 .filter(p -> characterId.equals(p.getCharacterId()))
                 .findFirst()
                 .orElseThrow(() -> new RecursoNaoEncontradoException(

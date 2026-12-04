@@ -94,7 +94,7 @@ export default function ParticipantsPanel({
                 </span>
               </span>
             </span>
-            {isMaster && p.role === 'JOGADOR' && (
+            {p.role === 'JOGADOR' && (p.characterId || isMaster) && (
               <span className="participant-actions">
                 {p.characterId && (
                   <button
@@ -105,13 +105,15 @@ export default function ParticipantsPanel({
                     Ver ficha
                   </button>
                 )}
-                <button
-                  className="btn btn-danger"
-                  onClick={() => removeParticipant(p)}
-                  disabled={removingId === String(p.userId)}
-                >
-                  Remover
-                </button>
+                {isMaster && (
+                  <button
+                    className="btn btn-danger"
+                    onClick={() => removeParticipant(p)}
+                    disabled={removingId === String(p.userId)}
+                  >
+                    Remover
+                  </button>
+                )}
               </span>
             )}
           </li>
