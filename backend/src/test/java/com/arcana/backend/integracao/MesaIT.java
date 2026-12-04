@@ -238,18 +238,24 @@ class MesaIT extends IntegracaoTest {
     }
 
     @Test
-    void deveLiberarFichaDoParticipanteApenasParaOMestre() throws Exception {
+    void deveLiberarFichaDoJogadorParaQuemParticipaDaMesaSemPermitirEditar() throws Exception {
         Conta mestre = registrar("MESTRE");
         Long mesaId = criarMesa(mestre);
         JogadorNaMesa aria = jogadorAceitoNaMesa(mestre, mesaId);
         JogadorNaMesa brom = jogadorAceitoNaMesa(mestre, mesaId);
+        Conta deFora = registrar("JOGADOR");
+        String fichaNaMesa = mesa(mesaId) + "/fichas/" + aria.personagemId();
 
-        getComo(mestre.token(), mesa(mesaId) + "/fichas/" + aria.personagemId())
+        getComo(mestre.token(), fichaNaMesa)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(aria.personagemId()));
-        getComo(brom.conta().token(), mesa(mesaId) + "/fichas/" + aria.personagemId())
-                .andExpect(status().isForbidden());
+        getComo(brom.conta().token(), fichaNaMesa)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(aria.personagemId()));
+        getComo(deFora.token(), fichaNaMesa).andExpect(status().isForbidden());
         getComo(brom.conta().token(), "/api/characters/" + aria.personagemId())
+                .andExpect(status().isForbidden());
+        putComo(brom.conta().token(), "/api/characters/" + aria.personagemId(), fichaDoTipo("PLAYER"))
                 .andExpect(status().isForbidden());
     }
 
@@ -265,7 +271,7 @@ class MesaIT extends IntegracaoTest {
                 .andExpect(jsonPath("$.npcIds", contains(npc.intValue())));
 
         getComo(jogador.conta().token(), "/api/characters/" + npc).andExpect(status().isForbidden());
-        getComo(jogador.conta().token(), mesa(mesaId) + "/fichas/" + npc).andExpect(status().isForbidden());
+        getComo(jogador.conta().token(), mesa(mesaId) + "/fichas/" + npc).andExpect(status().isNotFound());
     }
 
     @Test

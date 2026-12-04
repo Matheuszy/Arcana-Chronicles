@@ -243,13 +243,25 @@ class MesaServiceTest {
     }
 
     @Test
-    void deveNegarJogadorVerFotoDaFichaDeOutroParticipante() {
+    void devePermitirJogadorDaMesaVerFotoDaFichaDeOutroParticipante() {
         Mesa mesa = mesaAbertaDoMestre(1L);
         mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
         mesa.getParticipants().add(new Participante(3L, "maria", "JOGADOR", 200L));
+        FotoDoPersonagemDto foto = new FotoDoPersonagemDto("image/webp", new byte[]{1, 2, 3});
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+        when(personagemRepository.findById(100L)).thenReturn(Optional.of(personagemDoJogador(2L, TipoJogador.PLAYER)));
+        when(fotoDoPersonagemService.buscarDePersonagem(100L)).thenReturn(Optional.of(foto));
+
+        assertEquals(Optional.of(foto), service.buscarFotoDeParticipante(1L, 100L, 3L));
+    }
+
+    @Test
+    void deveNegarFotoDaFichaParaQuemNaoParticipaDaMesa() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
 
-        assertThrows(AccessDeniedException.class, () -> service.buscarFotoDeParticipante(1L, 100L, 3L));
+        assertThrows(AccessDeniedException.class, () -> service.buscarFotoDeParticipante(1L, 100L, 9L));
         verifyNoInteractions(fotoDoPersonagemService);
     }
 
@@ -264,14 +276,34 @@ class MesaServiceTest {
     }
 
     @Test
-    void deveNegarJogadorVerFichaDeOutroParticipante() {
+    void devePermitirJogadorDaMesaVerFichaDeOutroParticipante() {
         Mesa mesa = mesaAbertaDoMestre(1L);
         mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
         mesa.getParticipants().add(new Participante(3L, "maria", "JOGADOR", 200L));
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+        when(personagemRepository.findById(100L)).thenReturn(Optional.of(personagemDoJogador(2L, TipoJogador.PLAYER)));
 
+        assertEquals("Thorn", service.buscarFichaDeParticipante(1L, 100L, 3L).name());
+    }
+
+    @Test
+    void deveNegarFichaDeParticipanteParaQuemNaoParticipaDaMesa() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
         when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
 
-        assertThrows(AccessDeniedException.class, () -> service.buscarFichaDeParticipante(1L, 100L, 3L));
+        assertThrows(AccessDeniedException.class, () -> service.buscarFichaDeParticipante(1L, 100L, 9L));
+        verify(personagemRepository, never()).findById(any());
+    }
+
+    @Test
+    void naoDeveAbrirFichaQueNaoPertenceAUmJogadorDaMesa() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.getParticipants().add(new Participante(1L, "gandalf", "MESTRE", 300L));
+        mesa.getParticipants().add(new Participante(2L, "joao", "JOGADOR", 100L));
+        when(mesaRepository.findById(1L)).thenReturn(Optional.of(mesa));
+
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.buscarFichaDeParticipante(1L, 300L, 2L));
         verify(personagemRepository, never()).findById(any());
     }
 
