@@ -229,6 +229,24 @@ public class CombateService {
         return mesa.combate().alterar(combateId, combate -> combate.mudarTamanho(entradaId, tamanho));
     }
 
+    public MarcacaoNaArena marcar(MesaAtiva mesa, AcessoMesaDto acesso, String combateId, Integer x, Integer y) {
+        exigirMesaEmAndamento(mesa);
+        if (x == null || y == null) {
+            throw new IllegalArgumentException("Escolha o quadrado que vai ser marcado.");
+        }
+        if (ehMestre(acesso)) {
+            return mesa.combate().consultar(combateId,
+                    combate -> new MarcacaoNaArena(combate.marcar(x, y, "Mestre"), combate.jogadores()));
+        }
+        return mesa.combate().consultarDoJogador(acesso.userId(), combate -> {
+            if (combateId != null && !combateId.isBlank() && !combateId.equals(combate.getId())) {
+                throw new AccessDeniedException("Você só pode marcar a Arena do seu combate.");
+            }
+            String autor = combate.entrada(Combate.idDoJogador(acesso.userId())).getNomePersonagem();
+            return new MarcacaoNaArena(combate.marcar(x, y, autor), combate.jogadores());
+        });
+    }
+
     public Optional<ReacaoDeclarada> reacaoAbertaDe(MesaAtiva mesa, Long userId) {
         return mesa.combate().reacaoAbertaDe(userId);
     }

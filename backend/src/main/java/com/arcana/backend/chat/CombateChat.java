@@ -9,6 +9,7 @@ import com.arcana.backend.chat.combate.CombateDto;
 import com.arcana.backend.chat.combate.CombateService;
 import com.arcana.backend.chat.combate.CombatesDaMesaDto;
 import com.arcana.backend.chat.combate.EntradaNoCombateDto;
+import com.arcana.backend.chat.combate.MarcacaoNaArena;
 import com.arcana.backend.chat.combate.ReacaoDeclarada;
 import com.arcana.backend.chat.combate.RetratoDoCombate;
 import com.arcana.backend.chat.model.Canal;
@@ -47,7 +48,8 @@ public class CombateChat {
             ChatMessage.Type.COMBATE_ENCERRAR_REACAO,
             ChatMessage.Type.ARENA_MOVER,
             ChatMessage.Type.ARENA_CONFIGURAR,
-            ChatMessage.Type.ARENA_TAMANHO);
+            ChatMessage.Type.ARENA_TAMANHO,
+            ChatMessage.Type.ARENA_MARCAR);
 
     private static final Logger log = LoggerFactory.getLogger(CombateChat.class);
 
@@ -73,6 +75,7 @@ public class CombateChat {
         List<CombateDto> antes = combateService.estados(mesa);
         AdicaoAoCombate adicao = null;
         ReacaoDeclarada reacao = null;
+        MarcacaoNaArena marcacao = null;
 
         switch (mensagem.getType()) {
             case COMBATE_INICIAR -> combateService.iniciar(mesa, acesso, comando.nome(), comando.jogadores(),
@@ -98,6 +101,8 @@ public class CombateChat {
                     comando.largura(), comando.altura(), comando.metrosPorQuadrado());
             case ARENA_TAMANHO -> combateService.mudarTamanho(mesa, acesso, comando.combateId(),
                     comando.entradaId(), comando.tamanho());
+            case ARENA_MARCAR -> marcacao = combateService.marcar(mesa, acesso, comando.combateId(), comando.x(),
+                    comando.y());
             default -> throw new IllegalArgumentException("Comando de combate desconhecido.");
         }
 
@@ -108,6 +113,9 @@ public class CombateChat {
         }
         if (reacao != null) {
             publicarReacao(mesa, acesso, reacao);
+        }
+        if (marcacao != null) {
+            publicarMarcador(mesa, marcacao);
         }
     }
 
@@ -227,6 +235,17 @@ public class CombateChat {
         mesa.registrar(mensagem);
         for (MesaAtiva.Conexao conexao : mesa.conexoes()) {
             enviar(conexao.sessao(), mensagem);
+        }
+    }
+
+    private void publicarMarcador(MesaAtiva mesa, MarcacaoNaArena marcacao) {
+        ChatMessage evento = novoEvento(mesa, ChatMessage.Type.ARENA_MARCADOR);
+        evento.setMarcador(marcacao.marcador());
+        for (MesaAtiva.Conexao conexao : mesa.conexoes()) {
+            AcessoMesaDto acesso = conexao.acesso();
+            if ("MESTRE".equals(acesso.role()) || marcacao.jogadores().contains(acesso.userId())) {
+                enviar(conexao.sessao(), evento);
+            }
         }
     }
 

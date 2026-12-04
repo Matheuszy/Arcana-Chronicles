@@ -341,6 +341,7 @@ public class MesaChatHandler extends TextWebSocketHandler {
         message.setCombates(null);
         message.setEntradaNoCombate(null);
         message.setReacao(null);
+        message.setMarcador(null);
 
         if (message.getType() == ChatMessage.Type.SESSAO_ENCERRAR) {
             encerrarSessaoPeloMestre(session, acesso);

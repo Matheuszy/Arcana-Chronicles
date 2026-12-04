@@ -42,6 +42,10 @@ export function cellsBetween(from: Cell, to: Cell): number {
   return Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y));
 }
 
+export function describeCell(cell: Cell): string {
+  return `coluna ${cell.x + 1}, linha ${cell.y + 1}`;
+}
+
 export function formatMeters(cells: number, metersPerCell: number): string {
   const meters = Math.round(cells * metersPerCell * 10) / 10;
   return `${meters.toLocaleString('pt-BR')} m`;

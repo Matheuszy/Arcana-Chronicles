@@ -253,6 +253,89 @@
   50% { box-shadow: 0 0 0 3px rgba(246, 217, 138, 1), 0 0 22px rgba(246, 217, 138, 0.9); }
 }
 
+.arena-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+.arena-tool-group { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.arena-tool-group .btn { padding: 0.3em 0.65em; font-size: 0.82rem; min-height: var(--touch-target); }
+.arena-tool-group .btn.is-active {
+  border-color: var(--ember-bright);
+  background: rgba(201, 150, 47, 0.16);
+  color: var(--ember-bright);
+}
+.arena-tool-hint { flex: 1 1 14rem; margin: 0; font-size: 0.8rem; }
+
+.arena-board { -webkit-touch-callout: none; user-select: none; }
+.arena-board--regua,
+.arena-board--marcar { cursor: crosshair; }
+
+.arena-ruler {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  overflow: visible;
+}
+.arena-ruler line {
+  stroke: var(--ember-bright);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+}
+.arena-ruler circle { fill: var(--ember-bright); stroke: var(--ink-900); stroke-width: 2; }
+.arena-ruler-label {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -115%);
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--ink-900);
+  border: 1px solid var(--ember-bright);
+  color: var(--parchment);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.arena-ping {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 4;
+  pointer-events: none;
+}
+.arena-ping-ring {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--ember-bright);
+  border-radius: 50%;
+  box-shadow: 0 0 12px rgba(246, 217, 138, 0.8);
+  animation: arena-ping 1s ease-out 3 both;
+}
+.arena-ping-ring--late { animation-delay: 0.35s; }
+.arena-ping-label {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, 0.2rem);
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--ember-bright);
+  color: var(--ink-900);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@keyframes arena-ping {
+  0% { transform: scale(0.4); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
 .arena-selection {
   display: flex;
   flex-wrap: wrap;
@@ -275,6 +358,8 @@
 @media (prefers-reduced-motion: reduce) {
   .arena-token { transition: none; }
   .arena-token.is-turn .arena-token-face { animation: none; }
+  .arena-ping-ring { animation: none; transform: scale(1.4); }
+  .arena-ping-ring--late { display: none; }
 }
 
 @media (max-width: 860px) {

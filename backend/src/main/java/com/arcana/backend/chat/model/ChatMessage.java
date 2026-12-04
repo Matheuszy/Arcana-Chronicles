@@ -3,6 +3,7 @@ package com.arcana.backend.chat.model;
 import com.arcana.backend.chat.combate.ComandoCombate;
 import com.arcana.backend.chat.combate.CombatesDaMesaDto;
 import com.arcana.backend.chat.combate.EntradaNoCombateDto;
+import com.arcana.backend.chat.combate.MarcadorDaArena;
 import com.arcana.backend.chat.desafio.ComandoDesafio;
 import com.arcana.backend.chat.desafio.DesafioDto;
 import com.arcana.backend.chat.dice.PedidoRolagem;
@@ -29,7 +30,7 @@ public class ChatMessage {
         NOTA_COMPARTILHAR, NOTA_RECEBIDA, NOTA_COMPARTILHADA,
         COMBATE, COMBATE_INICIAR, COMBATE_ROLAR, COMBATE_ROLAR_MONSTROS, COMBATE_LIBERAR_REROLL, COMBATE_PASSAR_TURNO, COMBATE_ENCERRAR,
         COMBATE_ADICIONAR, COMBATE_ENTRADA, COMBATE_REVELAR, COMBATE_REAGIR, COMBATE_ENCERRAR_REACAO, REACAO,
-        ARENA_MOVER, ARENA_CONFIGURAR, ARENA_TAMANHO
+        ARENA_MOVER, ARENA_CONFIGURAR, ARENA_TAMANHO, ARENA_MARCAR, ARENA_MARCADOR
     }
 
     private String id;
@@ -56,6 +57,7 @@ public class ChatMessage {
     private CombatesDaMesaDto combates;
     private EntradaNoCombateDto entradaNoCombate;
     private String reacao;
+    private MarcadorDaArena marcador;
 
     // ── DiceRollResult aninhado ───────────────────────────────────────────────
 
@@ -155,4 +157,6 @@ public class ChatMessage {
     public void setEntradaNoCombate(EntradaNoCombateDto entradaNoCombate) { this.entradaNoCombate = entradaNoCombate; }
     public String getReacao() { return reacao; }
     public void setReacao(String reacao) { this.reacao = reacao; }
+    public MarcadorDaArena getMarcador() { return marcador; }
+    public void setMarcador(MarcadorDaArena marcador) { this.marcador = marcador; }
 }

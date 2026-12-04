@@ -115,6 +115,17 @@ const TAB_LABEL: Record<RoomTab, string> = {
 
 const isChannel = (tab: RoomTab): tab is Channel => (CHANNELS as string[]).includes(tab);
 
+function isFirstArenaAlert(combatId: string): boolean {
+  const key = `arcana:aviso-da-arena:${combatId}`;
+  try {
+    if (window.sessionStorage.getItem(key)) return false;
+    window.sessionStorage.setItem(key, '1');
+  } catch {
+    return true;
+  }
+  return true;
+}
+
 type MessagesByChannel = Record<Channel, ChatMessage[]>;
 type UnreadByChannel = Record<Channel, number>;
 
@@ -208,6 +219,7 @@ export default function TableRoom() {
     combats,
     summaries: combatSummaries,
     arrival: combatArrival,
+    ping: arenaPing,
     handleMessage: handleCombatMessage,
     reset: resetCombat,
   } = useCombat();
@@ -278,7 +290,7 @@ export default function TableRoom() {
     turnCombat?.participantes.find((entry) => entry.id === turnCombat.turnoDe)?.nomePersonagem ?? '';
   const turnRound = turnCombat?.rodada ?? 0;
   const [combatAlerts, setCombatAlerts] = useState<
-    { key: string; kind: CombatAlertKind; title: string; detail: string }[]
+    { key: string; kind: CombatAlertKind; title: string; detail: string; arena?: boolean }[]
   >([]);
   const dismissCombatAlert = useCallback(() => setCombatAlerts((current) => current.slice(1)), []);
   const lastAnnouncedTurn = useRef<string | null>(null);
@@ -312,6 +324,17 @@ export default function TableRoom() {
           ],
     );
   }, [combatArrival]);
+
+  const myCombatId = myCombat?.id ?? null;
+  const myCombatName = myCombat?.nome ?? '';
+
+  useEffect(() => {
+    if (!myCombatId || !isFirstArenaAlert(myCombatId)) return;
+    setCombatAlerts((current) => [
+      ...current,
+      { key: `inicio-${myCombatId}`, kind: 'start', title: 'Combate!', detail: myCombatName, arena: true },
+    ]);
+  }, [myCombatId, myCombatName]);
 
   const loadTable = useCallback(() => {
     if (!id) return;
@@ -933,6 +956,8 @@ export default function TableRoom() {
           onMove={chatService.moveToken.bind(chatService)}
           onConfigure={chatService.configureArena.bind(chatService)}
           onResize={chatService.resizeToken.bind(chatService)}
+          ping={arenaPing}
+          onPing={chatService.pingArena.bind(chatService)}
           renderActions={(combat) => (
             <CombatBoard
               combats={[combat]}
@@ -1187,6 +1212,17 @@ export default function TableRoom() {
           kind={combatAlerts[0].kind}
           title={combatAlerts[0].title}
           detail={combatAlerts[0].detail}
+          action={
+            combatAlerts[0].arena && !arenaOpen
+              ? {
+                  label: '🗺 Abrir Arena',
+                  onClick: () => {
+                    openArena();
+                    dismissCombatAlert();
+                  },
+                }
+              : undefined
+          }
           onClose={dismissCombatAlert}
         />
       )}

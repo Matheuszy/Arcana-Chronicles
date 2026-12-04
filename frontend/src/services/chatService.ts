@@ -258,6 +258,10 @@ class ChatService {
     this.sendCombatCommand('ARENA_TAMANHO', { combateId: combatId, entradaId: entryId, tamanho: size });
   }
 
+  pingArena(combatId: string, x: number, y: number): void {
+    this.sendCombatCommand('ARENA_MARCAR', { combateId: combatId, x, y });
+  }
+
   saveNote(text: string): void {
     this.send({ type: 'NOTA_SALVAR', content: text });
   }
