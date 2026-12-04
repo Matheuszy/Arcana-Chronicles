@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -280,5 +281,112 @@ class ChatIT extends IntegracaoTest {
         jogadorAceitoNaMesa(mestre, mesaId);
 
         chatDoMestre.aguardar("PARTICIPANTES");
+    }
+
+    private JsonNode aguardarCombates(ClienteChat cliente, Predicate<JsonNode> condicao) throws Exception {
+        long limite = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (System.nanoTime() < limite) {
+            JsonNode combates = cliente.aguardar("COMBATE").get("combates");
+            if (condicao.test(combates)) {
+                return combates;
+            }
+        }
+        throw new AssertionError("O estado esperado do combate não chegou a tempo.");
+    }
+
+    private void iniciarCombate(ClienteChat chatDoMestre, List<Long> jogadores) throws Exception {
+        chatDoMestre.enviar(Map.of("type", "COMBATE_INICIAR",
+                "comandoCombate", Map.of("nome", "Emboscada na ponte", "jogadores", jogadores)));
+        aguardarCombates(chatDoMestre, combates -> combates.get("completos").size() == 1);
+    }
+
+    private int combatesSalvos(Long mesaId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM mesa_combates WHERE mesa_id = ?", Integer.class, mesaId);
+    }
+
+    private void encerrarSessao(ClienteChat chatDoMestre, ClienteChat... outros) throws Exception {
+        chatDoMestre.enviar(Map.of("type", "SESSAO_ENCERRAR"));
+        assertEquals(WebSocket.NORMAL_CLOSURE, chatDoMestre.aguardarFechamento());
+        for (ClienteChat outro : outros) {
+            assertEquals(WebSocket.NORMAL_CLOSURE, outro.aguardarFechamento());
+        }
+    }
+
+    @Test
+    void deveRetomarOCombateQuandoASessaoEReabertaDepoisDoMestreSair() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+
+        chatDoJogador.enviar(Map.of("type", "COMBATE_ROLAR", "comandoCombate", Map.of("modo", "NORMAL")));
+        JsonNode emAndamento = aguardarCombates(chatDoMestre,
+                combates -> "EM_ANDAMENTO".equals(combates.path("completos").path(0).path("fase").asText()))
+                .get("completos").get(0);
+        encerrarSessao(chatDoMestre, chatDoJogador);
+        assertEquals(1, combatesSalvos(mesaId));
+
+        JsonNode retomadoPeloMestre = conectar(mesaId, mestre).aguardar("COMBATE").get("combates").get("completos");
+        JsonNode retomadoPeloJogador = conectar(mesaId, jogador.conta()).aguardar("COMBATE").get("combates")
+                .get("completos");
+
+        assertEquals(emAndamento, retomadoPeloMestre.get(0));
+        assertEquals("Emboscada na ponte", retomadoPeloJogador.get(0).get("nome").asText());
+        assertEquals(emAndamento.get("participantes").get(0).get("iniciativa"),
+                retomadoPeloJogador.get(0).get("participantes").get(0).get("iniciativa"));
+    }
+
+    @Test
+    void deveTirarDoCombateSalvoQuemDeixaAMesaEnquantoASalaEstaVazia() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa aria = jogadorAceitoNaMesa(mestre, mesaId);
+        JogadorNaMesa brom = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDaAria = conectar(mesaId, aria.conta());
+        ClienteChat chatDoBrom = conectar(mesaId, brom.conta());
+        iniciarCombate(chatDoMestre, List.of(aria.conta().id(), brom.conta().id()));
+        encerrarSessao(chatDoMestre, chatDaAria, chatDoBrom);
+
+        deleteComo(mestre.token(), "/api/tables/" + mesaId + "/participantes/" + brom.conta().id())
+                .andExpect(status().isOk());
+
+        JsonNode participantes = conectar(mesaId, mestre).aguardar("COMBATE").get("combates").get("completos")
+                .get(0).get("participantes");
+        assertEquals(1, participantes.size());
+        assertEquals(String.valueOf(aria.conta().id()), participantes.get(0).get("id").asText());
+    }
+
+    @Test
+    void deveApagarOsCombatesSalvosQuandoAMesaEEncerrada() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        conectar(mesaId, jogador.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+        assertEquals(1, combatesSalvos(mesaId));
+
+        patchComo(mestre.token(), "/api/tables/" + mesaId + "/status", Map.of("status", "ENCERRADA"))
+                .andExpect(status().isOk());
+
+        assertEquals(0, combatesSalvos(mesaId));
+    }
+
+    @Test
+    void deveApagarOCombateSalvoQuandoOMestreEncerraOCombate() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        conectar(mesaId, jogador.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+
+        chatDoMestre.enviar(Map.of("type", "COMBATE_ENCERRAR", "comandoCombate", Map.of()));
+        aguardarCombates(chatDoMestre, combates -> combates.get("completos").isEmpty());
+
+        assertEquals(0, combatesSalvos(mesaId));
     }
 }

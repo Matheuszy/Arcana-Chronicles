@@ -11,7 +11,14 @@ public record ResumoCombateDto(
 ) {
 
     public static ResumoCombateDto de(Combate combate) {
-        return new ResumoCombateDto(combate.getId(), combate.getNome(), combate.getFase(), combate.getRodada(),
-                combate.nomesDosJogadores());
+        return de(CombateDto.de(combate));
+    }
+
+    public static ResumoCombateDto de(CombateDto combate) {
+        return new ResumoCombateDto(combate.id(), combate.nome(), combate.fase(), combate.rodada(),
+                combate.participantes().stream()
+                        .filter(entrada -> entrada.tipo() == Combate.TipoEntrada.JOGADOR)
+                        .map(CombateDto.EntradaDto::nomePersonagem)
+                        .toList());
     }
 }

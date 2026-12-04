@@ -302,4 +302,51 @@ class CombateTest {
         assertEquals("30", combate.idDoTurno());
         assertEquals(List.of("20", "30", "40"), ordem());
     }
+
+    @Test
+    void deveRestaurarOCombateIgualAoRetratoComTurnoReacoesEOcultos() {
+        todosRolam(20, 15, 10);
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 1, true);
+        combate.passarTurno();
+        combate.declararReacao("20", new Combate.Reacao(Combate.TipoReacao.OUTRA, "Escudo"));
+        combate.liberarRerolagem(List.of("40"));
+
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        assertEquals(combate.retrato(), restaurado.retrato());
+        assertEquals(CombateDto.de(combate), CombateDto.de(restaurado));
+        assertEquals("30", restaurado.idDoTurno());
+        assertTrue(restaurado.entrada("monstro-1").isOculto());
+        assertEquals("Escudo", restaurado.entrada("20").getReacaoAberta().rotulo());
+    }
+
+    @Test
+    void deveContinuarOCombateRestauradoDoMesmoJeitoQueOOriginal() {
+        todosRolam(20, 15, 10);
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 1, false);
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        for (Combate alvo : List.of(combate, restaurado)) {
+            alvo.passarTurno();
+            alvo.passarTurno();
+            alvo.passarTurno();
+            alvo.adicionarMonstro(500L, "Goblin", "Goblin 2", "Mestre", 2, 1, false);
+        }
+
+        assertEquals(CombateDto.de(combate), CombateDto.de(restaurado));
+        assertEquals(2, restaurado.getRodada());
+        assertEquals("monstro-2", restaurado.entradasEmOrdem().get(4).getId());
+    }
+
+    @Test
+    void deveRestaurarCombateAindaRolandoIniciativaSemTurno() {
+        combate.registrarIniciativa("20", total(12));
+
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        assertEquals(Combate.Fase.INICIATIVA, restaurado.getFase());
+        assertNull(restaurado.idDoTurno());
+        assertEquals(12, restaurado.entrada("20").getIniciativa().total());
+        assertTrue(restaurado.entrada("30").aguardandoRolagem());
+    }
 }
