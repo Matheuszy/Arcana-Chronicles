@@ -1,4 +1,13 @@
-import { KeyboardEvent, PointerEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import Select from '../../../components/ui/Select';
 import {
   ARENA_MAX_SIDE,
@@ -13,11 +22,13 @@ import {
   TokenSize,
   currentTurnName,
 } from '../../../types/combat';
+import { ReceivedPing } from '../useCombat';
 import {
   Cell,
   canPlace,
   cellsBetween,
   clampToArena,
+  describeCell,
   formatMeters,
   initialsOf,
   positionOf,
@@ -28,7 +39,28 @@ import './Arena.css';
 const BASE_CELL = 40;
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const NOTICE_DURATION_MS = 4000;
+const PING_DURATION_MS = 3000;
+const PING_COOLDOWN_MS = 1000;
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_TOLERANCE_PX = 10;
+const CLICK_GUARD_MS = 400;
 const DESKTOP_QUERY = '(min-width: 861px)';
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+const ARROW_STEPS: Record<string, Cell> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+};
+
+type Tool = 'MOVER' | 'REGUA' | 'MARCAR';
+
+const TOOL_HINT: Record<Tool, string> = {
+  MOVER: 'Selecione um token para mover. Alt + clique ou segurar o dedo num quadrado manda um marcador.',
+  REGUA: 'Toque na origem e depois no destino para medir. Esc limpa a medida.',
+  MARCAR: 'Toque num quadrado para mostrar a todos do combate onde olhar.',
+};
 
 interface DragState {
   entryId: string;
@@ -37,6 +69,19 @@ interface DragState {
   origin: Cell;
   target: Cell;
   moved: boolean;
+}
+
+interface RulerState {
+  from: Cell;
+  to: Cell | null;
+  fixed: boolean;
+}
+
+interface LongPressState {
+  pointerId: number;
+  clientX: number;
+  clientY: number;
+  timer: number;
 }
 
 export interface ArenaNotice {
@@ -53,25 +98,37 @@ interface ArenaProps {
   chatOpen: boolean;
   chatUnread: number;
   notice: ArenaNotice | null;
+  ping: ReceivedPing | null;
   onToggleChat: () => void;
   onClose: () => void;
   onMove: (combatId: string, entryId: string, x: number, y: number) => void;
   onConfigure: (combatId: string, arena: ArenaConfig) => void;
   onResize: (combatId: string, entryId: string, size: TokenSize) => void;
+  onPing: (combatId: string, x: number, y: number) => void;
   renderActions: (combat: Combat) => ReactNode;
 }
 
 const sameCell = (a: Cell | null, b: Cell | null) => a !== null && b !== null && a.x === b.x && a.y === b.y;
 
+const isMine = (entry: CombatEntry, viewerId: string | null) =>
+  entry.tipo === 'JOGADOR' && String(entry.controladorId) === viewerId;
+
+const cellCenter = (cell: Cell, size: number) => ({ x: (cell.x + 0.5) * size, y: (cell.y + 0.5) * size });
+
 function describeToken(entry: CombatEntry, combat: Combat, viewerId: string | null): string {
   const position = positionOf(entry);
   const parts = [entry.nomePersonagem, TOKEN_CATEGORY_LABEL[entry.categoria]];
-  if (position) parts.push(`coluna ${position.x + 1}, linha ${position.y + 1}`);
+  if (position) parts.push(describeCell(position));
   if (entry.tamanho !== 'MEDIO') parts.push(TOKEN_SIZE_LABEL[entry.tamanho].toLowerCase());
   if (combat.turnoDe === entry.id) parts.push('turno atual');
-  if (entry.tipo === 'JOGADOR' && String(entry.controladorId) === viewerId) parts.push('seu token');
+  if (isMine(entry, viewerId)) parts.push('seu token');
   if (entry.oculto) parts.push('oculto para os jogadores');
   return parts.join(', ');
+}
+
+function distanceLabel(from: Cell, to: Cell, metersPerCell: number): string {
+  const cells = cellsBetween(from, to);
+  return `${formatMeters(cells, metersPerCell)} · ${cells} ${cells === 1 ? 'quadrado' : 'quadrados'}`;
 }
 
 function ArenaSettings({
@@ -167,11 +224,13 @@ export default function Arena({
   chatOpen,
   chatUnread,
   notice,
+  ping,
   onToggleChat,
   onClose,
   onMove,
   onConfigure,
   onResize,
+  onPing,
   renderActions,
 }: ArenaProps) {
   const [selectedCombatId, setSelectedCombatId] = useState<string | null>(null);
@@ -179,22 +238,140 @@ export default function Arena({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [hover, setHover] = useState<Cell | null>(null);
+  const [keyTarget, setKeyTarget] = useState<Cell | null>(null);
+  const [tool, setTool] = useState<Tool>('MOVER');
+  const [ruler, setRuler] = useState<RulerState | null>(null);
+  const [pings, setPings] = useState<ReceivedPing[]>([]);
+  const [announcement, setAnnouncement] = useState('');
   const [stripOpen, setStripOpen] = useState(true);
   const [actionsOpen, setActionsOpen] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [visibleNotice, setVisibleNotice] = useState<string | null>(null);
-  const suppressClick = useRef(false);
+  const clickGuardUntil = useRef(0);
+  const longPress = useRef<LongPressState | null>(null);
+  const lastPingAt = useRef(0);
   const boardRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const tokenRefs = useRef(new Map<string, HTMLButtonElement>());
+  const pingTimers = useRef(new Set<number>());
+  const lastTurn = useRef<string | null>(null);
+  const lastPositions = useRef<{ combatId: string; positions: Map<string, string> } | null>(null);
+  const staleNoticeKey = useRef(notice?.key);
+  const stalePingKey = useRef(ping?.key);
 
   const combat = combats.find((c) => c.id === selectedCombatId) ?? combats[0] ?? null;
   const cell = Math.round(BASE_CELL * ZOOM_STEPS[zoomIndex]);
+  const latest = useRef({ combat, cell });
 
   useEffect(() => {
-    if (!notice) return;
+    latest.current = { combat, cell };
+  });
+
+  const announce = useCallback((text: string) => {
+    setAnnouncement((current) => (current === text ? `${text} ` : text));
+  }, []);
+
+  const scrollToEntry = useCallback((entryId: string | null | undefined, onlyIfHidden: boolean, smooth: boolean) => {
+    const { combat: current, cell: size } = latest.current;
+    const viewport = viewportRef.current;
+    const board = boardRef.current;
+    const entry = current?.participantes.find((e) => e.id === entryId);
+    const position = entry ? positionOf(entry) : null;
+    if (!viewport || !board || !entry || !position) return;
+    const side = tokenSide(entry) * size;
+    const left = board.offsetLeft + position.x * size;
+    const top = board.offsetTop + position.y * size;
+    const visible =
+      left >= viewport.scrollLeft &&
+      top >= viewport.scrollTop &&
+      left + side <= viewport.scrollLeft + viewport.clientWidth &&
+      top + side <= viewport.scrollTop + viewport.clientHeight;
+    if (onlyIfHidden && visible) return;
+    const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
+    viewport.scrollTo({
+      left: left + side / 2 - viewport.clientWidth / 2,
+      top: top + side / 2 - viewport.clientHeight / 2,
+      behavior: smooth && !reduced ? 'smooth' : 'auto',
+    });
+  }, []);
+
+  const focusEntry = (entryId: string) => {
+    scrollToEntry(entryId, false, true);
+    tokenRefs.current.get(entryId)?.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    if (!notice || notice.key === staleNoticeKey.current) return;
     setVisibleNotice(notice.text);
     const timer = window.setTimeout(() => setVisibleNotice(null), NOTICE_DURATION_MS);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  useEffect(() => {
+    const timers = pingTimers.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+      if (longPress.current) window.clearTimeout(longPress.current.timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ping || ping.key === stalePingKey.current) return;
+    setPings((current) => [...current.filter((p) => p.key !== ping.key), ping]);
+    const timer = window.setTimeout(() => {
+      setPings((current) => current.filter((p) => p.key !== ping.key));
+      pingTimers.current.delete(timer);
+    }, PING_DURATION_MS);
+    pingTimers.current.add(timer);
+    if (ping.combateId === latest.current.combat?.id) {
+      announce(`${ping.autor} marcou ${describeCell(ping)}.`);
+    }
+  }, [ping, announce]);
+
+  const myEntry = combat?.participantes.find((entry) => isMine(entry, viewerId) && positionOf(entry) !== null) ?? null;
+  const turnSignature = combat ? `${combat.id}:${combat.rodada}:${combat.turnoDe ?? ''}` : null;
+
+  useEffect(() => {
+    const previous = lastTurn.current;
+    lastTurn.current = turnSignature;
+    const current = latest.current.combat;
+    if (!current || !turnSignature || previous === turnSignature) return;
+    if (previous === null || !previous.startsWith(`${current.id}:`)) {
+      const mine = current.participantes.find((entry) => isMine(entry, viewerId));
+      scrollToEntry(mine?.id ?? current.turnoDe, false, false);
+      return;
+    }
+    const name = currentTurnName(current);
+    if (name) announce(`Vez de ${name}.`);
+    scrollToEntry(current.turnoDe, true, true);
+  }, [turnSignature, viewerId, scrollToEntry, announce]);
+
+  useEffect(() => {
+    if (!combat) {
+      lastPositions.current = null;
+      return;
+    }
+    const positions = new Map<string, string>();
+    combat.participantes.forEach((entry) => {
+      const position = positionOf(entry);
+      if (position) positions.set(entry.id, `${position.x},${position.y}`);
+    });
+    const previous = lastPositions.current;
+    lastPositions.current = { combatId: combat.id, positions };
+    if (!previous || previous.combatId !== combat.id) return;
+    const moved = combat.participantes.filter((entry) => {
+      const before = previous.positions.get(entry.id);
+      const now = positions.get(entry.id);
+      return before !== undefined && now !== undefined && before !== now;
+    });
+    if (moved.length === 1) {
+      const position = positionOf(moved[0]);
+      if (position) announce(`${moved[0].nomePersonagem} foi para ${describeCell(position)}.`);
+    } else if (moved.length > 1) {
+      announce(`${moved.length} tokens mudaram de lugar.`);
+    }
+  }, [combat, announce]);
 
   const showNotice = (text: string) => {
     setVisibleNotice(text);
@@ -206,10 +383,7 @@ export default function Arena({
     canSend &&
     !paused &&
     (isMaster ||
-      (entry.tipo === 'JOGADOR' &&
-        String(entry.controladorId) === viewerId &&
-        combat.fase === 'EM_ANDAMENTO' &&
-        combat.turnoDe === entry.id));
+      (isMine(entry, viewerId) && combat.fase === 'EM_ANDAMENTO' && combat.turnoDe === entry.id));
 
   const entries = combat ? combat.participantes.filter((entry) => positionOf(entry) !== null) : [];
   const selected = entries.find((entry) => entry.id === selectedId) ?? null;
@@ -231,12 +405,46 @@ export default function Arena({
 
   const arena = combat.arena;
   const turnName = currentTurnName(combat);
+  const turnEntry = entries.find((entry) => entry.id === combat.turnoDe) ?? null;
+
+  const clearSelection = () => {
+    setSelectedId(null);
+    setKeyTarget(null);
+    setHover(null);
+  };
+
+  const chooseTool = (next: Tool) => {
+    setTool((current) => (current === next && next !== 'MOVER' ? 'MOVER' : next));
+    clearSelection();
+    setRuler(null);
+  };
 
   const cellFromPointer = (clientX: number, clientY: number): Cell | null => {
     const board = boardRef.current;
     if (!board) return null;
     const rect = board.getBoundingClientRect();
-    return { x: Math.floor((clientX - rect.left) / cell), y: Math.floor((clientY - rect.top) / cell) };
+    const pointed = { x: Math.floor((clientX - rect.left) / cell), y: Math.floor((clientY - rect.top) / cell) };
+    return clampToArena(arena, pointed, 1);
+  };
+
+  const guardClick = (ms: number) => {
+    clickGuardUntil.current = Date.now() + ms;
+  };
+
+  const clickGuarded = () => Date.now() < clickGuardUntil.current;
+
+  const sendPing = (target: Cell) => {
+    if (!canSend || paused) {
+      showNotice(paused ? 'A mesa está pausada. A Arena fica congelada até o mestre retomar.' : 'Aguarde a conexão voltar para marcar.');
+      return;
+    }
+    const now = Date.now();
+    if (now - lastPingAt.current < PING_COOLDOWN_MS) {
+      showNotice('Aguarde um instante para marcar de novo.');
+      return;
+    }
+    lastPingAt.current = now;
+    onPing(combat.id, target.x, target.y);
   };
 
   const requestMove = (entry: CombatEntry, target: Cell) => {
@@ -247,12 +455,17 @@ export default function Arena({
       return;
     }
     onMove(combat.id, entry.id, target.x, target.y);
-    setSelectedId(null);
-    setHover(null);
+    clearSelection();
+  };
+
+  const cancelLongPress = () => {
+    if (!longPress.current) return;
+    window.clearTimeout(longPress.current.timer);
+    longPress.current = null;
   };
 
   const startDrag = (event: PointerEvent<HTMLButtonElement>, entry: CombatEntry) => {
-    if (!canMove(entry) || event.button !== 0) return;
+    if (tool !== 'MOVER' || event.altKey || !canMove(entry) || event.button !== 0) return;
     const origin = positionOf(entry);
     const pointed = cellFromPointer(event.clientX, event.clientY);
     if (!origin || !pointed) return;
@@ -267,7 +480,33 @@ export default function Arena({
     });
   };
 
+  const handleBoardPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse') return;
+    const pointed = cellFromPointer(event.clientX, event.clientY);
+    if (!pointed) return;
+    cancelLongPress();
+    longPress.current = {
+      pointerId: event.pointerId,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      timer: window.setTimeout(() => {
+        longPress.current = null;
+        guardClick(60_000);
+        setDrag(null);
+        sendPing(pointed);
+      }, LONG_PRESS_MS),
+    };
+  };
+
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const press = longPress.current;
+    if (
+      press &&
+      press.pointerId === event.pointerId &&
+      Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > LONG_PRESS_TOLERANCE_PX
+    ) {
+      cancelLongPress();
+    }
     const pointed = cellFromPointer(event.clientX, event.clientY);
     if (!pointed) return;
     if (drag && event.pointerId === drag.pointerId) {
@@ -283,59 +522,112 @@ export default function Arena({
       }
       return;
     }
-    if (selected && event.pointerType === 'mouse' && canMove(selected)) {
+    if (event.pointerType !== 'mouse') return;
+    if (tool === 'REGUA') {
+      if (ruler && !ruler.fixed && !sameCell(ruler.to, pointed)) setRuler({ ...ruler, to: pointed });
+      return;
+    }
+    if (tool === 'MOVER' && selected && canMove(selected)) {
       const target = clampToArena(arena, pointed, tokenSide(selected));
-      if (!sameCell(target, hover)) setHover(target);
+      if (!sameCell(target, hover)) {
+        setHover(target);
+        setKeyTarget(null);
+      }
     }
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (longPress.current?.pointerId === event.pointerId) cancelLongPress();
+    if (clickGuardUntil.current - Date.now() > CLICK_GUARD_MS) guardClick(CLICK_GUARD_MS);
     if (!drag || event.pointerId !== drag.pointerId) return;
     const entry = entries.find((e) => e.id === drag.entryId);
     if (drag.moved) {
-      suppressClick.current = true;
+      guardClick(CLICK_GUARD_MS);
       if (entry) requestMove(entry, drag.target);
     }
     setDrag(null);
   };
 
-  const handleTokenClick = (entry: CombatEntry) => {
-    if (suppressClick.current) {
-      suppressClick.current = false;
-      return;
-    }
+  const handleTokenClick = (event: MouseEvent<HTMLButtonElement>, entry: CombatEntry) => {
+    if (tool !== 'MOVER' || event.altKey) return;
+    event.stopPropagation();
+    if (clickGuarded()) return;
     if (selectedId === entry.id) {
-      setSelectedId(null);
-      setHover(null);
+      clearSelection();
       return;
     }
-    if (isMaster || canMove(entry)) setSelectedId(entry.id);
+    if (isMaster || canMove(entry)) {
+      setSelectedId(entry.id);
+      setKeyTarget(null);
+      setHover(null);
+    }
   };
 
-  const handleBoardClick = (clientX: number, clientY: number) => {
-    if (suppressClick.current) {
-      suppressClick.current = false;
+  const handleBoardClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (clickGuarded()) return;
+    const pointed = cellFromPointer(event.clientX, event.clientY);
+    if (!pointed) return;
+    if (event.altKey || tool === 'MARCAR') {
+      sendPing(pointed);
+      return;
+    }
+    if (tool === 'REGUA') {
+      if (!ruler || ruler.fixed) {
+        setRuler({ from: pointed, to: null, fixed: false });
+        announce(`Origem da medida em ${describeCell(pointed)}.`);
+        return;
+      }
+      setRuler({ from: ruler.from, to: pointed, fixed: true });
+      announce(`Distância: ${distanceLabel(ruler.from, pointed, arena.metrosPorQuadrado)}.`);
       return;
     }
     if (!selected || !canMove(selected)) return;
-    const pointed = cellFromPointer(clientX, clientY);
-    if (!pointed) return;
     requestMove(selected, clampToArena(arena, pointed, tokenSide(selected)));
+  };
+
+  const handleTokenKeyDown = (event: KeyboardEvent<HTMLButtonElement>, entry: CombatEntry) => {
+    if (selectedId !== entry.id || !canMove(entry)) return;
+    const origin = positionOf(entry);
+    if (!origin) return;
+    const step = ARROW_STEPS[event.key];
+    if (step) {
+      event.preventDefault();
+      const base = keyTarget ?? origin;
+      const next = clampToArena(arena, { x: base.x + step.x, y: base.y + step.y }, tokenSide(entry));
+      setKeyTarget(next);
+      setHover(null);
+      const blocked = canPlace(arena, combat.participantes, entry, next) ? '' : ', ocupado';
+      announce(`Destino ${describeCell(next)}, ${formatMeters(cellsBetween(origin, next), arena.metrosPorQuadrado)}${blocked}.`);
+      return;
+    }
+    if (event.key === 'Enter' && keyTarget) {
+      event.preventDefault();
+      requestMove(entry, keyTarget);
+    }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
-      setSelectedId(null);
+      clearSelection();
       setDrag(null);
-      setHover(null);
+      setRuler(null);
     }
   };
 
   const movingEntry = drag ? entries.find((e) => e.id === drag.entryId) ?? null : selected;
-  const preview: Cell | null = drag ? (drag.moved ? drag.target : null) : selected && canMove(selected) ? hover : null;
+  const preview: Cell | null = drag
+    ? drag.moved
+      ? drag.target
+      : null
+    : selected && canMove(selected)
+      ? keyTarget ?? hover
+      : null;
   const previewOrigin = movingEntry ? positionOf(movingEntry) : null;
   const previewValid =
     preview !== null && movingEntry !== null && canPlace(arena, combat.participantes, movingEntry, preview);
+  const visiblePings = pings.filter((p) => p.combateId === combat.id);
+  const rulerEnd = ruler ? ruler.to : null;
+  const rulerText = ruler && rulerEnd ? distanceLabel(ruler.from, rulerEnd, arena.metrosPorQuadrado) : null;
 
   return (
     <section
@@ -413,7 +705,8 @@ export default function Arena({
               className={`combat-tab ${c.id === combat.id ? 'combat-tab--active' : ''}`}
               onClick={() => {
                 setSelectedCombatId(c.id);
-                setSelectedId(null);
+                clearSelection();
+                setRuler(null);
                 setSettingsOpen(false);
               }}
             >
@@ -471,6 +764,51 @@ export default function Arena({
         />
       )}
 
+      <div className="arena-toolbar">
+        <div className="arena-tool-group" role="group" aria-label="Ferramenta da Arena">
+          <button
+            type="button"
+            className={`btn btn-ghost ${tool === 'MOVER' ? 'is-active' : ''}`}
+            aria-pressed={tool === 'MOVER'}
+            onClick={() => chooseTool('MOVER')}
+          >
+            ✋ Mover
+          </button>
+          <button
+            type="button"
+            className={`btn btn-ghost ${tool === 'REGUA' ? 'is-active' : ''}`}
+            aria-pressed={tool === 'REGUA'}
+            onClick={() => chooseTool('REGUA')}
+          >
+            📏 Régua
+          </button>
+          <button
+            type="button"
+            className={`btn btn-ghost ${tool === 'MARCAR' ? 'is-active' : ''}`}
+            aria-pressed={tool === 'MARCAR'}
+            onClick={() => chooseTool('MARCAR')}
+          >
+            📍 Marcar
+          </button>
+        </div>
+        <div className="arena-tool-group" role="group" aria-label="Ir para um token">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={!turnEntry}
+            onClick={() => turnEntry && focusEntry(turnEntry.id)}
+          >
+            ◎ Vez atual
+          </button>
+          {myEntry && (
+            <button type="button" className="btn btn-ghost" onClick={() => focusEntry(myEntry.id)}>
+              ★ Meu token
+            </button>
+          )}
+        </div>
+        <p className="arena-tool-hint muted">{rulerText && tool === 'REGUA' ? `📏 ${rulerText}` : TOOL_HINT[tool]}</p>
+      </div>
+
       {paused && (
         <p className="arena-banner arena-banner--paused" role="status">
           A mesa está pausada. A Arena fica congelada até o mestre retomar.
@@ -482,16 +820,26 @@ export default function Arena({
         </p>
       )}
 
-      <div className="arena-viewport">
+      <div className="arena-viewport" ref={viewportRef}>
         <div
           ref={boardRef}
-          className={`arena-board ${drag ? 'is-dragging' : ''}`}
+          className={`arena-board arena-board--${tool.toLowerCase()} ${drag ? 'is-dragging' : ''}`}
           style={{ width: arena.largura * cell, height: arena.altura * cell, ['--arena-cell' as string]: `${cell}px` }}
+          onPointerDown={handleBoardPointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={() => setDrag(null)}
-          onPointerLeave={() => setHover(null)}
-          onClick={(e) => handleBoardClick(e.clientX, e.clientY)}
+          onPointerCancel={() => {
+            cancelLongPress();
+            setDrag(null);
+          }}
+          onPointerLeave={() => {
+            cancelLongPress();
+            setHover(null);
+          }}
+          onContextMenu={(e) => {
+            if (longPress.current || clickGuarded()) e.preventDefault();
+          }}
+          onClick={handleBoardClick}
         >
           {preview && movingEntry && (
             <div
@@ -516,7 +864,7 @@ export default function Arena({
             const position = positionOf(entry);
             if (!position) return null;
             const side = tokenSide(entry);
-            const mine = entry.tipo === 'JOGADOR' && String(entry.controladorId) === viewerId;
+            const mine = isMine(entry, viewerId);
             const classes = [
               'arena-token',
               `arena-token--${entry.categoria.toLowerCase()}`,
@@ -525,13 +873,17 @@ export default function Arena({
               entry.oculto ? 'is-hidden' : '',
               selectedId === entry.id ? 'is-selected' : '',
               drag?.entryId === entry.id ? 'is-lifted' : '',
-              canMove(entry) ? 'is-movable' : '',
+              tool === 'MOVER' && canMove(entry) ? 'is-movable' : '',
             ]
               .filter(Boolean)
               .join(' ');
             return (
               <button
                 key={entry.id}
+                ref={(node) => {
+                  if (node) tokenRefs.current.set(entry.id, node);
+                  else tokenRefs.current.delete(entry.id);
+                }}
                 type="button"
                 className={classes}
                 style={{ left: position.x * cell, top: position.y * cell, width: side * cell, height: side * cell }}
@@ -539,10 +891,8 @@ export default function Arena({
                 aria-pressed={selectedId === entry.id}
                 title={entry.nomePersonagem}
                 onPointerDown={(e) => startDrag(e, entry)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleTokenClick(entry);
-                }}
+                onClick={(e) => handleTokenClick(e, entry)}
+                onKeyDown={(e) => handleTokenKeyDown(e, entry)}
               >
                 <span className="arena-token-face">{initialsOf(entry.nomePersonagem)}</span>
                 {mine && (
@@ -558,15 +908,71 @@ export default function Arena({
               </button>
             );
           })}
+
+          {ruler && (
+            <svg
+              className="arena-ruler"
+              width={arena.largura * cell}
+              height={arena.altura * cell}
+              aria-hidden="true"
+            >
+              <circle
+                cx={cellCenter(ruler.from, cell).x}
+                cy={cellCenter(ruler.from, cell).y}
+                r={Math.max(4, cell * 0.14)}
+              />
+              {rulerEnd && (
+                <>
+                  <line
+                    x1={cellCenter(ruler.from, cell).x}
+                    y1={cellCenter(ruler.from, cell).y}
+                    x2={cellCenter(rulerEnd, cell).x}
+                    y2={cellCenter(rulerEnd, cell).y}
+                  />
+                  <circle
+                    cx={cellCenter(rulerEnd, cell).x}
+                    cy={cellCenter(rulerEnd, cell).y}
+                    r={Math.max(4, cell * 0.14)}
+                  />
+                </>
+              )}
+            </svg>
+          )}
+          {ruler && rulerEnd && rulerText && (
+            <span
+              className="arena-ruler-label"
+              style={{ left: cellCenter(rulerEnd, cell).x, top: rulerEnd.y * cell }}
+              aria-hidden="true"
+            >
+              {rulerText}
+            </span>
+          )}
+
+          {visiblePings.map((p) => (
+            <div
+              key={p.key}
+              className="arena-ping"
+              style={{ left: p.x * cell, top: p.y * cell, width: cell, height: cell }}
+              aria-hidden="true"
+            >
+              <span className="arena-ping-ring" />
+              <span className="arena-ping-ring arena-ping-ring--late" />
+              <span className="arena-ping-label">{p.autor}</span>
+            </div>
+          ))}
         </div>
       </div>
+
+      <p className="ui-visually-hidden" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </p>
 
       {selected && (
         <div className="arena-selection" role="status">
           <strong>{selected.nomePersonagem}</strong>
           <span className="muted">
             {canMove(selected)
-              ? 'Arraste o token ou toque no quadrado de destino.'
+              ? 'Arraste, toque no quadrado de destino ou use as setas e Enter.'
               : 'A mesa precisa estar conectada e em andamento para mover.'}
           </span>
           {isMaster && (
@@ -580,7 +986,7 @@ export default function Arena({
               />
             </div>
           )}
-          <button type="button" className="btn btn-ghost" onClick={() => setSelectedId(null)}>
+          <button type="button" className="btn btn-ghost" onClick={clearSelection}>
             Cancelar
           </button>
         </div>

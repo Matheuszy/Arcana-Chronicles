@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -502,5 +503,27 @@ class CombateTest {
         assertEquals(new Combate.Posicao(12, 7), restaurado.entrada("20").getPosicao());
         assertEquals(Combate.Tamanho.GRANDE, restaurado.entrada("30").getTamanho());
         assertEquals(30, restaurado.getLarguraDaArena());
+    }
+
+    @Test
+    void deveMarcarQualquerQuadradoDaArenaInclusiveOcupado() {
+        assertEquals(new MarcadorDaArena("c1", 0, 0, "Lyra"), combate.marcar(0, 0, "Lyra"));
+        assertEquals(new MarcadorDaArena("c1", 19, 14, "Mestre"), combate.marcar(19, 14, "Mestre"));
+    }
+
+    @Test
+    void deveRecusarMarcadorForaDaArena() {
+        for (int[] fora : new int[][]{{-1, 0}, {0, -1}, {20, 0}, {0, 15}}) {
+            IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
+                    () -> combate.marcar(fora[0], fora[1], "Lyra"));
+            assertEquals("O marcador precisa ficar dentro da Arena.", erro.getMessage());
+        }
+    }
+
+    @Test
+    void deveListarSoOsJogadoresDoCombate() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 1, false);
+
+        assertEquals(Set.of(20L, 30L, 40L), combate.jogadores());
     }
 }

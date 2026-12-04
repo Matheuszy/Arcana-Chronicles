@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class Combate {
 
@@ -370,6 +372,13 @@ public class Combate {
         return entradas.containsKey(idDoJogador(jogadorId));
     }
 
+    public Set<Long> jogadores() {
+        return entradas.values().stream()
+                .filter(entrada -> entrada.tipo == TipoEntrada.JOGADOR)
+                .map(Entrada::getControladorId)
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     public boolean controlaAlgumaEntrada(Long userId) {
         return entradas.values().stream().anyMatch(entrada -> entrada.controladorId.equals(userId));
     }
@@ -491,6 +500,13 @@ public class Combate {
             throw new IllegalStateException("Esse espaço já está ocupado.");
         }
         entrada.posicao = new Posicao(x, y);
+    }
+
+    MarcadorDaArena marcar(int x, int y, String autor) {
+        if (!dentroDaArena(x, y, 1)) {
+            throw new IllegalArgumentException("O marcador precisa ficar dentro da Arena.");
+        }
+        return new MarcadorDaArena(id, x, y, autor);
     }
 
     void configurarArena(int largura, int altura, double metros) {

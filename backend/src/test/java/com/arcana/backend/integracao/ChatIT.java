@@ -420,4 +420,31 @@ class ChatIT extends IntegracaoTest {
         assertEquals(9, token.get("y").asInt());
         assertEquals("GRANDE", token.get("tamanho").asText());
     }
+
+    @Test
+    void deveMandarOMarcadorDaArenaSoAoMestreEAosJogadoresDoCombate() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        JogadorNaMesa deFora = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        ClienteChat chatDeFora = conectar(mesaId, deFora.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+        String combateId = aguardarCombates(chatDoJogador, combates -> combates.get("completos").size() == 1)
+                .get("completos").get(0).get("id").asText();
+
+        chatDoJogador.enviar(Map.of("type", "ARENA_MARCAR",
+                "comandoCombate", Map.of("combateId", combateId, "x", 4, "y", 7)));
+
+        JsonNode marcador = chatDoMestre.aguardar("ARENA_MARCADOR").get("marcador");
+        assertEquals(combateId, marcador.get("combateId").asText());
+        assertEquals(4, marcador.get("x").asInt());
+        assertEquals(7, marcador.get("y").asInt());
+        assertTrue(marcador.get("autor").asText().startsWith("heroi"));
+        assertEquals(4, chatDoJogador.aguardar("ARENA_MARCADOR").get("marcador").get("x").asInt());
+
+        chatDoMestre.enviar(Map.of("type", "TEXTO", "content", "fim do marcador"));
+        assertTrue(chatDeFora.tiposRecebidosAte("TEXTO").stream().noneMatch("ARENA_MARCADOR"::equals));
+    }
 }

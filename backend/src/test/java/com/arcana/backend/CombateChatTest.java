@@ -1175,6 +1175,85 @@ class CombateChatTest {
         assertNotEquals(6, participante(ultimoCombate(sessaoMestre), "30").get("x").asInt());
     }
 
+    private void marcar(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_MARCAR\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveMandarOMarcadorSoAoMestreEAosJogadoresDoCombateSemMudarOEstado() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        marcar(sessaoAria, "{\"x\":3,\"y\":2}");
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom)) {
+            JsonNode marcador = recebidas(sessao, "ARENA_MARCADOR").get(0).get("marcador");
+            assertEquals(3, marcador.get("x").asInt());
+            assertEquals(2, marcador.get("y").asInt());
+            assertEquals("Lyra", marcador.get("autor").asText());
+            assertTrue(recebidas(sessao, "COMBATE").isEmpty());
+        }
+        assertTrue(payloads(sessaoCael).isEmpty());
+    }
+
+    @Test
+    void deveMandarOMarcadorDoMestreSoParaOCombateEscolhido() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_INICIAR","comandoCombate":{"nome":"Emboscada","jogadores":[40]}}
+                """);
+        String emboscada = combatesDoMestre().get(1).get("id").asText();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        marcar(sessaoMestre, "{\"combateId\":\"" + emboscada + "\",\"x\":5,\"y\":5}");
+
+        JsonNode marcador = recebidas(sessaoCael, "ARENA_MARCADOR").get(0).get("marcador");
+        assertEquals(emboscada, marcador.get("combateId").asText());
+        assertEquals("Mestre", marcador.get("autor").asText());
+        assertEquals(1, recebidas(sessaoMestre, "ARENA_MARCADOR").size());
+        assertTrue(payloads(sessaoAria).isEmpty());
+        assertTrue(payloads(sessaoBrom).isEmpty());
+    }
+
+    @Test
+    void deveRecusarOMarcadorForaDaArenaDeOutroCombateOuComAMesaPausada() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_INICIAR","comandoCombate":{"nome":"Emboscada","jogadores":[40]}}
+                """);
+        String emboscada = combatesDoMestre().get(1).get("id").asText();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        marcar(sessaoAria, "{\"x\":20,\"y\":0}");
+        assertEquals("O marcador precisa ficar dentro da Arena.", ultimoAviso(sessaoAria));
+        marcar(sessaoAria, "{\"combateId\":\"" + emboscada + "\",\"x\":1,\"y\":1}");
+        assertEquals("Você só pode marcar a Arena do seu combate.", ultimoAviso(sessaoAria));
+        marcar(sessaoCael, "{\"y\":1}");
+        assertEquals("Escolha o quadrado que vai ser marcado.", ultimoAviso(sessaoCael));
+        handler.aoAlterarStatusDaMesa(new MesaStatusAlteradoEvent(1L, StatusMesa.PAUSADA));
+        marcar(sessaoBrom, "{\"x\":1,\"y\":1}");
+        assertEquals("A mesa está pausada. O combate fica congelado até a mesa voltar.", ultimoAviso(sessaoBrom));
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(sessao, "ARENA_MARCADOR").isEmpty());
+        }
+    }
+
+    @Test
+    void deveIgnorarOMarcadorEnviadoPeloClienteComoEventoPronto() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        enviar(sessaoAria, """
+                {"type":"ARENA_MARCADOR","marcador":{"combateId":"x","x":1,"y":1,"autor":"Mestre"}}
+                """);
+
+        assertEquals("Tipo de mensagem não permitido.", ultimoAviso(sessaoAria));
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoBrom, sessaoCael)) {
+            assertTrue(payloads(sessao).isEmpty());
+        }
+    }
+
     @Test
     void deveMarcarACategoriaDoTokenPeloTipoDaFichaDoNpc() throws Exception {
         FichaDeParticipante base = fichaDeMonstro();

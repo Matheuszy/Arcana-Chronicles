@@ -185,6 +185,8 @@
   color: var(--parchment-dim);
 }
 .turn-alert-detail strong { color: var(--parchment); }
+.turn-alert-card--action { pointer-events: auto; animation-duration: 6s; }
+.turn-alert-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.5rem; }
 
 @keyframes turn-alert-life {
   0% { opacity: 0; transform: scale(0.85); }

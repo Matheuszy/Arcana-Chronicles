@@ -126,6 +126,13 @@ export interface CombatArrival {
   nomes: string[];
 }
 
+export interface ArenaPing {
+  combateId: string;
+  x: number;
+  y: number;
+  autor: string;
+}
+
 export interface CombatsView {
   completos: Combat[];
   resumos: CombatSummary[];
