@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '../context/SessionContext';
 import { useUserChannel } from '../context/UserChannelContext';
 import { useRoleSwitch } from '../hooks/useRoleSwitch';
@@ -10,17 +10,19 @@ import Modal from './ui/Modal';
 
 export default function MasterRequestNotices() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { role } = useSession();
   const { switchTo, switching } = useRoleSwitch();
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [postponed, setPostponed] = useState<number[]>([]);
+  const openRoomId = /^\/mesas\/(\d+)/.exec(pathname)?.[1] ?? null;
 
   useEffect(() => {
     tableService
       .pendingRequestsForMaster()
       .then(setRequests)
       .catch(() => setRequests([]));
-  }, []);
+  }, [openRoomId]);
 
   const handleChannelMessage = useCallback((message: UserChannelMessage) => {
     if (message.type !== 'SOLICITACAO_ENTRADA_RECEBIDA') return;
@@ -30,7 +32,8 @@ export default function MasterRequestNotices() {
 
   useUserChannel(handleChannelMessage);
 
-  const current = requests.find((request) => !postponed.includes(request.id)) ?? null;
+  const current =
+    requests.find((request) => !postponed.includes(request.id) && String(request.mesaId) !== openRoomId) ?? null;
   if (current === null) return null;
 
   const postpone = () => setPostponed((list) => [...list, current.id]);
