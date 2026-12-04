@@ -73,7 +73,7 @@ class FotoDoPersonagemIT extends IntegracaoTest {
     }
 
     @Test
-    void deveLiberarAFotoApenasParaODonoEParaOMestreDaMesa() throws Exception {
+    void deveLiberarAFotoParaQuemParticipaDaMesaMasSoODonoAltera() throws Exception {
         Conta mestre = registrar("MESTRE");
         Long mesaId = criarMesa(mestre);
         JogadorNaMesa aria = jogadorAceitoNaMesa(mestre, mesaId);
@@ -84,7 +84,8 @@ class FotoDoPersonagemIT extends IntegracaoTest {
         enviarFoto(aria.conta().token(), aria.personagemId(), conteudo).andExpect(status().isNoContent());
 
         getComo(mestre.token(), fotoNaMesa).andExpect(status().isOk()).andExpect(content().bytes(conteudo));
-        getComo(brom.conta().token(), fotoNaMesa).andExpect(status().isForbidden());
+        getComo(brom.conta().token(), fotoNaMesa).andExpect(status().isOk()).andExpect(content().bytes(conteudo));
+        getComo(registrar("JOGADOR").token(), fotoNaMesa).andExpect(status().isForbidden());
         getComo(brom.conta().token(), foto(aria.personagemId())).andExpect(status().isForbidden());
         enviarFoto(brom.conta().token(), aria.personagemId(), imagemWebp(512)).andExpect(status().isForbidden());
         deleteComo(brom.conta().token(), foto(aria.personagemId())).andExpect(status().isForbidden());
