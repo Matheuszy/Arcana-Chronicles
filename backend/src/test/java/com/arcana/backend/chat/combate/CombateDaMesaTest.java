@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -190,5 +191,70 @@ class CombateDaMesaTest {
                 () -> daMesa.adicionar("a", Map.of(20L, "Lyra"), combate -> {}));
 
         assertEquals("Lyra já está neste combate.", erro.getMessage());
+    }
+
+    private static final class ArmazemDeTeste implements ArmazemDeCombates {
+        private final List<String> salvos = new ArrayList<>();
+        private final List<String> apagados = new ArrayList<>();
+
+        @Override
+        public void salvar(Long mesaId, RetratoDoCombate retrato) {
+            salvos.add(mesaId + ":" + retrato.id());
+        }
+
+        @Override
+        public void apagar(String combateId) {
+            apagados.add(combateId);
+        }
+
+        @Override
+        public void apagarDaMesa(Long mesaId) {}
+
+        @Override
+        public List<RetratoDoCombate> daMesa(Long mesaId) {
+            return List.of();
+        }
+    }
+
+    @Test
+    void deveSalvarSoOsCombatesQueMudaramEApagarOsEncerrados() {
+        daMesa.iniciar(combate("a", 20L));
+        daMesa.iniciar(combate("b", 30L));
+        daMesa.iniciar(combate("c", 40L));
+        List<CombateDto> antes = daMesa.estados();
+        ArmazemDeTeste armazem = new ArmazemDeTeste();
+
+        rolarTodos("a", 20L);
+        daMesa.encerrar("b");
+        daMesa.persistirAlteracoes(7L, antes, armazem);
+
+        assertEquals(List.of("7:a"), armazem.salvos);
+        assertEquals(List.of("b"), armazem.apagados);
+    }
+
+    @Test
+    void deveSalvarCombateNovoENaoSalvarNadaQuandoNadaMudou() {
+        ArmazemDeTeste armazem = new ArmazemDeTeste();
+        List<CombateDto> antes = daMesa.estados();
+        daMesa.iniciar(combate("a", 20L));
+
+        daMesa.persistirAlteracoes(7L, antes, armazem);
+        daMesa.persistirAlteracoes(7L, daMesa.estados(), armazem);
+
+        assertEquals(List.of("7:a"), armazem.salvos);
+        assertTrue(armazem.apagados.isEmpty());
+    }
+
+    @Test
+    void deveRestaurarCombatesSalvosSemDuplicarEContinuarOsNomesPadrao() {
+        Combate primeiro = combate("a", 20L);
+        Combate segundo = combate("b", 30L);
+
+        daMesa.restaurar(List.of(primeiro, segundo));
+        daMesa.restaurar(List.of(Combate.restaurar(primeiro.retrato())));
+
+        assertEquals(List.of("a", "b"), daMesa.estados().stream().map(CombateDto::id).toList());
+        assertEquals("Combate 3", daMesa.proximoNomePadrao());
+        assertTrue(daMesa.estadoDoJogador(30L).isPresent());
     }
 }

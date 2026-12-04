@@ -19,7 +19,7 @@ import java.util.function.Predicate;
 @Component
 public class GerenciadorMesasAtivas implements SessoesAtivasDeMesa {
 
-    public record Entrada(MesaAtiva mesa, boolean primeiraConexaoDoUsuario) {}
+    public record Entrada(MesaAtiva mesa, boolean primeiraConexaoDoUsuario, boolean mesaNova) {}
 
     public record Saida(MesaAtiva mesa, AcessoMesaDto acesso, boolean usuarioAindaConectado, boolean mesaEncerrada) {}
 
@@ -37,13 +37,15 @@ public class GerenciadorMesasAtivas implements SessoesAtivasDeMesa {
 
     public Entrada entrar(AcessoMesaDto acesso, String sessionId, WebSocketSession sessao) {
         boolean[] primeira = new boolean[1];
+        boolean[] nova = new boolean[1];
         MesaAtiva mesa = mesas.compute(acesso.mesaId(), (id, existente) -> {
+            nova[0] = existente == null;
             MesaAtiva ativa = existente != null ? existente : new MesaAtiva(id, acesso.statusMesa());
             primeira[0] = ativa.adicionarConexao(sessionId, sessao, acesso);
             return ativa;
         });
         anunciarUsuarios(List.of(acesso.userId()));
-        return new Entrada(mesa, primeira[0]);
+        return new Entrada(mesa, primeira[0], nova[0]);
     }
 
     public Optional<Saida> sair(Long mesaId, String sessionId) {

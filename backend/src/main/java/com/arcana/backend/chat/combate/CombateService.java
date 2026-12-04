@@ -212,6 +212,26 @@ public class CombateService {
         mesa.combate().removerJogador(jogadorId);
     }
 
+    public List<Combate> combatesParaRetomar(Long mesaId, List<RetratoDoCombate> salvos) {
+        if (salvos.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> jogadoresDaMesa = mesaService.jogadoresDaMesa(mesaId);
+        List<Combate> retomados = new ArrayList<>();
+        for (RetratoDoCombate retrato : salvos) {
+            Combate combate = Combate.restaurar(retrato);
+            combate.entradasEmOrdem().stream()
+                    .filter(entrada -> entrada.getTipo() == Combate.TipoEntrada.JOGADOR)
+                    .map(Combate.Entrada::getControladorId)
+                    .filter(jogadorId -> !jogadoresDaMesa.contains(jogadorId))
+                    .forEach(combate::removerJogador);
+            if (!combate.semJogadores()) {
+                retomados.add(combate);
+            }
+        }
+        return retomados;
+    }
+
     public boolean podeRolarLivremente(MesaAtiva mesa, Long userId) {
         return mesa.combate().podeRolarLivremente(userId);
     }

@@ -165,6 +165,55 @@ public class Combate {
         return String.valueOf(jogadorId);
     }
 
+    public static Combate restaurar(RetratoDoCombate retrato) {
+        Combate combate = new Combate(retrato.id(), retrato.nome(), retrato.mestreId(), retrato.criadoEm());
+        combate.fase = retrato.fase();
+        combate.rodada = retrato.rodada();
+        combate.indiceDoTurno = retrato.indiceDoTurno();
+        combate.monstrosAdicionados = retrato.monstrosAdicionados();
+        List<RetratoDoCombate.Entrada> naOrdem = new ArrayList<>();
+        for (RetratoDoCombate.Entrada salva : retrato.entradas()) {
+            Entrada entrada = new Entrada(salva.id(), salva.tipo(), salva.controladorId(), salva.personagemId(),
+                    salva.grupo(), salva.nomeJogador(), salva.nomePersonagem(), salva.modificadorDestreza(),
+                    salva.bonusIniciativa());
+            entrada.iniciativa = salva.iniciativa();
+            entrada.rerolagemLiberada = salva.rerolagemLiberada();
+            entrada.aguardandoFimDoTurno = salva.aguardandoFimDoTurno();
+            entrada.oculto = salva.oculto();
+            entrada.reacaoUsada = salva.reacaoUsada();
+            entrada.reacaoAberta = salva.reacaoAberta();
+            combate.entradas.put(entrada.id, entrada);
+            if (salva.posicaoNaOrdem() != null) {
+                naOrdem.add(salva);
+            }
+        }
+        combate.ordem = naOrdem.stream()
+                .sorted(Comparator.comparingInt(RetratoDoCombate.Entrada::posicaoNaOrdem))
+                .map(RetratoDoCombate.Entrada::id)
+                .toList();
+        if (combate.emAndamento() && (combate.ordem.isEmpty() || combate.indiceDoTurno >= combate.ordem.size())) {
+            combate.indiceDoTurno = 0;
+        }
+        return combate;
+    }
+
+    public RetratoDoCombate retrato() {
+        List<RetratoDoCombate.Entrada> salvas = entradas.values().stream()
+                .map(entrada -> new RetratoDoCombate.Entrada(entrada.id, posicaoNaOrdem(entrada.id), entrada.tipo,
+                        entrada.controladorId, entrada.personagemId, entrada.grupo, entrada.nomeJogador,
+                        entrada.nomePersonagem, entrada.modificadorDestreza, entrada.bonusIniciativa,
+                        entrada.iniciativa, entrada.rerolagemLiberada, entrada.aguardandoFimDoTurno, entrada.oculto,
+                        entrada.reacaoUsada, entrada.reacaoAberta))
+                .toList();
+        return new RetratoDoCombate(id, nome, mestreId, criadoEm, fase, rodada, indiceDoTurno, monstrosAdicionados,
+                salvas);
+    }
+
+    private Integer posicaoNaOrdem(String entradaId) {
+        int posicao = ordem.indexOf(entradaId);
+        return posicao < 0 ? null : posicao;
+    }
+
     public String getId() {
         return id;
     }

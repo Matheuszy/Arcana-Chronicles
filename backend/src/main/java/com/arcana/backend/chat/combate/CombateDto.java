@@ -52,18 +52,26 @@ public record CombateDto(
     }
 
     public static CombateDto paraJogador(Combate combate) {
-        boolean turnoOculto = combate.turnoOculto();
+        return paraJogador(de(combate));
+    }
+
+    public static CombateDto paraJogador(CombateDto completo) {
         return new CombateDto(
-                combate.getId(),
-                combate.getNome(),
-                combate.getFase(),
-                combate.getRodada(),
-                turnoOculto ? null : combate.idDoTurno(),
-                combate.controladorDoTurno(),
-                turnoOculto,
-                combate.entradasEmOrdem().stream()
-                        .filter(entrada -> !entrada.isOculto())
-                        .map(EntradaDto::de)
+                completo.id(),
+                completo.nome(),
+                completo.fase(),
+                completo.rodada(),
+                completo.turnoOculto() ? null : completo.turnoDe(),
+                completo.controladorDoTurno(),
+                completo.turnoOculto(),
+                completo.participantes().stream()
+                        .filter(entrada -> !entrada.oculto())
                         .toList());
+    }
+
+    public boolean temJogador(Long jogadorId) {
+        String entradaId = Combate.idDoJogador(jogadorId);
+        return participantes.stream()
+                .anyMatch(entrada -> entrada.tipo() == Combate.TipoEntrada.JOGADOR && entrada.id().equals(entradaId));
     }
 }

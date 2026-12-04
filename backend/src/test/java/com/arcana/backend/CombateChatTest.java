@@ -1052,4 +1052,32 @@ class CombateChatTest {
         assertEquals("Tipo de mensagem não permitido.", ultimoAviso(sessaoAria));
         assertTrue(recebidas(sessaoMestre, "REACAO").isEmpty());
     }
+
+    @Test
+    void deveAvisarSoOMestreQuandoMudaApenasUmMonstroOculto() throws Exception {
+        iniciarComGoblinOculto();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_LIBERAR_REROLL","comandoCombate":{"entradas":["monstro-1"]}}
+                """);
+
+        assertTrue(participante(ultimoCombate(sessaoMestre), "monstro-1").get("rerolagemLiberada").asBoolean());
+        for (WebSocketSession jogador : List.of(sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(jogador, "COMBATE").isEmpty());
+        }
+    }
+
+    @Test
+    void deveAvisarSoQuemTeveAVisaoAlteradaQuandoOCombateMuda() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        enviar(sessaoBrom, "{\"type\":\"COMBATE_PASSAR_TURNO\"}");
+
+        for (WebSocketSession participante : List.of(sessaoMestre, sessaoAria, sessaoBrom)) {
+            assertEquals(1, recebidas(participante, "COMBATE").size());
+        }
+        assertTrue(recebidas(sessaoCael, "COMBATE").isEmpty());
+    }
 }
