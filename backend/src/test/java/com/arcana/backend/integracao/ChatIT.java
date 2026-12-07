@@ -3,6 +3,7 @@ package com.arcana.backend.integracao;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.net.http.WebSocket;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +16,7 @@ import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -493,5 +495,97 @@ class ChatIT extends IntegracaoTest {
         getComo(mestre.token(), url + "monstro-99/foto").andExpect(status().isNotFound());
         getComo(jogador.conta().token(), "/api/tables/" + mesaId + "/combates/outro/tokens/x/foto")
                 .andExpect(status().isForbidden());
+    }
+
+    private static byte[] mapaWebp(int largura, int altura) {
+        byte[] conteudo = new byte[2048];
+        System.arraycopy("RIFF".getBytes(StandardCharsets.US_ASCII), 0, conteudo, 0, 4);
+        System.arraycopy("WEBP".getBytes(StandardCharsets.US_ASCII), 0, conteudo, 8, 4);
+        System.arraycopy("VP8X".getBytes(StandardCharsets.US_ASCII), 0, conteudo, 12, 4);
+        for (int i = 0; i < 3; i++) {
+            conteudo[24 + i] = (byte) ((largura - 1) >> (8 * i));
+            conteudo[27 + i] = (byte) ((altura - 1) >> (8 * i));
+        }
+        conteudo[2047] = 9;
+        return conteudo;
+    }
+
+    private ResultActions enviarFundo(String token, String url, byte[] imagem)
+            throws Exception {
+        return mockMvc.perform(put(url)
+                .header("Authorization", "Bearer " + token)
+                .contentType("image/webp")
+                .content(imagem));
+    }
+
+    @Test
+    void deveGuardarCalibrarEApagarOFundoDaArenaSoPeloMestre() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        JogadorNaMesa deFora = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+        String combateId = aguardarCombates(chatDoJogador, combates -> combates.get("completos").size() == 1)
+                .get("completos").get(0).get("id").asText();
+        String url = "/api/tables/" + mesaId + "/combates/" + combateId + "/arena/fundo";
+        byte[] mapa = mapaWebp(2000, 1500);
+
+        enviarFundo(jogador.conta().token(), url, mapa).andExpect(status().isForbidden());
+        enviarFundo(mestre.token(), url, mapa).andExpect(status().isNoContent());
+
+        JsonNode arena = aguardarCombates(chatDoJogador,
+                combates -> !combates.path("completos").path(0).path("arena").path("fundo").isNull())
+                .get("completos").get(0).get("arena");
+        assertEquals(2000, arena.get("fundo").get("larguraPx").asInt());
+        assertEquals(100, arena.get("fundo").get("quadradoPx").asInt());
+        assertEquals(20, arena.get("largura").asInt());
+        for (Conta quemVe : List.of(mestre, jogador.conta())) {
+            getComo(quemVe.token(), url).andExpect(status().isOk()).andExpect(content().bytes(mapa));
+        }
+        getComo(deFora.conta().token(), url).andExpect(status().isForbidden());
+
+        chatDoMestre.enviar(Map.of("type", "ARENA_CONFIGURAR", "comandoCombate", Map.of(
+                "combateId", combateId, "quadradoPx", 50, "deslocamentoXPx", 10, "linhasVisiveis", false)));
+        JsonNode calibrada = aguardarCombates(chatDoJogador,
+                combates -> combates.path("completos").path(0).path("arena").path("fundo").path("quadradoPx").asInt() == 50)
+                .get("completos").get(0).get("arena");
+        assertEquals(39, calibrada.get("largura").asInt());
+        assertEquals(30, calibrada.get("altura").asInt());
+        assertFalse(calibrada.get("fundo").get("linhasVisiveis").asBoolean());
+
+        mockMvc.perform(delete(url).header("Authorization", "Bearer " + jogador.conta().token()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(url).header("Authorization", "Bearer " + mestre.token()))
+                .andExpect(status().isNoContent());
+        aguardarCombates(chatDoJogador,
+                combates -> combates.path("completos").path(0).path("arena").path("fundo").isNull());
+        getComo(jogador.conta().token(), url).andExpect(status().isNoContent());
+        assertEquals(0, fundosSalvos(combateId));
+    }
+
+    @Test
+    void deveApagarOFundoJuntoComOCombateEncerrado() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+        String combateId = jdbcTemplate.queryForObject("SELECT id FROM mesa_combates WHERE mesa_id = ?", String.class,
+                mesaId);
+        enviarFundo(mestre.token(), "/api/tables/" + mesaId + "/combates/" + combateId + "/arena/fundo",
+                mapaWebp(800, 600)).andExpect(status().isNoContent());
+        assertEquals(1, fundosSalvos(combateId));
+
+        chatDoMestre.enviar(Map.of("type", "COMBATE_ENCERRAR", "comandoCombate", Map.of("combateId", combateId)));
+        aguardarCombates(chatDoMestre, combates -> combates.get("completos").isEmpty());
+
+        assertEquals(0, fundosSalvos(combateId));
+    }
+
+    private int fundosSalvos(String combateId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM arena_fundos WHERE combate_id = ?", Integer.class,
+                combateId);
     }
 }

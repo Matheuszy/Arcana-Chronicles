@@ -18,7 +18,7 @@ public record CombateDto(
         List<EntradaDto> participantes
 ) {
 
-    public record ArenaDto(int largura, int altura, double metrosPorQuadrado) {}
+    public record ArenaDto(int largura, int altura, double metrosPorQuadrado, Combate.Fundo fundo) {}
 
     public record EntradaDto(
             String id,
@@ -70,7 +70,8 @@ public record CombateDto(
                 combate.idDoTurno(),
                 combate.controladorDoTurno(),
                 combate.turnoOculto(),
-                new ArenaDto(combate.getLarguraDaArena(), combate.getAlturaDaArena(), combate.getMetrosPorQuadrado()),
+                new ArenaDto(combate.getLarguraDaArena(), combate.getAlturaDaArena(), combate.getMetrosPorQuadrado(),
+                        combate.getFundo()),
                 combate.entradasEmOrdem().stream().map(EntradaDto::de).toList());
     }
 

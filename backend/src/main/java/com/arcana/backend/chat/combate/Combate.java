@@ -65,6 +65,29 @@ public class Combate {
 
     public record Posicao(int x, int y) {}
 
+    public record Fundo(
+            int larguraPx,
+            int alturaPx,
+            Instant atualizadoEm,
+            int quadradoPx,
+            int deslocamentoXPx,
+            int deslocamentoYPx,
+            boolean linhasVisiveis
+    ) {
+
+        int colunas() {
+            return ladoDaGrade(larguraPx, deslocamentoXPx, quadradoPx);
+        }
+
+        int linhas() {
+            return ladoDaGrade(alturaPx, deslocamentoYPx, quadradoPx);
+        }
+
+        private static int ladoDaGrade(int px, int deslocamento, int quadrado) {
+            return Math.max(LADO_MINIMO_DA_ARENA, Math.min(LADO_MAXIMO_DA_ARENA, (px - deslocamento) / quadrado));
+        }
+    }
+
     public record Reacao(TipoReacao tipo, String descricao) {
 
         public String rotulo() {
@@ -201,6 +224,8 @@ public class Combate {
     public static final int LARGURA_PADRAO_DA_ARENA = 20;
     public static final int ALTURA_PADRAO_DA_ARENA = 15;
     public static final double METROS_PADRAO_POR_QUADRADO = 1.5;
+    public static final int QUADRADO_MINIMO_PX = 10;
+    public static final int QUADRADO_MAXIMO_PX = 400;
 
     private static final String PREFIXO_MONSTRO = "monstro-";
 
@@ -217,6 +242,7 @@ public class Combate {
     private int larguraDaArena = LARGURA_PADRAO_DA_ARENA;
     private int alturaDaArena = ALTURA_PADRAO_DA_ARENA;
     private double metrosPorQuadrado = METROS_PADRAO_POR_QUADRADO;
+    private Fundo fundo;
 
     public Combate(String id, String nome, Long mestreId, Instant criadoEm) {
         this.id = id;
@@ -238,6 +264,7 @@ public class Combate {
         combate.larguraDaArena = retrato.larguraDaArena();
         combate.alturaDaArena = retrato.alturaDaArena();
         combate.metrosPorQuadrado = retrato.metrosPorQuadrado();
+        combate.fundo = retrato.fundo();
         List<RetratoDoCombate.Entrada> naOrdem = new ArrayList<>();
         for (RetratoDoCombate.Entrada salva : retrato.entradas()) {
             Entrada entrada = new Entrada(salva.id(), salva.tipo(), salva.controladorId(), salva.personagemId(),
@@ -279,7 +306,7 @@ public class Combate {
                         entrada.reacaoUsada, entrada.reacaoAberta, entrada.posicao, entrada.tamanho, entrada.getCategoria()))
                 .toList();
         return new RetratoDoCombate(id, nome, mestreId, criadoEm, fase, rodada, indiceDoTurno, monstrosAdicionados,
-                larguraDaArena, alturaDaArena, metrosPorQuadrado, salvas);
+                larguraDaArena, alturaDaArena, metrosPorQuadrado, fundo, salvas);
     }
 
     private Integer posicaoNaOrdem(String entradaId) {
@@ -321,6 +348,10 @@ public class Combate {
 
     public double getMetrosPorQuadrado() {
         return metrosPorQuadrado;
+    }
+
+    public Fundo getFundo() {
+        return fundo;
     }
 
     public boolean emAndamento() {
@@ -515,14 +546,15 @@ public class Combate {
     }
 
     void configurarArena(int largura, int altura, double metros) {
+        if (fundo != null) {
+            throw new IllegalStateException("Com imagem de fundo, o tamanho da Arena vem da calibração da grade.");
+        }
         if (largura < LADO_MINIMO_DA_ARENA || largura > LADO_MAXIMO_DA_ARENA
                 || altura < LADO_MINIMO_DA_ARENA || altura > LADO_MAXIMO_DA_ARENA) {
             throw new IllegalArgumentException("A Arena deve ter entre " + LADO_MINIMO_DA_ARENA + " e "
                     + LADO_MAXIMO_DA_ARENA + " quadrados de largura e de altura.");
         }
-        if (!(metros >= 0.5 && metros <= 10)) {
-            throw new IllegalArgumentException("Cada quadrado deve valer entre 0,5 e 10 metros.");
-        }
+        exigirMetrosValidos(metros);
         int larguraAnterior = larguraDaArena;
         int alturaAnterior = alturaDaArena;
         Map<String, Posicao> posicoesAnteriores = new LinkedHashMap<>();
@@ -538,6 +570,98 @@ public class Combate {
             throw new IllegalStateException("A Arena ficaria pequena demais para todos os tokens.");
         }
         metrosPorQuadrado = metros;
+    }
+
+    void definirFundo(int larguraPx, int alturaPx, Instant atualizadoEm) {
+        if (larguraPx < 1 || alturaPx < 1) {
+            throw new IllegalArgumentException("A imagem de fundo precisa ter largura e altura.");
+        }
+        int quadrado = Math.max(QUADRADO_MINIMO_PX,
+                Math.min(QUADRADO_MAXIMO_PX, Math.round((float) larguraPx / larguraDaArena)));
+        boolean linhasVisiveis = fundo == null || fundo.linhasVisiveis();
+        aplicarGrade(new Fundo(larguraPx, alturaPx, atualizadoEm, quadrado, 0, 0, linhasVisiveis), false);
+    }
+
+    void calibrarGrade(int quadradoPx, int deslocamentoXPx, int deslocamentoYPx, boolean linhasVisiveis,
+                       double metros) {
+        if (fundo == null) {
+            throw new IllegalStateException("Envie uma imagem de fundo antes de calibrar a grade.");
+        }
+        if (quadradoPx < QUADRADO_MINIMO_PX || quadradoPx > QUADRADO_MAXIMO_PX) {
+            throw new IllegalArgumentException("O quadrado deve ter entre " + QUADRADO_MINIMO_PX + " e "
+                    + QUADRADO_MAXIMO_PX + " pixels da imagem.");
+        }
+        if (deslocamentoXPx < 0 || deslocamentoYPx < 0 || deslocamentoXPx >= quadradoPx
+                || deslocamentoYPx >= quadradoPx) {
+            throw new IllegalArgumentException("O deslocamento da grade deve ficar entre 0 e o tamanho do quadrado.");
+        }
+        exigirMetrosValidos(metros);
+        aplicarGrade(new Fundo(fundo.larguraPx(), fundo.alturaPx(), fundo.atualizadoEm(), quadradoPx,
+                deslocamentoXPx, deslocamentoYPx, linhasVisiveis), true);
+        metrosPorQuadrado = metros;
+    }
+
+    void removerFundo() {
+        if (fundo == null) {
+            throw new IllegalStateException("A Arena não tem imagem de fundo.");
+        }
+        fundo = null;
+    }
+
+    private void aplicarGrade(Fundo novo, boolean mantemPontoDoMapa) {
+        Fundo anterior = fundo;
+        int larguraAnterior = larguraDaArena;
+        int alturaAnterior = alturaDaArena;
+        Map<String, Posicao> posicoesAnteriores = new LinkedHashMap<>();
+        entradas.values().forEach(entrada -> posicoesAnteriores.put(entrada.id, entrada.posicao));
+        fundo = novo;
+        larguraDaArena = novo.colunas();
+        alturaDaArena = novo.linhas();
+        try {
+            if (mantemPontoDoMapa && anterior != null) {
+                manterNoMesmoPontoDoMapa(anterior, novo);
+            }
+            realocarQuemNaoCabe();
+        } catch (IllegalStateException e) {
+            fundo = anterior;
+            larguraDaArena = larguraAnterior;
+            alturaDaArena = alturaAnterior;
+            entradas.values().forEach(entrada -> entrada.posicao = posicoesAnteriores.get(entrada.id));
+            throw new IllegalStateException("A grade ficaria pequena demais para todos os tokens.");
+        }
+    }
+
+    private void manterNoMesmoPontoDoMapa(Fundo anterior, Fundo novo) {
+        Map<String, Posicao> alvos = new LinkedHashMap<>();
+        entradas.values().forEach(entrada -> alvos.put(entrada.id, pontoNaNovaGrade(entrada, anterior, novo)));
+        entradas.values().forEach(entrada -> entrada.posicao = null);
+        for (Entrada entrada : entradas.values()) {
+            Posicao alvo = alvos.get(entrada.id);
+            if (alvo != null) {
+                entrada.posicao = dentroDaArena(alvo.x(), alvo.y(), entrada.lado()) && cabe(entrada, alvo.x(), alvo.y(), true)
+                        ? alvo
+                        : espacoLivreMaisProximo(entrada, alvo.x(), alvo.y());
+            }
+        }
+    }
+
+    private Posicao pontoNaNovaGrade(Entrada entrada, Fundo anterior, Fundo novo) {
+        if (entrada.posicao == null) {
+            return null;
+        }
+        int lado = entrada.lado();
+        double centroX = anterior.deslocamentoXPx() + (entrada.posicao.x() + lado / 2.0) * anterior.quadradoPx();
+        double centroY = anterior.deslocamentoYPx() + (entrada.posicao.y() + lado / 2.0) * anterior.quadradoPx();
+        int x = (int) Math.round((centroX - novo.deslocamentoXPx()) / novo.quadradoPx() - lado / 2.0);
+        int y = (int) Math.round((centroY - novo.deslocamentoYPx()) / novo.quadradoPx() - lado / 2.0);
+        return new Posicao(Math.max(0, Math.min(x, larguraDaArena - lado)),
+                Math.max(0, Math.min(y, alturaDaArena - lado)));
+    }
+
+    private static void exigirMetrosValidos(double metros) {
+        if (!(metros >= 0.5 && metros <= 10)) {
+            throw new IllegalArgumentException("Cada quadrado deve valer entre 0,5 e 10 metros.");
+        }
     }
 
     void mudarTamanho(String entradaId, Tamanho tamanho) {

@@ -526,4 +526,132 @@ class CombateTest {
 
         assertEquals(Set.of(20L, 30L, 40L), combate.jogadores());
     }
+
+    private static final Instant FUNDO_ENVIADO = Instant.parse("2026-12-07T15:00:00Z");
+
+    private void comFundo() {
+        combate.definirFundo(2000, 1500, FUNDO_ENVIADO);
+    }
+
+    @Test
+    void deveCalcularAGradePelaImagemMantendoAsColunasAoReceberOFundo() {
+        combate.configurarArena(20, 15, 1.5);
+        mestreMove("20", 4, 6);
+
+        comFundo();
+
+        Combate.Fundo fundo = combate.getFundo();
+        assertEquals(new Combate.Fundo(2000, 1500, FUNDO_ENVIADO, 100, 0, 0, true), fundo);
+        assertEquals(20, combate.getLarguraDaArena());
+        assertEquals(15, combate.getAlturaDaArena());
+        assertEquals(new Combate.Posicao(4, 6), posicao("20"));
+    }
+
+    @Test
+    void deveManterOTokenNoMesmoPontoDoMapaAoAproximarAGrade() {
+        comFundo();
+        mestreMove("20", 4, 6);
+
+        combate.calibrarGrade(40, 0, 0, true, 1.5);
+
+        assertEquals(50, combate.getLarguraDaArena());
+        assertEquals(37, combate.getAlturaDaArena());
+        assertEquals(new Combate.Posicao(11, 16), posicao("20"));
+    }
+
+    @Test
+    void deveManterOTokenNoMesmoPontoDoMapaAoAfastarAGrade() {
+        comFundo();
+        mestreMove("20", 4, 6);
+
+        combate.calibrarGrade(200, 0, 0, false, 3);
+
+        assertEquals(10, combate.getLarguraDaArena());
+        assertEquals(7, combate.getAlturaDaArena());
+        assertEquals(new Combate.Posicao(2, 3), posicao("20"));
+        assertFalse(combate.getFundo().linhasVisiveis());
+        assertEquals(3, combate.getMetrosPorQuadrado());
+    }
+
+    @Test
+    void deveConsiderarODeslocamentoDaGradeNoPontoDoMapa() {
+        comFundo();
+        mestreMove("20", 4, 6);
+
+        combate.calibrarGrade(100, 30, 0, true, 1.5);
+
+        assertEquals(19, combate.getLarguraDaArena());
+        assertEquals(new Combate.Posicao(4, 6), posicao("20"));
+        assertEquals(30, combate.getFundo().deslocamentoXPx());
+    }
+
+    @Test
+    void deveLevarParaOQuadradoLivreMaisProximoQuemCaiNoMesmoLugarSemSairDaGrade() {
+        comFundo();
+
+        combate.calibrarGrade(400, 0, 0, true, 1.5);
+
+        assertEquals(5, combate.getLarguraDaArena());
+        assertEquals(5, combate.getAlturaDaArena());
+        assertEquals(new Combate.Posicao(0, 0), posicao("20"));
+        assertEquals(new Combate.Posicao(1, 0), posicao("30"));
+        assertEquals(new Combate.Posicao(0, 1), posicao("40"));
+    }
+
+    @Test
+    void deveDesfazerACalibracaoQuandoOsTokensNaoCabemNaGrade() {
+        for (int i = 0; i < 23; i++) {
+            combate.adicionarMonstro(500L, "Goblin", "Goblin " + i, "Mestre", 0, 0, false);
+        }
+        comFundo();
+        Combate.Posicao antes = posicao("monstro-7");
+
+        IllegalStateException erro = assertThrows(IllegalStateException.class,
+                () -> combate.calibrarGrade(400, 0, 0, true, 1.5));
+
+        assertEquals("A grade ficaria pequena demais para todos os tokens.", erro.getMessage());
+        assertEquals(100, combate.getFundo().quadradoPx());
+        assertEquals(20, combate.getLarguraDaArena());
+        assertEquals(antes, posicao("monstro-7"));
+    }
+
+    @Test
+    void deveRecusarCalibracaoInvalidaOuSemFundo() {
+        assertEquals("Envie uma imagem de fundo antes de calibrar a grade.", assertThrows(IllegalStateException.class,
+                () -> combate.calibrarGrade(100, 0, 0, true, 1.5)).getMessage());
+        comFundo();
+        assertThrows(IllegalArgumentException.class, () -> combate.calibrarGrade(9, 0, 0, true, 1.5));
+        assertThrows(IllegalArgumentException.class, () -> combate.calibrarGrade(401, 0, 0, true, 1.5));
+        assertThrows(IllegalArgumentException.class, () -> combate.calibrarGrade(100, 100, 0, true, 1.5));
+        assertThrows(IllegalArgumentException.class, () -> combate.calibrarGrade(100, 0, -1, true, 1.5));
+        assertThrows(IllegalArgumentException.class, () -> combate.calibrarGrade(100, 0, 0, true, 11));
+        assertEquals("Com imagem de fundo, o tamanho da Arena vem da calibração da grade.",
+                assertThrows(IllegalStateException.class, () -> combate.configurarArena(30, 30, 1.5)).getMessage());
+    }
+
+    @Test
+    void deveTirarOFundoMantendoAGradeEOsTokens() {
+        comFundo();
+        combate.calibrarGrade(50, 0, 0, true, 1.5);
+        mestreMove("20", 30, 20);
+
+        combate.removerFundo();
+
+        assertNull(combate.getFundo());
+        assertEquals(40, combate.getLarguraDaArena());
+        assertEquals(30, combate.getAlturaDaArena());
+        assertEquals(new Combate.Posicao(30, 20), posicao("20"));
+        assertThrows(IllegalStateException.class, combate::removerFundo);
+    }
+
+    @Test
+    void deveRestaurarOFundoEACalibracao() {
+        comFundo();
+        combate.calibrarGrade(80, 12, 5, false, 1.5);
+
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        assertEquals(combate.getFundo(), restaurado.getFundo());
+        assertEquals(CombateDto.de(combate), CombateDto.de(restaurado));
+    }
 }

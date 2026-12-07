@@ -956,6 +956,7 @@ export default function TableRoom() {
           onClose={closeArena}
           onMove={chatService.moveToken.bind(chatService)}
           onConfigure={chatService.configureArena.bind(chatService)}
+          onCalibrate={chatService.calibrateArena.bind(chatService)}
           onResize={chatService.resizeToken.bind(chatService)}
           ping={arenaPing}
           onPing={chatService.pingArena.bind(chatService)}

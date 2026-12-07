@@ -63,6 +63,23 @@ export const tableService = {
     return apiBlobRequest(`${BASE_PATH}/${tableId}/fichas/${characterId}/foto`);
   },
 
+  arenaBackground(tableId: string, combatId: string): Promise<Blob | null> {
+    return apiBlobRequest(`${BASE_PATH}/${tableId}/combates/${encodeURIComponent(combatId)}/arena/fundo`);
+  },
+
+  saveArenaBackground(tableId: string, combatId: string, image: Blob): Promise<void> {
+    return apiRequest<void>(`${BASE_PATH}/${tableId}/combates/${encodeURIComponent(combatId)}/arena/fundo`, {
+      method: 'PUT',
+      body: image,
+    });
+  },
+
+  removeArenaBackground(tableId: string, combatId: string): Promise<void> {
+    return apiRequest<void>(`${BASE_PATH}/${tableId}/combates/${encodeURIComponent(combatId)}/arena/fundo`, {
+      method: 'DELETE',
+    });
+  },
+
   tokenPhoto(tableId: string, combatId: string, entryId: string): Promise<Blob | null> {
     return apiBlobRequest(
       `${BASE_PATH}/${tableId}/combates/${encodeURIComponent(combatId)}/tokens/${encodeURIComponent(entryId)}/foto`,

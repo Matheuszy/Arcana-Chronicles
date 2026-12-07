@@ -219,6 +219,21 @@ public class CombateService {
         return mesa.combate().alterar(combateId, combate -> combate.configurarArena(largura, altura, metros));
     }
 
+    public CombateDto calibrarGrade(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, Integer quadradoPx,
+                                    Integer deslocamentoXPx, Integer deslocamentoYPx, Boolean linhasVisiveis,
+                                    Double metrosPorQuadrado) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (quadradoPx == null) {
+            throw new IllegalArgumentException("Informe o tamanho do quadrado na imagem.");
+        }
+        int deslocamentoX = deslocamentoXPx == null ? 0 : deslocamentoXPx;
+        int deslocamentoY = deslocamentoYPx == null ? 0 : deslocamentoYPx;
+        boolean linhas = !Boolean.FALSE.equals(linhasVisiveis);
+        return mesa.combate().alterar(combateId, combate -> combate.calibrarGrade(quadradoPx, deslocamentoX,
+                deslocamentoY, linhas, metrosPorQuadrado == null ? combate.getMetrosPorQuadrado() : metrosPorQuadrado));
+    }
+
     public CombateDto mudarTamanho(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, String entradaId,
                                    Combate.Tamanho tamanho) {
         exigirMestre(mestre);

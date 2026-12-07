@@ -69,8 +69,34 @@ export interface ArenaConfig {
   metrosPorQuadrado: number;
 }
 
+export interface ArenaBackground {
+  larguraPx: number;
+  alturaPx: number;
+  atualizadoEm: string;
+  quadradoPx: number;
+  deslocamentoXPx: number;
+  deslocamentoYPx: number;
+  linhasVisiveis: boolean;
+}
+
+export interface ArenaState extends ArenaConfig {
+  fundo: ArenaBackground | null;
+}
+
+export interface GridCalibration {
+  quadradoPx: number;
+  deslocamentoXPx: number;
+  deslocamentoYPx: number;
+  linhasVisiveis: boolean;
+  metrosPorQuadrado: number;
+}
+
 export const ARENA_MIN_SIDE = 5;
 export const ARENA_MAX_SIDE = 50;
+export const GRID_MIN_CELL_PX = 10;
+export const GRID_MAX_CELL_PX = 400;
+export const ARENA_BACKGROUND_MAX_SIDE = 2048;
+export const ARENA_BACKGROUND_MAX_BYTES = 800 * 1024;
 
 export interface CombatEntry {
   id: string;
@@ -102,7 +128,7 @@ export interface Combat {
   turnoDe: string | null;
   controladorDoTurno: number | null;
   turnoOculto: boolean;
-  arena: ArenaConfig;
+  arena: ArenaState;
   participantes: CombatEntry[];
 }
 
@@ -155,6 +181,10 @@ export interface CombatCommand {
   altura?: number;
   metrosPorQuadrado?: number;
   tamanho?: TokenSize;
+  quadradoPx?: number;
+  deslocamentoXPx?: number;
+  deslocamentoYPx?: number;
+  linhasVisiveis?: boolean;
 }
 
 export const MAX_MONSTERS_PER_GROUP = 20;

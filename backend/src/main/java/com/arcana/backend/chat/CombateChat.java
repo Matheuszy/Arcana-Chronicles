@@ -103,8 +103,16 @@ public class CombateChat {
                     comando.entradaId());
             case ARENA_MOVER -> combateService.moverToken(mesa, acesso, comando.combateId(), comando.entradaId(),
                     comando.x(), comando.y());
-            case ARENA_CONFIGURAR -> combateService.configurarArena(mesa, acesso, comando.combateId(),
-                    comando.largura(), comando.altura(), comando.metrosPorQuadrado());
+            case ARENA_CONFIGURAR -> {
+                if (comando.quadradoPx() != null) {
+                    combateService.calibrarGrade(mesa, acesso, comando.combateId(), comando.quadradoPx(),
+                            comando.deslocamentoXPx(), comando.deslocamentoYPx(), comando.linhasVisiveis(),
+                            comando.metrosPorQuadrado());
+                } else {
+                    combateService.configurarArena(mesa, acesso, comando.combateId(), comando.largura(),
+                            comando.altura(), comando.metrosPorQuadrado());
+                }
+            }
             case ARENA_TAMANHO -> combateService.mudarTamanho(mesa, acesso, comando.combateId(),
                     comando.entradaId(), comando.tamanho());
             case ARENA_MARCAR -> marcacao = combateService.marcar(mesa, acesso, comando.combateId(), comando.x(),

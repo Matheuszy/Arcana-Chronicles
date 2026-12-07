@@ -1,45 +1,9 @@
 import { ChangeEvent, useEffect, useState } from 'react';
 import { useConfirm } from '../ui/Confirm';
+import { shrinkImage } from '../../utils/shrinkImage';
 import './CharacterPhoto.css';
 
-const MAX_PHOTO_SIDE = 512;
-const MAX_PHOTO_BYTES = 200 * 1024;
-const QUALITY_STEPS = [0.85, 0.7, 0.55];
-const PHOTO_BACKGROUND = '#f0e6d0';
-
-const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
-  new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
-
-export async function shrinkPhoto(file: File): Promise<Blob> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Escolha um arquivo de imagem.');
-  }
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new Error('Não foi possível ler esta imagem. Tente uma em JPEG, PNG ou WebP.');
-  }
-  const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = canvas.getContext('2d');
-  if (!context) {
-    bitmap.close();
-    throw new Error('Seu navegador não conseguiu preparar a foto.');
-  }
-  context.fillStyle = PHOTO_BACKGROUND;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  for (const quality of QUALITY_STEPS) {
-    const webp = await toBlob(canvas, 'image/webp', quality);
-    const photo = webp?.type === 'image/webp' ? webp : await toBlob(canvas, 'image/jpeg', quality);
-    if (photo && photo.size <= MAX_PHOTO_BYTES) return photo;
-  }
-  throw new Error('A imagem continuou grande demais mesmo reduzida. Tente outra.');
-}
+const PHOTO_SHRINK = { maxSide: 512, maxBytes: 200 * 1024, background: '#f0e6d0' };
 
 type PhotoStatus = 'loading' | 'ready' | 'error';
 
@@ -103,7 +67,7 @@ export default function CharacterPhoto({
     setBusy(true);
     setError(null);
     try {
-      const shrunk = await shrinkPhoto(file);
+      const shrunk = await shrinkImage(file, PHOTO_SHRINK);
       await onSave(shrunk);
       setPhoto(shrunk);
     } catch (e: unknown) {

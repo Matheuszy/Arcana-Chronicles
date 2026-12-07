@@ -9,12 +9,17 @@ import {
   useState,
 } from 'react';
 import Select from '../../../components/ui/Select';
+import { useConfirm } from '../../../components/ui/Confirm';
+import { tableService } from '../../../services/tableService';
+import { shrinkImage } from '../../../utils/shrinkImage';
 import {
-  ARENA_MAX_SIDE,
-  ARENA_MIN_SIDE,
+  ARENA_BACKGROUND_MAX_BYTES,
+  ARENA_BACKGROUND_MAX_SIDE,
+  ArenaBackground,
   ArenaConfig,
   Combat,
   CombatEntry,
+  GridCalibration,
   HIDDEN_TURN_LABEL,
   TOKEN_CATEGORY_LABEL,
   TOKEN_SIZES,
@@ -24,6 +29,8 @@ import {
 } from '../../../types/combat';
 import { ReceivedPing } from '../useCombat';
 import { useTokenPhotos } from './useTokenPhotos';
+import { useArenaBackground } from './useArenaBackground';
+import ArenaSettings from './ArenaSettings';
 import {
   Cell,
   canPlace,
@@ -31,8 +38,10 @@ import {
   clampToArena,
   describeCell,
   formatMeters,
+  gridSize,
   initialsOf,
   positionOf,
+  remapCell,
   tokenSide,
 } from './arenaGeometry';
 import './Arena.css';
@@ -105,6 +114,7 @@ interface ArenaProps {
   onClose: () => void;
   onMove: (combatId: string, entryId: string, x: number, y: number) => void;
   onConfigure: (combatId: string, arena: ArenaConfig) => void;
+  onCalibrate: (combatId: string, calibration: GridCalibration) => void;
   onResize: (combatId: string, entryId: string, size: TokenSize) => void;
   onPing: (combatId: string, x: number, y: number) => void;
   renderActions: (combat: Combat) => ReactNode;
@@ -114,6 +124,14 @@ const sameCell = (a: Cell | null, b: Cell | null) => a !== null && b !== null &&
 
 const isMine = (entry: CombatEntry, viewerId: string | null) =>
   entry.tipo === 'JOGADOR' && String(entry.controladorId) === viewerId;
+
+const calibrationOf = (background: ArenaBackground, metrosPorQuadrado: number): GridCalibration => ({
+  quadradoPx: background.quadradoPx,
+  deslocamentoXPx: background.deslocamentoXPx,
+  deslocamentoYPx: background.deslocamentoYPx,
+  linhasVisiveis: background.linhasVisiveis,
+  metrosPorQuadrado,
+});
 
 const cellCenter = (cell: Cell, size: number) => ({ x: (cell.x + 0.5) * size, y: (cell.y + 0.5) * size });
 
@@ -137,90 +155,6 @@ function distanceLabel(from: Cell, to: Cell, metersPerCell: number): string {
   return `${formatMeters(cells, metersPerCell)} · ${cells} ${cells === 1 ? 'quadrado' : 'quadrados'}`;
 }
 
-function ArenaSettings({
-  arena,
-  disabled,
-  onApply,
-  onCancel,
-}: {
-  arena: ArenaConfig;
-  disabled: boolean;
-  onApply: (arena: ArenaConfig) => void;
-  onCancel: () => void;
-}) {
-  const [largura, setLargura] = useState(String(arena.largura));
-  const [altura, setAltura] = useState(String(arena.altura));
-  const [metros, setMetros] = useState(String(arena.metrosPorQuadrado).replace('.', ','));
-  const parsed = {
-    largura: Number(largura),
-    altura: Number(altura),
-    metrosPorQuadrado: Number(metros.replace(',', '.')),
-  };
-  const sideValid = (value: number) => Number.isInteger(value) && value >= ARENA_MIN_SIDE && value <= ARENA_MAX_SIDE;
-  const valid =
-    sideValid(parsed.largura) &&
-    sideValid(parsed.altura) &&
-    parsed.metrosPorQuadrado >= 0.5 &&
-    parsed.metrosPorQuadrado <= 10;
-
-  return (
-    <form
-      className="arena-settings"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (valid) onApply(parsed);
-      }}
-    >
-      <div className="field">
-        <label htmlFor="arena-largura">Largura (quadrados)</label>
-        <input
-          id="arena-largura"
-          type="number"
-          inputMode="numeric"
-          min={ARENA_MIN_SIDE}
-          max={ARENA_MAX_SIDE}
-          value={largura}
-          onChange={(e) => setLargura(e.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="arena-altura">Altura (quadrados)</label>
-        <input
-          id="arena-altura"
-          type="number"
-          inputMode="numeric"
-          min={ARENA_MIN_SIDE}
-          max={ARENA_MAX_SIDE}
-          value={altura}
-          onChange={(e) => setAltura(e.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="arena-metros">Metros por quadrado</label>
-        <input
-          id="arena-metros"
-          type="text"
-          inputMode="decimal"
-          value={metros}
-          onChange={(e) => setMetros(e.target.value)}
-        />
-      </div>
-      <p className="muted arena-settings-hint">
-        De {ARENA_MIN_SIDE} a {ARENA_MAX_SIDE} quadrados por lado. Tokens que ficarem de fora vão para o quadrado livre
-        mais próximo.
-      </p>
-      <div className="arena-settings-actions">
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>
-          Cancelar
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={!valid || disabled}>
-          Aplicar
-        </button>
-      </div>
-    </form>
-  );
-}
-
 export default function Arena({
   tableId,
   combats,
@@ -236,10 +170,12 @@ export default function Arena({
   onClose,
   onMove,
   onConfigure,
+  onCalibrate,
   onResize,
   onPing,
   renderActions,
 }: ArenaProps) {
+  const confirm = useConfirm();
   const [selectedCombatId, setSelectedCombatId] = useState<string | null>(null);
   const [zoomIndex, setZoomIndex] = useState(ZOOM_STEPS.indexOf(1));
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -253,6 +189,8 @@ export default function Arena({
   const [stripOpen, setStripOpen] = useState(true);
   const [actionsOpen, setActionsOpen] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [draft, setDraft] = useState<GridCalibration | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [visibleNotice, setVisibleNotice] = useState<string | null>(null);
   const clickGuardUntil = useRef(0);
   const longPress = useRef<LongPressState | null>(null);
@@ -269,11 +207,19 @@ export default function Arena({
   const combat = combats.find((c) => c.id === selectedCombatId) ?? combats[0] ?? null;
   const cell = Math.round(BASE_CELL * ZOOM_STEPS[zoomIndex]);
   const photoOf = useTokenPhotos(tableId, combat);
+  const backgroundUrl = useArenaBackground(tableId, combat?.id, combat?.arena.fundo?.atualizadoEm);
   const latest = useRef({ combat, cell });
+  const backgroundKey = combat?.arena.fundo ? `${combat.id}:${combat.arena.fundo.atualizadoEm}` : null;
 
   useEffect(() => {
     latest.current = { combat, cell };
   });
+
+  useEffect(() => {
+    const current = latest.current.combat;
+    const background = current?.arena.fundo;
+    setDraft(settingsOpen && current && background ? calibrationOf(background, current.arena.metrosPorQuadrado) : null);
+  }, [settingsOpen, backgroundKey]);
 
   const announce = useCallback((text: string) => {
     setAnnouncement((current) => (current === text ? `${text} ` : text));
@@ -287,8 +233,10 @@ export default function Arena({
     const position = entry ? positionOf(entry) : null;
     if (!viewport || !board || !entry || !position) return;
     const side = tokenSide(entry) * size;
-    const left = board.offsetLeft + position.x * size;
-    const top = board.offsetTop + position.y * size;
+    const boardRect = board.getBoundingClientRect();
+    const viewportRect = viewport.getBoundingClientRect();
+    const left = boardRect.left - viewportRect.left + viewport.scrollLeft + position.x * size;
+    const top = boardRect.top - viewportRect.top + viewport.scrollTop + position.y * size;
     const visible =
       left >= viewport.scrollLeft &&
       top >= viewport.scrollTop &&
@@ -390,6 +338,7 @@ export default function Arena({
     combat !== null &&
     canSend &&
     !paused &&
+    draft === null &&
     (isMaster ||
       (isMine(entry, viewerId) && combat.fase === 'EM_ANDAMENTO' && combat.turnoDe === entry.id));
 
@@ -412,6 +361,54 @@ export default function Arena({
   }
 
   const arena = combat.arena;
+  const background = arena.fundo;
+  const frame = background && draft ? { ...background, ...draft } : background;
+  const size = frame ? gridSize(frame) : { largura: arena.largura, altura: arena.altura };
+  const grid: ArenaConfig = { ...size, metrosPorQuadrado: draft?.metrosPorQuadrado ?? arena.metrosPorQuadrado };
+  const scale = frame ? cell / frame.quadradoPx : 1;
+  const gridLeft = frame ? frame.deslocamentoXPx * scale : 0;
+  const gridTop = frame ? frame.deslocamentoYPx * scale : 0;
+  const mapWidth = Math.max(background ? background.larguraPx * scale : 0, gridLeft + grid.largura * cell);
+  const mapHeight = Math.max(background ? background.alturaPx * scale : 0, gridTop + grid.altura * cell);
+
+  const shownPosition = (entry: CombatEntry): Cell | null => {
+    const position = positionOf(entry);
+    if (!position || !background || !frame || frame === background) return position;
+    return remapCell(position, tokenSide(entry), background, frame, size);
+  };
+
+  const uploadBackground = async (file: File) => {
+    if (!tableId) return;
+    setUploading(true);
+    try {
+      const image = await shrinkImage(file, {
+        maxSide: ARENA_BACKGROUND_MAX_SIDE,
+        maxBytes: ARENA_BACKGROUND_MAX_BYTES,
+      });
+      await tableService.saveArenaBackground(tableId, combat.id, image);
+    } catch (e: unknown) {
+      showNotice(e instanceof Error ? e.message : 'Não foi possível enviar a imagem de fundo.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeBackground = async () => {
+    if (!tableId) return;
+    const confirmed = await confirm({
+      title: 'Remover a imagem de fundo?',
+      message: 'A Arena volta para o tabuleiro neutro. A grade e as posições dos tokens continuam iguais.',
+      confirmLabel: 'Remover',
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      await tableService.removeArenaBackground(tableId, combat.id);
+      setSettingsOpen(false);
+    } catch (e: unknown) {
+      showNotice(e instanceof Error ? e.message : 'Não foi possível remover a imagem de fundo.');
+    }
+  };
   const turnName = currentTurnName(combat);
   const turnEntry = entries.find((entry) => entry.id === combat.turnoDe) ?? null;
 
@@ -432,7 +429,7 @@ export default function Arena({
     if (!board) return null;
     const rect = board.getBoundingClientRect();
     const pointed = { x: Math.floor((clientX - rect.left) / cell), y: Math.floor((clientY - rect.top) / cell) };
-    return clampToArena(arena, pointed, 1);
+    return clampToArena(grid, pointed, 1);
   };
 
   const guardClick = (ms: number) => {
@@ -458,7 +455,7 @@ export default function Arena({
   const requestMove = (entry: CombatEntry, target: Cell) => {
     const origin = positionOf(entry);
     if (sameCell(origin, target)) return;
-    if (!canPlace(arena, combat.participantes, entry, target)) {
+    if (!canPlace(grid, combat.participantes, entry, target)) {
       showNotice('Esse espaço já está ocupado.');
       return;
     }
@@ -521,7 +518,7 @@ export default function Arena({
       const entry = entries.find((e) => e.id === drag.entryId);
       if (!entry) return;
       const target = clampToArena(
-        arena,
+        grid,
         { x: pointed.x - drag.offset.x, y: pointed.y - drag.offset.y },
         tokenSide(entry),
       );
@@ -536,7 +533,7 @@ export default function Arena({
       return;
     }
     if (tool === 'MOVER' && selected && canMove(selected)) {
-      const target = clampToArena(arena, pointed, tokenSide(selected));
+      const target = clampToArena(grid, pointed, tokenSide(selected));
       if (!sameCell(target, hover)) {
         setHover(target);
         setKeyTarget(null);
@@ -586,11 +583,11 @@ export default function Arena({
         return;
       }
       setRuler({ from: ruler.from, to: pointed, fixed: true });
-      announce(`Distância: ${distanceLabel(ruler.from, pointed, arena.metrosPorQuadrado)}.`);
+      announce(`Distância: ${distanceLabel(ruler.from, pointed, grid.metrosPorQuadrado)}.`);
       return;
     }
     if (!selected || !canMove(selected)) return;
-    requestMove(selected, clampToArena(arena, pointed, tokenSide(selected)));
+    requestMove(selected, clampToArena(grid, pointed, tokenSide(selected)));
   };
 
   const handleTokenKeyDown = (event: KeyboardEvent<HTMLButtonElement>, entry: CombatEntry) => {
@@ -601,11 +598,11 @@ export default function Arena({
     if (step) {
       event.preventDefault();
       const base = keyTarget ?? origin;
-      const next = clampToArena(arena, { x: base.x + step.x, y: base.y + step.y }, tokenSide(entry));
+      const next = clampToArena(grid, { x: base.x + step.x, y: base.y + step.y }, tokenSide(entry));
       setKeyTarget(next);
       setHover(null);
-      const blocked = canPlace(arena, combat.participantes, entry, next) ? '' : ', ocupado';
-      announce(`Destino ${describeCell(next)}, ${formatMeters(cellsBetween(origin, next), arena.metrosPorQuadrado)}${blocked}.`);
+      const blocked = canPlace(grid, combat.participantes, entry, next) ? '' : ', ocupado';
+      announce(`Destino ${describeCell(next)}, ${formatMeters(cellsBetween(origin, next), grid.metrosPorQuadrado)}${blocked}.`);
       return;
     }
     if (event.key === 'Enter' && keyTarget) {
@@ -632,10 +629,10 @@ export default function Arena({
       : null;
   const previewOrigin = movingEntry ? positionOf(movingEntry) : null;
   const previewValid =
-    preview !== null && movingEntry !== null && canPlace(arena, combat.participantes, movingEntry, preview);
+    preview !== null && movingEntry !== null && canPlace(grid, combat.participantes, movingEntry, preview);
   const visiblePings = pings.filter((p) => p.combateId === combat.id);
   const rulerEnd = ruler ? ruler.to : null;
-  const rulerText = ruler && rulerEnd ? distanceLabel(ruler.from, rulerEnd, arena.metrosPorQuadrado) : null;
+  const rulerText = ruler && rulerEnd ? distanceLabel(ruler.from, rulerEnd, grid.metrosPorQuadrado) : null;
 
   return (
     <section
@@ -763,11 +760,20 @@ export default function Arena({
         <ArenaSettings
           key={combat.id}
           arena={arena}
+          draft={draft}
           disabled={!canSend || paused}
-          onApply={(next) => {
+          uploading={uploading}
+          onDraftChange={setDraft}
+          onApplySize={(next) => {
             onConfigure(combat.id, next);
             setSettingsOpen(false);
           }}
+          onApplyCalibration={(next) => {
+            onCalibrate(combat.id, next);
+            setSettingsOpen(false);
+          }}
+          onUpload={uploadBackground}
+          onRemoveBackground={removeBackground}
           onCancel={() => setSettingsOpen(false)}
         />
       )}
@@ -829,10 +835,35 @@ export default function Arena({
       )}
 
       <div className="arena-viewport" ref={viewportRef}>
+        <div className={`arena-map ${background ? 'has-background' : ''}`} style={{ width: mapWidth, height: mapHeight }}>
+        {background && backgroundUrl && (
+          <img
+            className="arena-map-image"
+            src={backgroundUrl}
+            alt=""
+            draggable={false}
+            style={{ width: background.larguraPx * scale, height: background.alturaPx * scale }}
+          />
+        )}
         <div
           ref={boardRef}
-          className={`arena-board arena-board--${tool.toLowerCase()} ${drag ? 'is-dragging' : ''}`}
-          style={{ width: arena.largura * cell, height: arena.altura * cell, ['--arena-cell' as string]: `${cell}px` }}
+          className={[
+            'arena-board',
+            `arena-board--${tool.toLowerCase()}`,
+            drag ? 'is-dragging' : '',
+            background ? 'is-on-map' : '',
+            frame && !frame.linhasVisiveis ? 'is-gridless' : '',
+            draft ? 'is-calibrating' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          style={{
+            left: gridLeft,
+            top: gridTop,
+            width: grid.largura * cell,
+            height: grid.altura * cell,
+            ['--arena-cell' as string]: `${cell}px`,
+          }}
           onPointerDown={handleBoardPointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -862,14 +893,14 @@ export default function Arena({
             >
               {previewOrigin && (
                 <span className="arena-distance">
-                  {formatMeters(cellsBetween(previewOrigin, preview), arena.metrosPorQuadrado)}
+                  {formatMeters(cellsBetween(previewOrigin, preview), grid.metrosPorQuadrado)}
                 </span>
               )}
             </div>
           )}
 
           {entries.map((entry) => {
-            const position = positionOf(entry);
+            const position = shownPosition(entry);
             if (!position) return null;
             const side = tokenSide(entry);
             const mine = isMine(entry, viewerId);
@@ -922,8 +953,8 @@ export default function Arena({
           {ruler && (
             <svg
               className="arena-ruler"
-              width={arena.largura * cell}
-              height={arena.altura * cell}
+              width={grid.largura * cell}
+              height={grid.altura * cell}
               aria-hidden="true"
             >
               <circle
@@ -970,6 +1001,7 @@ export default function Arena({
               <span className="arena-ping-label">{p.autor}</span>
             </div>
           ))}
+        </div>
         </div>
       </div>
 
