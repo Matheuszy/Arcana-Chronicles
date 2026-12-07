@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.net.http.WebSocket;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,8 +13,10 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ChatIT extends IntegracaoTest {
@@ -446,5 +449,49 @@ class ChatIT extends IntegracaoTest {
 
         chatDoMestre.enviar(Map.of("type", "TEXTO", "content", "fim do marcador"));
         assertTrue(chatDeFora.tiposRecebidosAte("TEXTO").stream().noneMatch("ARENA_MARCADOR"::equals));
+    }
+
+    private static byte[] imagemWebp() {
+        byte[] conteudo = new byte[1024];
+        System.arraycopy("RIFF".getBytes(StandardCharsets.US_ASCII), 0, conteudo, 0, 4);
+        System.arraycopy("WEBP".getBytes(StandardCharsets.US_ASCII), 0, conteudo, 8, 4);
+        conteudo[1023] = 7;
+        return conteudo;
+    }
+
+    @Test
+    void deveMostrarAFotoDaFichaNoTokenSoParaOMestreEOsJogadoresDoCombate() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        JogadorNaMesa deFora = jogadorAceitoNaMesa(mestre, mesaId);
+        Conta estranho = registrar("JOGADOR");
+        byte[] foto = imagemWebp();
+        mockMvc.perform(put("/api/characters/" + jogador.personagemId() + "/foto")
+                        .header("Authorization", "Bearer " + jogador.conta().token())
+                        .contentType("image/webp")
+                        .content(foto))
+                .andExpect(status().isNoContent());
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+
+        JsonNode combate = aguardarCombates(chatDoJogador, combates -> combates.get("completos").size() == 1)
+                .get("completos").get(0);
+        JsonNode token = combate.get("participantes").get(0);
+        assertEquals(jogador.personagemId(), token.get("personagemId").asLong());
+        assertFalse(token.get("fotoAtualizadaEm").isNull());
+        String url = "/api/tables/" + mesaId + "/combates/" + combate.get("id").asText() + "/tokens/";
+
+        for (Conta quemVe : List.of(mestre, jogador.conta())) {
+            getComo(quemVe.token(), url + token.get("id").asText() + "/foto")
+                    .andExpect(status().isOk())
+                    .andExpect(content().bytes(foto));
+        }
+        getComo(deFora.conta().token(), url + token.get("id").asText() + "/foto").andExpect(status().isForbidden());
+        getComo(estranho.token(), url + token.get("id").asText() + "/foto").andExpect(status().isForbidden());
+        getComo(mestre.token(), url + "monstro-99/foto").andExpect(status().isNotFound());
+        getComo(jogador.conta().token(), "/api/tables/" + mesaId + "/combates/outro/tokens/x/foto")
+                .andExpect(status().isForbidden());
     }
 }

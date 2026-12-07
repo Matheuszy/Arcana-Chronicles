@@ -63,6 +63,12 @@ export const tableService = {
     return apiBlobRequest(`${BASE_PATH}/${tableId}/fichas/${characterId}/foto`);
   },
 
+  tokenPhoto(tableId: string, combatId: string, entryId: string): Promise<Blob | null> {
+    return apiBlobRequest(
+      `${BASE_PATH}/${tableId}/combates/${encodeURIComponent(combatId)}/tokens/${encodeURIComponent(entryId)}/foto`,
+    );
+  },
+
   changeCharacter(tableId: string, characterId?: string): Promise<GameTable> {
     return apiRequest<GameTable>(`${BASE_PATH}/${tableId}/personagem`, {
       method: 'PATCH',

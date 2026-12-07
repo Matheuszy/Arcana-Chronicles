@@ -1,6 +1,10 @@
 package com.arcana.backend.chat.combate;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 public record CombateDto(
         String id,
@@ -34,8 +38,16 @@ public record CombateDto(
             Integer x,
             Integer y,
             Combate.Tamanho tamanho,
-            Combate.Categoria categoria
+            Combate.Categoria categoria,
+            LocalDateTime fotoAtualizadaEm
     ) {
+
+        EntradaDto comFoto(Map<Long, LocalDateTime> fotos) {
+            LocalDateTime foto = personagemId == null ? null : fotos.get(personagemId);
+            return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
+                    aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
+                    iniciativa, x, y, tamanho, categoria, foto);
+        }
 
         static EntradaDto de(Combate.Entrada entrada) {
             return new EntradaDto(entrada.getId(), entrada.getTipo(), entrada.getControladorId(),
@@ -45,7 +57,7 @@ public record CombateDto(
                     entrada.getReacaoAberta(), entrada.getIniciativa(),
                     entrada.getPosicao() == null ? null : entrada.getPosicao().x(),
                     entrada.getPosicao() == null ? null : entrada.getPosicao().y(),
-                    entrada.getTamanho(), entrada.getCategoria());
+                    entrada.getTamanho(), entrada.getCategoria(), null);
         }
     }
 
@@ -79,6 +91,15 @@ public record CombateDto(
                 completo.participantes().stream()
                         .filter(entrada -> !entrada.oculto())
                         .toList());
+    }
+
+    public CombateDto comFotos(Map<Long, LocalDateTime> fotos) {
+        return new CombateDto(id, nome, fase, rodada, turnoDe, controladorDoTurno, turnoOculto, arena,
+                participantes.stream().map(entrada -> entrada.comFoto(fotos)).toList());
+    }
+
+    public Stream<Long> personagens() {
+        return participantes.stream().map(EntradaDto::personagemId).filter(Objects::nonNull);
     }
 
     public boolean temJogador(Long jogadorId) {

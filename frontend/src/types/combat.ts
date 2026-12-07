@@ -91,6 +91,7 @@ export interface CombatEntry {
   y: number | null;
   tamanho: TokenSize;
   categoria: TokenCategory;
+  fotoAtualizadaEm?: string | null;
 }
 
 export interface Combat {

@@ -310,6 +310,11 @@ public class MesaService {
     }
 
     @Transactional(readOnly = true)
+    public Long mestreDaMesa(Long mesaId) {
+        return findOrThrow(mesaId).getMasterId();
+    }
+
+    @Transactional(readOnly = true)
     public Set<Long> jogadoresDaMesa(Long mesaId) {
         return mesaRepository.findById(mesaId)
                 .map(mesa -> mesa.getParticipants().stream()

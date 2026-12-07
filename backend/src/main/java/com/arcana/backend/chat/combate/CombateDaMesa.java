@@ -107,6 +107,10 @@ public class CombateDaMesa {
         anteriores.keySet().forEach(armazem::apagar);
     }
 
+    public synchronized Optional<RetratoDoCombate> retratoDe(String combateId) {
+        return Optional.ofNullable(combates.get(combateId)).map(Combate::retrato);
+    }
+
     public synchronized Set<String> ids() {
         return Set.copyOf(combates.keySet());
     }

@@ -23,6 +23,7 @@ import {
   currentTurnName,
 } from '../../../types/combat';
 import { ReceivedPing } from '../useCombat';
+import { useTokenPhotos } from './useTokenPhotos';
 import {
   Cell,
   canPlace,
@@ -90,6 +91,7 @@ export interface ArenaNotice {
 }
 
 interface ArenaProps {
+  tableId: string | undefined;
   combats: Combat[];
   viewerId: string | null;
   isMaster: boolean;
@@ -124,6 +126,10 @@ function describeToken(entry: CombatEntry, combat: Combat, viewerId: string | nu
   if (isMine(entry, viewerId)) parts.push('seu token');
   if (entry.oculto) parts.push('oculto para os jogadores');
   return parts.join(', ');
+}
+
+function TokenFace({ name, photo }: { name: string; photo: string | null }) {
+  return photo ? <img src={photo} alt="" draggable={false} /> : <>{initialsOf(name)}</>;
 }
 
 function distanceLabel(from: Cell, to: Cell, metersPerCell: number): string {
@@ -216,6 +222,7 @@ function ArenaSettings({
 }
 
 export default function Arena({
+  tableId,
   combats,
   viewerId,
   isMaster,
@@ -261,6 +268,7 @@ export default function Arena({
 
   const combat = combats.find((c) => c.id === selectedCombatId) ?? combats[0] ?? null;
   const cell = Math.round(BASE_CELL * ZOOM_STEPS[zoomIndex]);
+  const photoOf = useTokenPhotos(tableId, combat);
   const latest = useRef({ combat, cell });
 
   useEffect(() => {
@@ -741,7 +749,7 @@ export default function Arena({
                 aria-current={combat.turnoDe === entry.id ? 'step' : undefined}
               >
                 <span className={`arena-mini arena-mini--${entry.categoria.toLowerCase()}`} aria-hidden="true">
-                  {initialsOf(entry.nomePersonagem)}
+                  <TokenFace name={entry.nomePersonagem} photo={photoOf(entry)} />
                 </span>
                 <span className="arena-strip-name">{entry.nomePersonagem}</span>
                 <span className="arena-strip-init">{entry.iniciativa ? entry.iniciativa.total : '—'}</span>
@@ -894,7 +902,9 @@ export default function Arena({
                 onClick={(e) => handleTokenClick(e, entry)}
                 onKeyDown={(e) => handleTokenKeyDown(e, entry)}
               >
-                <span className="arena-token-face">{initialsOf(entry.nomePersonagem)}</span>
+                <span className="arena-token-face">
+                  <TokenFace name={entry.nomePersonagem} photo={photoOf(entry)} />
+                </span>
                 {mine && (
                   <span className="arena-token-mark" aria-hidden="true">
                     ★
