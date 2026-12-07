@@ -403,11 +403,16 @@ public class Combate {
 
     void adicionarJogador(Long jogadorId, String nomeJogador, String nomePersonagem, int modificadorDestreza,
                           int bonusIniciativa) {
+        adicionarJogador(jogadorId, nomeJogador, nomePersonagem, modificadorDestreza, bonusIniciativa, null);
+    }
+
+    void adicionarJogador(Long jogadorId, String nomeJogador, String nomePersonagem, int modificadorDestreza,
+                          int bonusIniciativa, Long personagemId) {
         String entradaId = idDoJogador(jogadorId);
         if (entradas.containsKey(entradaId)) {
             throw new IllegalStateException(nomePersonagem + " já está neste combate.");
         }
-        adicionar(new Entrada(entradaId, TipoEntrada.JOGADOR, jogadorId, null, null, nomeJogador,
+        adicionar(new Entrada(entradaId, TipoEntrada.JOGADOR, jogadorId, personagemId, null, nomeJogador,
                 nomePersonagem, modificadorDestreza, bonusIniciativa));
     }
 

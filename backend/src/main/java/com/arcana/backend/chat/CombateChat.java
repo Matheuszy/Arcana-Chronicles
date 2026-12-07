@@ -9,6 +9,7 @@ import com.arcana.backend.chat.combate.CombateDto;
 import com.arcana.backend.chat.combate.CombateService;
 import com.arcana.backend.chat.combate.CombatesDaMesaDto;
 import com.arcana.backend.chat.combate.EntradaNoCombateDto;
+import com.arcana.backend.chat.combate.FotosDosTokens;
 import com.arcana.backend.chat.combate.MarcacaoNaArena;
 import com.arcana.backend.chat.combate.ReacaoDeclarada;
 import com.arcana.backend.chat.combate.RetratoDoCombate;
@@ -26,8 +27,10 @@ import org.springframework.web.socket.WebSocketSession;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -56,16 +59,19 @@ public class CombateChat {
     private final CombateService combateService;
     private final ObjectMapper objectMapper;
     private final ArmazemDeCombates armazem;
+    private final FotosDosTokens fotosDosTokens;
 
     public CombateChat(CombateService combateService, ObjectMapper objectMapper) {
-        this(combateService, objectMapper, ArmazemDeCombates.NENHUM);
+        this(combateService, objectMapper, ArmazemDeCombates.NENHUM, FotosDosTokens.NENHUMA);
     }
 
     @Autowired
-    public CombateChat(CombateService combateService, ObjectMapper objectMapper, ArmazemDeCombates armazem) {
+    public CombateChat(CombateService combateService, ObjectMapper objectMapper, ArmazemDeCombates armazem,
+                       FotosDosTokens fotosDosTokens) {
         this.combateService = combateService;
         this.objectMapper = objectMapper;
         this.armazem = armazem;
+        this.fotosDosTokens = fotosDosTokens;
     }
 
     public void executar(MesaAtiva mesa, AcessoMesaDto acesso, ChatMessage mensagem) {
@@ -174,7 +180,8 @@ public class CombateChat {
     }
 
     public void sincronizar(MesaAtiva mesa, WebSocketSession sessao, AcessoMesaDto acesso) {
-        enviar(sessao, eventoDosCombates(mesa, acesso));
+        CombatesDaMesaDto visao = combateService.visaoDo(mesa, acesso);
+        enviar(sessao, eventoDosCombates(mesa, visao, fotosDosCombates(visao.completos())));
     }
 
     public void aoJogadorSair(MesaAtiva mesa, Long jogadorId) {
@@ -204,13 +211,14 @@ public class CombateChat {
         List<CombateDto> depois = combateService.estados(mesa);
         if (antes.equals(depois)) return;
 
+        Map<Long, LocalDateTime> fotos = fotosDosCombates(depois);
         for (MesaAtiva.Conexao conexao : mesa.conexoes()) {
             AcessoMesaDto acesso = conexao.acesso();
             boolean ehMestre = "MESTRE".equals(acesso.role());
             CombatesDaMesaDto visaoAnterior = CombatesDaMesaDto.visaoDo(antes, acesso.userId(), ehMestre);
             CombatesDaMesaDto visaoAtual = CombatesDaMesaDto.visaoDo(depois, acesso.userId(), ehMestre);
             if (!visaoAnterior.equals(visaoAtual)) {
-                enviar(conexao.sessao(), eventoDosCombates(mesa, visaoAtual));
+                enviar(conexao.sessao(), eventoDosCombates(mesa, visaoAtual, fotos));
             }
         }
     }
@@ -249,13 +257,20 @@ public class CombateChat {
         }
     }
 
-    private ChatMessage eventoDosCombates(MesaAtiva mesa, AcessoMesaDto acesso) {
-        return eventoDosCombates(mesa, combateService.visaoDo(mesa, acesso));
+    private Map<Long, LocalDateTime> fotosDosCombates(List<CombateDto> combates) {
+        List<Long> personagens = combates.stream().flatMap(CombateDto::personagens).distinct().toList();
+        if (personagens.isEmpty()) return Map.of();
+        try {
+            return fotosDosTokens.atualizacoes(personagens);
+        } catch (RuntimeException e) {
+            log.error("Não foi possível buscar as fotos dos tokens", e);
+            return Map.of();
+        }
     }
 
-    private ChatMessage eventoDosCombates(MesaAtiva mesa, CombatesDaMesaDto visao) {
+    private ChatMessage eventoDosCombates(MesaAtiva mesa, CombatesDaMesaDto visao, Map<Long, LocalDateTime> fotos) {
         ChatMessage evento = novoEvento(mesa, ChatMessage.Type.COMBATE);
-        evento.setCombates(visao);
+        evento.setCombates(visao.comFotos(fotos));
         return evento;
     }
 

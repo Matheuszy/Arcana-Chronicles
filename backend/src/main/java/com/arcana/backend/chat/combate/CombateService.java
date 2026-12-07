@@ -54,7 +54,7 @@ public class CombateService {
         for (Long jogadorId : escolhidos) {
             FichaDeParticipante ficha = mesaService.buscarFichaDoJogadorNaMesa(mesa.getMesaId(), jogadorId);
             combate.adicionarJogador(ficha.jogadorId(), ficha.nomeJogador(), ficha.nomePersonagem(),
-                    ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa());
+                    ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa(), ficha.personagemId());
         }
         for (GrupoDeMonstros grupo : gruposEscolhidos) {
             adicionarGrupo(combate, grupo, fichaDoGrupo(mesa, mestre, grupo));
@@ -85,7 +85,7 @@ public class CombateService {
             Set<String> anteriores = new HashSet<>(alvo.entradasEmOrdem().stream().map(Combate.Entrada::getId).toList());
             for (FichaDeParticipante ficha : fichasDosJogadores) {
                 alvo.adicionarJogador(ficha.jogadorId(), ficha.nomeJogador(), ficha.nomePersonagem(),
-                        ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa());
+                        ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa(), ficha.personagemId());
             }
             fichasDosGrupos.forEach((grupo, ficha) -> adicionarGrupo(alvo, grupo, ficha));
             alvo.entradasEmOrdem().stream()

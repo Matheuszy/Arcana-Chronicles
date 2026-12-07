@@ -1175,6 +1175,16 @@ class CombateChatTest {
         assertNotEquals(6, participante(ultimoCombate(sessaoMestre), "30").get("x").asInt());
     }
 
+    @Test
+    void deveLigarOTokenDoJogadorAFichaQueEleUsaNaMesa() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        assertEquals(120L, participante(combate, "20").get("personagemId").asLong());
+        assertEquals(130L, participante(combate, "30").get("personagemId").asLong());
+        assertTrue(participante(combate, "20").get("fotoAtualizadaEm").isNull());
+    }
+
     private void marcar(WebSocketSession sessao, String comando) throws Exception {
         enviar(sessao, "{\"type\":\"ARENA_MARCAR\",\"comandoCombate\":" + comando + "}");
     }

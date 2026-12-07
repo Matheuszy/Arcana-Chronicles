@@ -943,6 +943,7 @@ export default function TableRoom() {
 
       {arenaOpen && (
         <Arena
+          tableId={id}
           combats={arenaCombats}
           viewerId={viewerId}
           isMaster={isMaster}
