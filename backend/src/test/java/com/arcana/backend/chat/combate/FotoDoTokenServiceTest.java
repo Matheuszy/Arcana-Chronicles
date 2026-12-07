@@ -40,7 +40,7 @@ class FotoDoTokenServiceTest {
         when(fotos.buscarDePersonagem(120L)).thenReturn(Optional.of(FOTO_DA_LYRA));
         when(fotos.buscarDePersonagem(500L)).thenReturn(Optional.of(FOTO_DO_GOBLIN));
         armazem = mock(ArmazemDeCombates.class);
-        service = new FotoDoTokenService(mesaService, new GerenciadorMesasAtivas(), armazem, fotos);
+        service = new FotoDoTokenService(new CombatesVisiveis(mesaService, new GerenciadorMesasAtivas(), armazem), fotos);
 
         combate = new Combate("c1", "Combate 1", MESTRE, Instant.parse("2026-12-07T12:00:00Z"));
         combate.adicionarJogador(ARIA, "Aria", "Lyra", 2, 0, 120L);

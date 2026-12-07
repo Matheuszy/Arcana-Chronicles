@@ -1,4 +1,4 @@
-import { ArenaConfig, CombatEntry, TOKEN_SIDE } from '../../../types/combat';
+import { ARENA_MAX_SIDE, ARENA_MIN_SIDE, ArenaConfig, CombatEntry, TOKEN_SIDE } from '../../../types/combat';
 
 export interface Cell {
   x: number;
@@ -40,6 +40,38 @@ export function canPlace(arena: ArenaConfig, entries: CombatEntry[], moving: Com
 
 export function cellsBetween(from: Cell, to: Cell): number {
   return Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y));
+}
+
+export interface GridFrame {
+  quadradoPx: number;
+  deslocamentoXPx: number;
+  deslocamentoYPx: number;
+}
+
+export interface GridSize {
+  largura: number;
+  altura: number;
+}
+
+const gridSide = (px: number, offset: number, cellPx: number) =>
+  Math.max(ARENA_MIN_SIDE, Math.min(ARENA_MAX_SIDE, Math.floor((px - offset) / cellPx)));
+
+export function gridSize(background: GridFrame & { larguraPx: number; alturaPx: number }): GridSize {
+  return {
+    largura: gridSide(background.larguraPx, background.deslocamentoXPx, background.quadradoPx),
+    altura: gridSide(background.alturaPx, background.deslocamentoYPx, background.quadradoPx),
+  };
+}
+
+export function remapCell(cell: Cell, side: number, from: GridFrame, to: GridFrame, size: GridSize): Cell {
+  const centerX = from.deslocamentoXPx + (cell.x + side / 2) * from.quadradoPx;
+  const centerY = from.deslocamentoYPx + (cell.y + side / 2) * from.quadradoPx;
+  const x = Math.round((centerX - to.deslocamentoXPx) / to.quadradoPx - side / 2);
+  const y = Math.round((centerY - to.deslocamentoYPx) / to.quadradoPx - side / 2);
+  return {
+    x: Math.max(0, Math.min(x, size.largura - side)),
+    y: Math.max(0, Math.min(y, size.altura - side)),
+  };
 }
 
 export function describeCell(cell: Cell): string {

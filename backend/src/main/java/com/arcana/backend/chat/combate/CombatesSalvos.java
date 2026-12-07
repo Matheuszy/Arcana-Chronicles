@@ -34,6 +34,7 @@ public class CombatesSalvos implements ArmazemDeCombates {
     @Override
     @Transactional
     public void salvar(Long mesaId, RetratoDoCombate retrato) {
+        Combate.Fundo fundo = retrato.fundo();
         MapSqlParameterSource combate = new MapSqlParameterSource()
                 .addValue("id", retrato.id())
                 .addValue("mesaId", mesaId)
@@ -46,14 +47,25 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 .addValue("larguraDaArena", retrato.larguraDaArena())
                 .addValue("alturaDaArena", retrato.alturaDaArena())
                 .addValue("metrosPorQuadrado", retrato.metrosPorQuadrado())
+                .addValue("fundoLarguraPx", fundo == null ? null : fundo.larguraPx())
+                .addValue("fundoAlturaPx", fundo == null ? null : fundo.alturaPx())
+                .addValue("fundoAtualizadoEm", fundo == null ? null : Timestamp.from(fundo.atualizadoEm()))
+                .addValue("quadradoPx", fundo == null ? null : fundo.quadradoPx())
+                .addValue("deslocamentoXPx", fundo == null ? null : fundo.deslocamentoXPx())
+                .addValue("deslocamentoYPx", fundo == null ? null : fundo.deslocamentoYPx())
+                .addValue("linhasVisiveis", fundo == null ? null : fundo.linhasVisiveis())
                 .addValue("criadoEm", Timestamp.from(retrato.criadoEm()))
                 .addValue("atualizadoEm", Timestamp.from(Instant.now(clock)));
         jdbc.update("""
                 INSERT INTO mesa_combates (id, mesa_id, nome, mestre_id, fase, rodada, indice_do_turno,
                                            monstros_adicionados, arena_largura, arena_altura, metros_por_quadrado,
+                                           fundo_largura_px, fundo_altura_px, fundo_atualizado_em, quadrado_px,
+                                           deslocamento_x_px, deslocamento_y_px, linhas_visiveis,
                                            criado_em, atualizado_em)
                 VALUES (:id, :mesaId, :nome, :mestreId, :fase, :rodada, :indiceDoTurno,
                         :monstrosAdicionados, :larguraDaArena, :alturaDaArena, :metrosPorQuadrado,
+                        :fundoLarguraPx, :fundoAlturaPx, :fundoAtualizadoEm, :quadradoPx,
+                        :deslocamentoXPx, :deslocamentoYPx, :linhasVisiveis,
                         :criadoEm, :atualizadoEm)
                 ON CONFLICT (id) DO UPDATE SET
                     nome = EXCLUDED.nome,
@@ -64,6 +76,13 @@ public class CombatesSalvos implements ArmazemDeCombates {
                     arena_largura = EXCLUDED.arena_largura,
                     arena_altura = EXCLUDED.arena_altura,
                     metros_por_quadrado = EXCLUDED.metros_por_quadrado,
+                    fundo_largura_px = EXCLUDED.fundo_largura_px,
+                    fundo_altura_px = EXCLUDED.fundo_altura_px,
+                    fundo_atualizado_em = EXCLUDED.fundo_atualizado_em,
+                    quadrado_px = EXCLUDED.quadrado_px,
+                    deslocamento_x_px = EXCLUDED.deslocamento_x_px,
+                    deslocamento_y_px = EXCLUDED.deslocamento_y_px,
+                    linhas_visiveis = EXCLUDED.linhas_visiveis,
                     atualizado_em = EXCLUDED.atualizado_em
                 """, combate);
 
@@ -127,7 +146,23 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 linha.getInt("arena_largura"),
                 linha.getInt("arena_altura"),
                 linha.getDouble("metros_por_quadrado"),
+                fundoDaLinha(linha),
                 List.copyOf(entradasPorCombate.getOrDefault(linha.getString("id"), List.of()))));
+    }
+
+    private static Combate.Fundo fundoDaLinha(ResultSet linha) throws SQLException {
+        Integer larguraPx = linha.getObject("fundo_largura_px", Integer.class);
+        if (larguraPx == null) {
+            return null;
+        }
+        return new Combate.Fundo(
+                larguraPx,
+                linha.getInt("fundo_altura_px"),
+                linha.getTimestamp("fundo_atualizado_em").toInstant(),
+                linha.getInt("quadrado_px"),
+                linha.getInt("deslocamento_x_px"),
+                linha.getInt("deslocamento_y_px"),
+                linha.getBoolean("linhas_visiveis"));
     }
 
     private MapSqlParameterSource parametrosDaEntrada(String combateId, int sequencia, RetratoDoCombate.Entrada entrada) {

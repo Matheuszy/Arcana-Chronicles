@@ -15,6 +15,7 @@ public record RetratoDoCombate(
         int larguraDaArena,
         int alturaDaArena,
         double metrosPorQuadrado,
+        Combate.Fundo fundo,
         List<Entrada> entradas
 ) {
 

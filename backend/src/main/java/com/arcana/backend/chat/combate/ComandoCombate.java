@@ -21,12 +21,16 @@ public record ComandoCombate(
         Integer largura,
         Integer altura,
         Double metrosPorQuadrado,
-        Combate.Tamanho tamanho
+        Combate.Tamanho tamanho,
+        Integer quadradoPx,
+        Integer deslocamentoXPx,
+        Integer deslocamentoYPx,
+        Boolean linhasVisiveis
 ) {
 
     public static ComandoCombate vazio() {
         return new ComandoCombate(null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null);
+                null, null, null, null, null, null);
     }
 
     public record GrupoDeMonstros(Long personagemId, Integer quantidade, String nome, Boolean oculto) {

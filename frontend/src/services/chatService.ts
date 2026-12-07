@@ -2,7 +2,7 @@ import { WS_BASE_URL } from './apiConfig';
 import { ChatMessage, ChatMessageType, OutgoingChatMessage, RollMode, RollRequest } from '../types/chat';
 import { RoomCommand } from '../types/room';
 import { ChallengeChoice, ChallengeCommand, ChallengeMessageTarget, HelpKind } from '../types/challenge';
-import { ArenaConfig, CombatCommand, MonsterGroup, ReactionKind, TokenSize } from '../types/combat';
+import { ArenaConfig, CombatCommand, GridCalibration, MonsterGroup, ReactionKind, TokenSize } from '../types/combat';
 import { UserChannelMessage } from '../types/userChannel';
 
 const AUTH_PROTOCOL = 'arcana.jwt';
@@ -252,6 +252,10 @@ class ChatService {
 
   configureArena(combatId: string, arena: ArenaConfig): void {
     this.sendCombatCommand('ARENA_CONFIGURAR', { combateId: combatId, ...arena });
+  }
+
+  calibrateArena(combatId: string, calibration: GridCalibration): void {
+    this.sendCombatCommand('ARENA_CONFIGURAR', { combateId: combatId, ...calibration });
   }
 
   resizeToken(combatId: string, entryId: string, size: TokenSize): void {
