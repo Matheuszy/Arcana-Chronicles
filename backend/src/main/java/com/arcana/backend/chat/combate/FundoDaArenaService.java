@@ -37,13 +37,18 @@ public class FundoDaArenaService {
 
     public Optional<ImagemDoFundo> buscar(Long mesaId, String combateId, Long usuarioId) {
         CombatesVisiveis.CombateVisivel visivel = combatesVisiveis.exigirVisivel(mesaId, combateId, usuarioId);
-        if (visivel.combate().fundo() == null) {
+        Combate.Fundo fundo = visivel.combate().fundo();
+        if (fundo == null || (fundo.emPreparo() && !visivel.mestre())) {
             return Optional.empty();
         }
         return fundos.buscar(combateId);
     }
 
     public void salvar(Long mesaId, String combateId, Long usuarioId, InputStream corpo) {
+        salvar(mesaId, combateId, usuarioId, corpo, false);
+    }
+
+    public void salvar(Long mesaId, String combateId, Long usuarioId, InputStream corpo, boolean preparar) {
         MesaAtiva mesa = mesaDoMestre(mesaId, combateId, usuarioId);
         byte[] conteudo = ler(corpo);
         if (conteudo.length == 0) {
@@ -65,10 +70,10 @@ public class FundoDaArenaService {
         mesa.combate().retratoDe(combateId)
                 .map(Combate::restaurar)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Combate não encontrado."))
-                .definirFundo(dimensoes.largura(), dimensoes.altura(), agora);
+                .definirFundo(dimensoes.largura(), dimensoes.altura(), agora, preparar);
         fundos.salvar(combateId, formato.tipo(), conteudo, agora);
         combateChat.publicandoMudancas(mesa, () -> mesa.combate().alterar(combateId,
-                combate -> combate.definirFundo(dimensoes.largura(), dimensoes.altura(), agora)));
+                combate -> combate.definirFundo(dimensoes.largura(), dimensoes.altura(), agora, preparar)));
     }
 
     public void remover(Long mesaId, String combateId, Long usuarioId) {

@@ -5,6 +5,7 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -33,6 +34,9 @@ import { useTokenPhotos } from './useTokenPhotos';
 import { useArenaBackground } from './useArenaBackground';
 import ArenaSettings from './ArenaSettings';
 import { HealthBar, HealthEditor, healthNumbers } from './TokenHealth';
+import ArenaEffectLayers from './ArenaEffectLayers';
+import EffectsPanel, { BrushSize, EffectLayer, EffectMode } from './EffectsPanel';
+import { Mask, coversArea, decodeMask, encodeMask, paintLine } from './arenaMask';
 import {
   Cell,
   canPlace,
@@ -66,13 +70,25 @@ const ARROW_STEPS: Record<string, Cell> = {
   ArrowRight: { x: 1, y: 0 },
 };
 
-type Tool = 'MOVER' | 'REGUA' | 'MARCAR';
+type Tool = 'MOVER' | 'REGUA' | 'MARCAR' | 'EFEITOS';
 
 const TOOL_HINT: Record<Tool, string> = {
   MOVER: 'Selecione um token para mover. Alt + clique ou segurar o dedo num quadrado manda um marcador.',
   REGUA: 'Toque na origem e depois no destino para medir. Esc limpa a medida.',
   MARCAR: 'Toque num quadrado para mostrar a todos do combate onde olhar.',
+  EFEITOS: 'Arraste sobre a Arena para pintar ou apagar. Monstros na sombra somem para os jogadores.',
 };
+
+interface EffectsDraft {
+  key: string;
+  sombra: Mask;
+  nevoa: Mask;
+}
+
+interface PaintingState {
+  pointerId: number;
+  last: Cell | null;
+}
 
 interface DragState {
   entryId: string;
@@ -121,6 +137,8 @@ interface ArenaProps {
   onPing: (combatId: string, x: number, y: number) => void;
   onSetHealth: (combatId: string, entryId: string, current: number) => void;
   onShowHealth: (combatId: string, entryId: string, visible: boolean) => void;
+  onPaint: (combatId: string, effects: { sombra?: string; nevoa?: string }) => void;
+  onShowMap: (combatId: string) => void;
   renderActions: (combat: Combat) => ReactNode;
 }
 
@@ -148,6 +166,7 @@ function describeToken(entry: CombatEntry, combat: Combat, viewerId: string | nu
   if (combat.turnoDe === entry.id) parts.push('turno atual');
   if (isMine(entry, viewerId)) parts.push('seu token');
   if (entry.oculto) parts.push('oculto para os jogadores');
+  if (entry.naSombra && entry.tipo === 'MONSTRO') parts.push('escondido na sombra');
   return parts.join(', ');
 }
 
@@ -180,6 +199,8 @@ export default function Arena({
   onPing,
   onSetHealth,
   onShowHealth,
+  onPaint,
+  onShowMap,
   renderActions,
 }: ArenaProps) {
   const confirm = useConfirm();
@@ -199,6 +220,13 @@ export default function Arena({
   const [draft, setDraft] = useState<GridCalibration | null>(null);
   const [uploading, setUploading] = useState(false);
   const [visibleNotice, setVisibleNotice] = useState<string | null>(null);
+  const [effectLayer, setEffectLayer] = useState<EffectLayer>('SOMBRA');
+  const [effectMode, setEffectMode] = useState<EffectMode>('PINTAR');
+  const [brush, setBrush] = useState<BrushSize>(3);
+  const [liveEffects, setLiveEffects] = useState(true);
+  const [effectsDraft, setEffectsDraft] = useState<EffectsDraft | null>(null);
+  const effectsDraftRef = useRef<EffectsDraft | null>(null);
+  const painting = useRef<PaintingState | null>(null);
   const clickGuardUntil = useRef(0);
   const longPress = useRef<LongPressState | null>(null);
   const lastPingAt = useRef(0);
@@ -217,6 +245,37 @@ export default function Arena({
   const backgroundUrl = useArenaBackground(tableId, combat?.id, combat?.arena.fundo?.atualizadoEm);
   const latest = useRef({ combat, cell });
   const backgroundKey = combat?.arena.fundo ? `${combat.id}:${combat.arena.fundo.atualizadoEm}` : null;
+  const maskWidth = combat?.arena.largura ?? 0;
+  const maskHeight = combat?.arena.altura ?? 0;
+  const maskKey = combat ? `${combat.id}:${maskWidth}x${maskHeight}` : '';
+  const serverShadowText = combat?.arena.sombra ?? '';
+  const serverFogText = combat?.arena.nevoa ?? '';
+  const serverShadow = useMemo(
+    () => decodeMask(serverShadowText, maskWidth * maskHeight),
+    [serverShadowText, maskWidth, maskHeight],
+  );
+  const serverFog = useMemo(() => decodeMask(serverFogText, maskWidth * maskHeight), [serverFogText, maskWidth, maskHeight]);
+  const fullMask = useMemo(() => new Uint8Array(maskWidth * maskHeight).fill(1), [maskWidth, maskHeight]);
+  const validDraft = effectsDraft?.key === maskKey ? effectsDraft : null;
+  const shadowMask = validDraft?.sombra ?? serverShadow;
+  const fogMask = validDraft?.nevoa ?? serverFog;
+  const draftPending =
+    validDraft !== null && (encodeMask(validDraft.sombra) !== serverShadowText || encodeMask(validDraft.nevoa) !== serverFogText);
+
+  const updateEffectsDraft = (next: EffectsDraft | null) => {
+    effectsDraftRef.current = next;
+    setEffectsDraft(next);
+  };
+
+  useEffect(() => {
+    const current = effectsDraftRef.current;
+    if (!current || painting.current) return;
+    const echoed = encodeMask(current.sombra) === serverShadowText && encodeMask(current.nevoa) === serverFogText;
+    if (liveEffects || echoed) {
+      effectsDraftRef.current = null;
+      setEffectsDraft(null);
+    }
+  }, [serverShadowText, serverFogText]);
 
   useEffect(() => {
     latest.current = { combat, cell };
@@ -384,7 +443,7 @@ export default function Arena({
     return remapCell(position, tokenSide(entry), background, frame, size);
   };
 
-  const uploadBackground = async (file: File) => {
+  const uploadBackground = async (file: File, prepare: boolean) => {
     if (!tableId) return;
     setUploading(true);
     try {
@@ -392,7 +451,7 @@ export default function Arena({
         maxSide: ARENA_BACKGROUND_MAX_SIDE,
         maxBytes: ARENA_BACKGROUND_MAX_BYTES,
       });
-      await tableService.saveArenaBackground(tableId, combat.id, image);
+      await tableService.saveArenaBackground(tableId, combat.id, image, prepare);
     } catch (e: unknown) {
       showNotice(e instanceof Error ? e.message : 'Não foi possível enviar a imagem de fundo.');
     } finally {
@@ -429,6 +488,45 @@ export default function Arena({
     setTool((current) => (current === next && next !== 'MOVER' ? 'MOVER' : next));
     clearSelection();
     setRuler(null);
+  };
+
+  const effectsEnabled = isMaster && canSend && !paused && draft === null;
+
+  const currentEffects = (): EffectsDraft => {
+    const current = effectsDraftRef.current;
+    return current && current.key === maskKey ? current : { key: maskKey, sombra: serverShadow, nevoa: serverFog };
+  };
+
+  const sendEffects = (effects: EffectsDraft, layers: EffectLayer[]) => {
+    onPaint(combat.id, {
+      sombra: layers.includes('SOMBRA') ? encodeMask(effects.sombra) : undefined,
+      nevoa: layers.includes('NEVOA') ? encodeMask(effects.nevoa) : undefined,
+    });
+  };
+
+  const replaceLayer = (mask: Mask) => {
+    const base = currentEffects();
+    const next = effectLayer === 'SOMBRA' ? { ...base, sombra: mask } : { ...base, nevoa: mask };
+    updateEffectsDraft(next);
+    if (liveEffects) sendEffects(next, [effectLayer]);
+  };
+
+  const paintAt = (to: Cell) => {
+    const stroke = painting.current;
+    if (!stroke) return;
+    const from = stroke.last ?? to;
+    stroke.last = to;
+    const base = currentEffects();
+    const layerMask = effectLayer === 'SOMBRA' ? base.sombra : base.nevoa;
+    const painted = paintLine(layerMask, arena.largura, arena.altura, from, to, brush, effectMode === 'PINTAR' ? 1 : 0);
+    updateEffectsDraft(effectLayer === 'SOMBRA' ? { ...base, sombra: painted } : { ...base, nevoa: painted });
+  };
+
+  const finishPainting = () => {
+    if (!painting.current) return;
+    painting.current = null;
+    const current = effectsDraftRef.current;
+    if (liveEffects && current && current.key === maskKey) sendEffects(current, [effectLayer]);
   };
 
   const cellFromPointer = (clientX: number, clientY: number): Cell | null => {
@@ -493,6 +591,15 @@ export default function Arena({
   };
 
   const handleBoardPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (tool === 'EFEITOS') {
+      if (!effectsEnabled || event.button !== 0) return;
+      const start = cellFromPointer(event.clientX, event.clientY);
+      if (!start) return;
+      boardRef.current?.setPointerCapture(event.pointerId);
+      painting.current = { pointerId: event.pointerId, last: null };
+      paintAt(start);
+      return;
+    }
     if (event.pointerType === 'mouse') return;
     const pointed = cellFromPointer(event.clientX, event.clientY);
     if (!pointed) return;
@@ -511,6 +618,11 @@ export default function Arena({
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (painting.current && painting.current.pointerId === event.pointerId) {
+      const target = cellFromPointer(event.clientX, event.clientY);
+      if (target) paintAt(target);
+      return;
+    }
     const press = longPress.current;
     if (
       press &&
@@ -549,6 +661,10 @@ export default function Arena({
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (painting.current && painting.current.pointerId === event.pointerId) {
+      finishPainting();
+      return;
+    }
     if (longPress.current?.pointerId === event.pointerId) cancelLongPress();
     if (clickGuardUntil.current - Date.now() > CLICK_GUARD_MS) guardClick(CLICK_GUARD_MS);
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -582,7 +698,7 @@ export default function Arena({
   };
 
   const handleBoardClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (clickGuarded()) return;
+    if (clickGuarded() || tool === 'EFEITOS') return;
     const pointed = cellFromPointer(event.clientX, event.clientY);
     if (!pointed) return;
     if (event.altKey || tool === 'MARCAR') {
@@ -817,6 +933,17 @@ export default function Arena({
           >
             📍 Marcar
           </button>
+          {isMaster && (
+            <button
+              type="button"
+              className={`btn btn-ghost ${tool === 'EFEITOS' ? 'is-active' : ''}`}
+              aria-pressed={tool === 'EFEITOS'}
+              disabled={draft !== null}
+              onClick={() => chooseTool('EFEITOS')}
+            >
+              🌑 Sombra e névoa
+            </button>
+          )}
         </div>
         <div className="arena-tool-group" role="group" aria-label="Ir para um token">
           <button
@@ -835,6 +962,50 @@ export default function Arena({
         </div>
         <p className="arena-tool-hint muted">{rulerText && tool === 'REGUA' ? `📏 ${rulerText}` : TOOL_HINT[tool]}</p>
       </div>
+
+      {isMaster && tool === 'EFEITOS' && (
+        <EffectsPanel
+          layer={effectLayer}
+          mode={effectMode}
+          brush={brush}
+          live={liveEffects}
+          pending={draftPending}
+          disabled={!effectsEnabled}
+          onLayer={setEffectLayer}
+          onMode={setEffectMode}
+          onBrush={setBrush}
+          onLive={setLiveEffects}
+          onCoverAll={() => replaceLayer(new Uint8Array(arena.largura * arena.altura).fill(1))}
+          onClearAll={() => replaceLayer(new Uint8Array(arena.largura * arena.altura))}
+          onApply={() => {
+            const current = effectsDraftRef.current;
+            if (current && current.key === maskKey) sendEffects(current, ['SOMBRA', 'NEVOA']);
+          }}
+          onDiscard={() => updateEffectsDraft(null)}
+        />
+      )}
+
+      {arena.mapaEmPreparo && isMaster && (
+        <div className="arena-banner arena-banner--preparing" role="status">
+          <span>
+            Mapa em preparo: os jogadores ainda não veem a imagem nem as áreas pintadas. Ajuste a grade, pinte a
+            sombra e a névoa onde quiser e depois mostre o mapa.
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!canSend || paused}
+            onClick={() => onShowMap(combat.id)}
+          >
+            👁 Mostrar o mapa aos jogadores
+          </button>
+        </div>
+      )}
+      {arena.mapaEmPreparo && !isMaster && (
+        <p className="arena-banner arena-banner--preparing" role="status">
+          O mestre está preparando o mapa desta Arena.
+        </p>
+      )}
 
       {paused && (
         <p className="arena-banner arena-banner--paused" role="status">
@@ -881,6 +1052,7 @@ export default function Arena({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={() => {
+            finishPainting();
             cancelLongPress();
             setDrag(null);
           }}
@@ -893,6 +1065,15 @@ export default function Arena({
           }}
           onClick={handleBoardClick}
         >
+          {draft === null && (
+            <ArenaEffectLayers
+              shadow={arena.mapaEmPreparo && !isMaster ? fullMask : shadowMask}
+              fog={fogMask}
+              width={arena.largura}
+              height={arena.altura}
+              isMaster={isMaster}
+            />
+          )}
           {preview && movingEntry && (
             <div
               className={`arena-target ${previewValid ? 'is-valid' : 'is-invalid'}`}
@@ -924,6 +1105,13 @@ export default function Arena({
               mine ? 'is-mine' : '',
               entry.oculto ? 'is-hidden' : '',
               entry.vida && entry.vida.percentual <= 0 ? 'is-down' : '',
+              draft === null && coversArea(fogMask, arena.largura, position.x, position.y, side, false)
+                ? 'is-fogged'
+                : '',
+              isMaster && entry.tipo === 'MONSTRO' && draft === null &&
+              coversArea(shadowMask, arena.largura, position.x, position.y, side, true)
+                ? 'is-shadowed'
+                : '',
               selectedId === entry.id ? 'is-selected' : '',
               drag?.entryId === entry.id ? 'is-lifted' : '',
               tool === 'MOVER' && canMove(entry) ? 'is-movable' : '',

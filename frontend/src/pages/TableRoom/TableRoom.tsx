@@ -962,6 +962,8 @@ export default function TableRoom() {
           onPing={chatService.pingArena.bind(chatService)}
           onSetHealth={chatService.setTokenHealth.bind(chatService)}
           onShowHealth={chatService.showTokenHealth.bind(chatService)}
+          onPaint={chatService.paintArena.bind(chatService)}
+          onShowMap={chatService.showArenaMap.bind(chatService)}
           renderActions={(combat) => (
             <CombatBoard
               combats={[combat]}

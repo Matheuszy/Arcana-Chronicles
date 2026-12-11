@@ -151,6 +151,16 @@
   border: 1px solid var(--arcane);
   color: var(--arcane-bright);
 }
+.arena-banner--preparing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.8rem;
+  background: rgba(201, 150, 47, 0.14);
+  border: 1px solid var(--ember-bright);
+  color: var(--parchment);
+}
 .arena-banner--notice {
   background: rgba(140, 59, 59, 0.2);
   border: 1px solid var(--seal-bright);
@@ -361,6 +371,60 @@
 .arena-board { -webkit-touch-callout: none; user-select: none; }
 .arena-board--regua,
 .arena-board--marcar { cursor: crosshair; }
+.arena-board--efeitos { cursor: cell; touch-action: none; }
+
+.arena-shadow,
+.arena-fog {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.arena-shadow {
+  z-index: 1;
+  background: #07050a;
+}
+.arena-shadow.is-master {
+  background: repeating-linear-gradient(135deg, rgba(7, 5, 10, 0.62) 0 10px, rgba(40, 26, 60, 0.62) 10px 20px);
+}
+.arena-fog {
+  z-index: 3;
+  overflow: hidden;
+  background: rgba(205, 212, 222, 0.38);
+}
+.arena-fog-drift {
+  position: absolute;
+  inset: -50%;
+  background:
+    radial-gradient(ellipse 30% 22% at 25% 35%, rgba(235, 240, 248, 0.55), transparent 70%),
+    radial-gradient(ellipse 26% 18% at 70% 60%, rgba(225, 232, 242, 0.5), transparent 70%),
+    radial-gradient(ellipse 34% 24% at 45% 80%, rgba(240, 244, 250, 0.45), transparent 70%);
+  animation: arena-fog-drift 26s ease-in-out infinite alternate;
+}
+.arena-fog-drift--slow {
+  animation-duration: 41s;
+  animation-direction: alternate-reverse;
+  opacity: 0.8;
+}
+@keyframes arena-fog-drift {
+  from { transform: translate(-8%, -4%); }
+  to { transform: translate(8%, 5%); }
+}
+.arena-token.is-fogged .arena-token-face { filter: blur(1.6px) saturate(0.6); }
+.arena-token.is-shadowed .arena-token-face { opacity: 0.6; box-shadow: 0 0 0 2px rgba(130, 100, 190, 0.85); }
+
+.arena-effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--ink-700);
+  border-radius: var(--radius-md);
+  background: var(--ink-800);
+}
+.arena-effects-live { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }
+.arena-effects-draft { align-items: center; }
+.arena-effects-draft .muted { font-size: 0.82rem; }
 
 .arena-ruler {
   position: absolute;
@@ -473,6 +537,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .arena-token { transition: none; }
+  .arena-fog-drift { animation: none; }
   .arena-token-health-fill { transition: none; }
   .arena-token.is-turn .arena-token-face { animation: none; }
   .arena-ping-ring { animation: none; transform: scale(1.4); }

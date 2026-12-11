@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.BitSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +31,7 @@ public class CombateService {
     static final int MAXIMO_MONSTROS_POR_GRUPO = 20;
     static final int MAXIMO_CARACTERES_DO_NOME = 60;
     static final int MAXIMO_CARACTERES_DA_REACAO = 80;
+    static final int MAXIMO_CARACTERES_DAS_CELULAS = 4 * ((Combate.LADO_MAXIMO_DA_ARENA * Combate.LADO_MAXIMO_DA_ARENA / 8 + 3) / 3);
 
     private final MesaService mesaService;
     private final RolagemDadosService rolagemDados;
@@ -264,6 +267,38 @@ public class CombateService {
                 combate.mostrarVida(entradaId, vidaVisivel);
             }
         });
+    }
+
+    public CombateDto aplicarEfeitos(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, String sombra,
+                                     String nevoa) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (sombra == null && nevoa == null) {
+            throw new IllegalArgumentException("Pinte a sombra ou a névoa antes de aplicar.");
+        }
+        BitSet novaSombra = celulasPintadas(sombra);
+        BitSet novaNevoa = celulasPintadas(nevoa);
+        return mesa.combate().alterar(combateId, combate -> combate.aplicarEfeitos(novaSombra, novaNevoa));
+    }
+
+    public CombateDto mostrarMapa(MesaAtiva mesa, AcessoMesaDto mestre, String combateId) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        return mesa.combate().alterar(combateId, Combate::mostrarMapa);
+    }
+
+    private static BitSet celulasPintadas(String codificadas) {
+        if (codificadas == null) {
+            return null;
+        }
+        if (codificadas.length() > MAXIMO_CARACTERES_DAS_CELULAS) {
+            throw new IllegalArgumentException("As áreas pintadas precisam ficar dentro da Arena.");
+        }
+        try {
+            return BitSet.valueOf(Base64.getDecoder().decode(codificadas));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Não foi possível ler as áreas pintadas.");
+        }
     }
 
     public boolean atualizarVidaDaFicha(MesaAtiva mesa, Long personagemId, int atual, int maxima) {

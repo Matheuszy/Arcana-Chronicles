@@ -15,6 +15,7 @@ import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -613,5 +614,44 @@ class ChatIT extends IntegracaoTest {
                 WHERE c.mesa_id = ?
                 """, Integer.class, mesaId);
         assertEquals(vida.get("maxima").asInt(), maximaSalva);
+    }
+
+    @Test
+    void devePrepararOMapaEscondidoDosJogadoresAteOMestreMostrarComAsAreasPintadas() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+        String combateId = jdbcTemplate.queryForObject("SELECT id FROM mesa_combates WHERE mesa_id = ?", String.class,
+                mesaId);
+        String url = "/api/tables/" + mesaId + "/combates/" + combateId + "/arena/fundo";
+        byte[] mapa = mapaWebp(800, 600);
+
+        enviarFundo(mestre.token(), url + "?preparar=true", mapa).andExpect(status().isNoContent());
+
+        JsonNode emPreparo = aguardarCombates(chatDoJogador, combates -> combates.path("completos").path(0)
+                .path("arena").path("mapaEmPreparo").asBoolean()).get("completos").get(0).get("arena");
+        assertTrue(emPreparo.get("fundo").isNull());
+        getComo(jogador.conta().token(), url).andExpect(status().isNoContent());
+        getComo(mestre.token(), url).andExpect(status().isOk()).andExpect(content().bytes(mapa));
+
+        chatDoMestre.enviar(Map.of("type", "ARENA_EFEITOS", "comandoCombate",
+                Map.of("combateId", combateId, "sombra", "AQ==")));
+        aguardarCombates(chatDoMestre, combates -> "AQ==".equals(combates.path("completos").path(0).path("arena")
+                .path("sombra").asText()));
+        assertNotNull(jdbcTemplate.queryForObject("SELECT sombra_celulas FROM mesa_combates WHERE id = ?",
+                byte[].class, combateId));
+
+        chatDoMestre.enviar(Map.of("type", "ARENA_MOSTRAR_MAPA", "comandoCombate", Map.of("combateId", combateId)));
+
+        JsonNode mostrado = aguardarCombates(chatDoJogador, combates -> !combates.path("completos").path(0)
+                .path("arena").path("mapaEmPreparo").asBoolean(true)).get("completos").get(0).get("arena");
+        assertEquals(800, mostrado.get("fundo").get("larguraPx").asInt());
+        assertEquals("AQ==", mostrado.get("sombra").asText());
+        getComo(jogador.conta().token(), url).andExpect(status().isOk()).andExpect(content().bytes(mapa));
+        assertFalse(jdbcTemplate.queryForObject("SELECT fundo_em_preparo FROM mesa_combates WHERE id = ?",
+                Boolean.class, combateId));
     }
 }

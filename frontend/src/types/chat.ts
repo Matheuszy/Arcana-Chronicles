@@ -21,6 +21,8 @@ export type ChatMessageType =
   | 'ARENA_MARCAR'
   | 'ARENA_MARCADOR'
   | 'ARENA_VIDA'
+  | 'ARENA_EFEITOS'
+  | 'ARENA_MOSTRAR_MAPA'
   | 'DESAFIO'
   | 'DESAFIOS'
   | 'DESAFIO_FINALIZADO'
