@@ -159,8 +159,8 @@
 
 .arena-viewport {
   position: relative;
-  flex: 1;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: min(22rem, 55vh);
   overflow: auto;
   border: 1px solid var(--ink-700);
   border-radius: var(--radius-md);
@@ -405,7 +405,15 @@
 .arena-size { min-width: 10rem; }
 .arena-size .field { margin: 0; }
 
-.arena-actions { display: flex; flex-direction: column; gap: 0.4rem; max-height: 40%; overflow: auto; }
+.arena-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  max-height: 32%;
+  overflow: auto;
+}
 .arena-actions-toggle { align-self: flex-start; padding: 0.3em 0.7em; font-size: 0.82rem; }
 
 .arena-drawer-head { display: none; }
@@ -421,7 +429,7 @@
   .arena { height: calc(100dvh - 6rem); min-height: 24rem; padding: 0.6rem; }
   .arena-settings-form { grid-template-columns: 1fr 1fr; }
   .arena-tools { width: 100%; justify-content: space-between; }
-  .arena-actions { max-height: 35%; }
+  .arena-actions { max-height: 30%; }
 }
 
 .room.room--arena {
