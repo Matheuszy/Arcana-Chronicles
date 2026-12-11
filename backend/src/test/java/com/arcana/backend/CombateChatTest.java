@@ -1,5 +1,6 @@
 package com.arcana.backend;
 
+import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.TipoJogador;
 import com.arcana.backend.chat.AutenticacaoHandshakeInterceptor;
@@ -115,7 +116,7 @@ class CombateChatTest {
         }
         valores.put(Atributo.DESTREZA, destreza);
         return new FichaDeParticipante(jogador.userId(), jogador.displayName(), 100L + jogador.userId(), personagem,
-                valores, Map.of(), Map.of(), bonusIniciativa);
+                valores, Map.of(), Map.of(), bonusIniciativa, null, 20, 30);
     }
 
     private static FichaDeParticipante fichaDeMonstro() {
@@ -125,7 +126,7 @@ class CombateChatTest {
         }
         valores.put(Atributo.DESTREZA, 14);
         return new FichaDeParticipante(MESTRE.userId(), MESTRE.displayName(), 500L, "Goblin", valores, Map.of(),
-                Map.of(), 1);
+                Map.of(), 1, null, 2, 7);
     }
 
     private WebSocketSession sessao(String id, AcessoMesaDto acesso) {
@@ -1283,5 +1284,89 @@ class CombateChatTest {
         assertEquals("MONSTRO", participante(combate, "monstro-1").get("categoria").asText());
         assertEquals("CHEFE", participante(combate, "monstro-2").get("categoria").asText());
         assertEquals("ALIADO", participante(combate, "monstro-3").get("categoria").asText());
+    }
+
+    private void ajustarVida(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_VIDA\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveMostrarOsNumerosDaVidaSoAoDonoEAoMestreEABarraAosOutrosJogadores() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        JsonNode vistaPeloMestre = participante(ultimoCombate(sessaoMestre), "20").get("vida");
+        assertEquals(20, vistaPeloMestre.get("atual").asInt());
+        assertEquals(30, vistaPeloMestre.get("maxima").asInt());
+        assertEquals(70, vistaPeloMestre.get("percentual").asInt());
+
+        JsonNode vistaPelaDona = participante(ultimoCombate(sessaoAria), "20").get("vida");
+        assertEquals(20, vistaPelaDona.get("atual").asInt());
+        assertEquals(30, vistaPelaDona.get("maxima").asInt());
+
+        JsonNode vistaPorBrom = participante(ultimoCombate(sessaoBrom), "20").get("vida");
+        assertTrue(vistaPorBrom.get("atual").isNull());
+        assertTrue(vistaPorBrom.get("maxima").isNull());
+        assertEquals(70, vistaPorBrom.get("percentual").asInt());
+    }
+
+    @Test
+    void deveEsconderAVidaDoMonstroDosJogadoresAteOMestreMostrarESemNumeros() throws Exception {
+        iniciarComAriaETresGoblins();
+        assertTrue(participante(ultimoCombate(sessaoAria), "monstro-1").get("vida").isNull());
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        ajustarVida(sessaoMestre, "{\"entradaId\":\"monstro-1\",\"vidaAtual\":3}");
+
+        JsonNode goblin = participante(ultimoCombate(sessaoMestre), "monstro-1").get("vida");
+        assertEquals(3, goblin.get("atual").asInt());
+        assertEquals(7, goblin.get("maxima").asInt());
+        assertEquals(7, participante(ultimoCombate(sessaoMestre), "monstro-2").get("vida").get("atual").asInt());
+        assertTrue(recebidas(sessaoAria, "COMBATE").isEmpty());
+
+        ajustarVida(sessaoMestre, "{\"entradaId\":\"monstro-1\",\"vidaVisivel\":true}");
+
+        JsonNode vistoPelaAria = participante(ultimoCombate(sessaoAria), "monstro-1").get("vida");
+        assertTrue(vistoPelaAria.get("atual").isNull());
+        assertTrue(vistoPelaAria.get("maxima").isNull());
+        assertEquals(45, vistoPelaAria.get("percentual").asInt());
+        assertTrue(participante(ultimoCombate(sessaoAria), "monstro-2").get("vida").isNull());
+    }
+
+    @Test
+    void deveNegarAoJogadorAjustarOuMostrarAVidaDeUmToken() throws Exception {
+        iniciarComAriaETresGoblins();
+
+        ajustarVida(sessaoAria, "{\"entradaId\":\"monstro-1\",\"vidaAtual\":0}");
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+
+        ajustarVida(sessaoAria, "{\"entradaId\":\"monstro-1\",\"vidaVisivel\":true}");
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+
+        JsonNode goblin = participante(ultimoCombate(sessaoMestre), "monstro-1");
+        assertEquals(7, goblin.get("vida").get("atual").asInt());
+        assertFalse(goblin.get("vidaVisivel").asBoolean());
+    }
+
+    @Test
+    void deveRecusarAoMestreMudarNaArenaAVidaDeUmJogador() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        ajustarVida(sessaoMestre, "{\"entradaId\":\"20\",\"vidaAtual\":1}");
+
+        assertEquals("A vida de Lyra vem da ficha do jogador.", ultimoAviso(sessaoMestre));
+        assertEquals(20, participante(ultimoCombate(sessaoMestre), "20").get("vida").get("atual").asInt());
+    }
+
+    @Test
+    void deveAtualizarABarraDoJogadorQuandoAVidaDaFichaMuda() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        handler.aoAlterarVidaDaFicha(new VidaDaFichaAlteradaEvent(120L, 5, 30));
+
+        assertEquals(5, participante(ultimoCombate(sessaoMestre), "20").get("vida").get("atual").asInt());
+        assertEquals(5, participante(ultimoCombate(sessaoAria), "20").get("vida").get("atual").asInt());
+        assertEquals(20, participante(ultimoCombate(sessaoBrom), "20").get("vida").get("percentual").asInt());
+        assertTrue(recebidas(sessaoCael, "COMBATE").isEmpty());
     }
 }

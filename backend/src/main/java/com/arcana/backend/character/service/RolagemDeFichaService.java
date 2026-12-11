@@ -5,6 +5,7 @@ import com.arcana.backend.character.PersonagemResponseDto;
 import com.arcana.backend.character.ResultadoRolagemDeFichaDto;
 import com.arcana.backend.character.RolagemDeFichaDto;
 import com.arcana.backend.character.RolagemDeFichaPublicadaEvent;
+import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.character.RolagemDeMoedasRequestDto;
 import com.arcana.backend.character.RolagemDeVidaRequestDto;
 import com.arcana.backend.character.model.ClassePersonagem;
@@ -75,6 +76,7 @@ public class RolagemDeFichaService {
         personagem.setHpMax(personagem.getHpMax() + total);
         personagem.setHpCurrent(personagem.getHpCurrent() + total);
 
+        avisarVida(personagem);
         return registrar(personagem, donoId, TipoRolagemFicha.VIDA, "Vida máxima +" + total,
                 expressao(pedido.quantidade(), lados, modificador), lados, dados, total);
     }
@@ -104,6 +106,7 @@ public class RolagemDeFichaService {
         personagem.setHpCurrent(personagem.getHpCurrent() + recuperado);
         classe.setDadosVidaDisponiveis(classe.getDadosVidaDisponiveis() - quantidade);
 
+        avisarVida(personagem);
         String descricao = "Recuperou " + recuperado + " de vida com dados de vida de " + classe.getClasse();
         return registrar(personagem, donoId, TipoRolagemFicha.DADOS_DE_VIDA, descricao,
                 expressao(quantidade, classe.getDadoVida(), modificador), classe.getDadoVida(), dados, total);
@@ -169,6 +172,11 @@ public class RolagemDeFichaService {
                         .ifPresent(participante -> eventos.publishEvent(new RolagemDeFichaPublicadaEvent(
                                 mesa.getId(), donoId, participante.getDisplayName(), expressao, lados, dados,
                                 total, personagem.getName() + ": " + descricao))));
+    }
+
+    private void avisarVida(Personagem personagem) {
+        eventos.publishEvent(new VidaDaFichaAlteradaEvent(personagem.getId(), personagem.getHpCurrent(),
+                personagem.getHpMax()));
     }
 
     private Personagem buscarDoDono(Long personagemId, Long donoId) {

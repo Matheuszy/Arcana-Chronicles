@@ -1,6 +1,7 @@
 package com.arcana.backend.chat;
 
 import com.arcana.backend.character.RolagemDeFichaPublicadaEvent;
+import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.chat.dice.ModoRolagem;
 import com.arcana.backend.chat.dice.RolagemDadosService;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
@@ -232,6 +233,13 @@ public class MesaChatHandler extends TextWebSocketHandler {
             mesa.registrar(rolagem);
             broadcast(mesa, rolagem, null);
         });
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void aoAlterarVidaDaFicha(VidaDaFichaAlteradaEvent evento) {
+        for (MesaAtiva mesa : gerenciadorMesas.ativas()) {
+            combateChat.atualizarVidaDaFicha(mesa, evento.personagemId(), evento.atual(), evento.maxima());
+        }
     }
 
     @TransactionalEventListener(fallbackExecution = true)

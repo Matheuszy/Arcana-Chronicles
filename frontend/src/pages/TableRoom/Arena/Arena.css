@@ -289,6 +289,41 @@
 .arena-token.is-lifted { opacity: 0.45; }
 .arena-token.is-hidden .arena-token-face { opacity: 0.55; border-style: dashed; }
 .arena-token:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.arena-token.is-down .arena-token-face { filter: grayscale(1) brightness(0.6); }
+.arena-token.is-down::after {
+  content: "✕";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: rgba(240, 230, 208, 0.85);
+  font-size: calc(var(--arena-cell) * 0.5);
+}
+
+.arena-token-health {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -1px;
+  height: clamp(4px, calc(var(--arena-cell) * 0.13), 9px);
+  border-radius: 999px;
+  background: rgba(15, 10, 6, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  pointer-events: none;
+}
+.arena-token-health-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--health-color);
+  transition: width 0.25s ease;
+}
+.arena-token-health--cheia { --health-color: #5fae5a; }
+.arena-token-health--media { --health-color: #e0a73a; }
+.arena-token-health--baixa { --health-color: #d0493c; }
+.arena-token-health--caida { --health-color: transparent; }
 .arena-token-mark,
 .arena-token-eye {
   position: absolute;
@@ -405,6 +440,24 @@
 .arena-size { min-width: 10rem; }
 .arena-size .field { margin: 0; }
 
+.arena-health-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+}
+.arena-health-exact,
+.arena-health-change,
+.arena-health-visible {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.arena-health-exact input { width: 4.2rem; }
+.arena-health-change input { width: 4.2rem; }
+.arena-health-change .btn { padding: 0.3em 0.65em; }
+.arena-health-readout { font-weight: 600; }
+
 .arena-actions {
   display: flex;
   flex: 0 1 auto;
@@ -420,6 +473,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .arena-token { transition: none; }
+  .arena-token-health-fill { transition: none; }
   .arena-token.is-turn .arena-token-face { animation: none; }
   .arena-ping-ring { animation: none; transform: scale(1.4); }
   .arena-ping-ring--late { display: none; }

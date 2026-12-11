@@ -20,6 +20,17 @@ public record CombateDto(
 
     public record ArenaDto(int largura, int altura, double metrosPorQuadrado, Combate.Fundo fundo) {}
 
+    public record VidaDto(Integer atual, Integer maxima, int percentual) {
+
+        static VidaDto completa(Combate.Vida vida) {
+            return vida == null ? null : new VidaDto(vida.atual(), vida.maxima(), vida.percentual());
+        }
+
+        VidaDto semNumeros() {
+            return new VidaDto(null, null, percentual);
+        }
+    }
+
     public record EntradaDto(
             String id,
             Combate.TipoEntrada tipo,
@@ -39,6 +50,8 @@ public record CombateDto(
             Integer y,
             Combate.Tamanho tamanho,
             Combate.Categoria categoria,
+            VidaDto vida,
+            boolean vidaVisivel,
             LocalDateTime fotoAtualizadaEm
     ) {
 
@@ -46,7 +59,23 @@ public record CombateDto(
             LocalDateTime foto = personagemId == null ? null : fotos.get(personagemId);
             return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
                     aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
-                    iniciativa, x, y, tamanho, categoria, foto);
+                    iniciativa, x, y, tamanho, categoria, vida, vidaVisivel, foto);
+        }
+
+        EntradaDto comVida(VidaDto vidaVista) {
+            return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
+                    aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
+                    iniciativa, x, y, tamanho, categoria, vidaVista, vidaVisivel, fotoAtualizadaEm);
+        }
+
+        EntradaDto vistaPor(Long jogadorId) {
+            if (vida == null) {
+                return this;
+            }
+            if (tipo == Combate.TipoEntrada.JOGADOR) {
+                return controladorId.equals(jogadorId) ? this : comVida(vida.semNumeros());
+            }
+            return comVida(vidaVisivel ? vida.semNumeros() : null);
         }
 
         static EntradaDto de(Combate.Entrada entrada) {
@@ -57,7 +86,8 @@ public record CombateDto(
                     entrada.getReacaoAberta(), entrada.getIniciativa(),
                     entrada.getPosicao() == null ? null : entrada.getPosicao().x(),
                     entrada.getPosicao() == null ? null : entrada.getPosicao().y(),
-                    entrada.getTamanho(), entrada.getCategoria(), null);
+                    entrada.getTamanho(), entrada.getCategoria(), VidaDto.completa(entrada.getVida()),
+                    entrada.isVidaVisivel(), null);
         }
     }
 
@@ -75,11 +105,11 @@ public record CombateDto(
                 combate.entradasEmOrdem().stream().map(EntradaDto::de).toList());
     }
 
-    public static CombateDto paraJogador(Combate combate) {
-        return paraJogador(de(combate));
+    public static CombateDto paraJogador(Combate combate, Long jogadorId) {
+        return paraJogador(de(combate), jogadorId);
     }
 
-    public static CombateDto paraJogador(CombateDto completo) {
+    public static CombateDto paraJogador(CombateDto completo, Long jogadorId) {
         return new CombateDto(
                 completo.id(),
                 completo.nome(),
@@ -91,6 +121,7 @@ public record CombateDto(
                 completo.arena(),
                 completo.participantes().stream()
                         .filter(entrada -> !entrada.oculto())
+                        .map(entrada -> entrada.vistaPor(jogadorId))
                         .toList());
     }
 

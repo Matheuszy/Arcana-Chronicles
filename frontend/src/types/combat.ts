@@ -98,6 +98,27 @@ export const GRID_MAX_CELL_PX = 400;
 export const ARENA_BACKGROUND_MAX_SIDE = 2048;
 export const ARENA_BACKGROUND_MAX_BYTES = 800 * 1024;
 
+export interface TokenHealth {
+  atual: number | null;
+  maxima: number | null;
+  percentual: number;
+}
+
+export type HealthTone = 'cheia' | 'media' | 'baixa' | 'caida';
+
+export function healthTone(health: TokenHealth): HealthTone {
+  if (health.percentual <= 0) return 'caida';
+  if (health.percentual > 50) return 'cheia';
+  if (health.percentual > 25) return 'media';
+  return 'baixa';
+}
+
+export function describeHealth(health: TokenHealth): string {
+  if (health.atual !== null && health.maxima !== null) return `vida ${health.atual} de ${health.maxima}`;
+  if (health.percentual <= 0) return 'caído';
+  return `vida em ${health.percentual}%`;
+}
+
 export interface CombatEntry {
   id: string;
   tipo: CombatEntryKind;
@@ -117,6 +138,8 @@ export interface CombatEntry {
   y: number | null;
   tamanho: TokenSize;
   categoria: TokenCategory;
+  vida?: TokenHealth | null;
+  vidaVisivel?: boolean;
   fotoAtualizadaEm?: string | null;
 }
 
@@ -185,6 +208,8 @@ export interface CombatCommand {
   deslocamentoXPx?: number;
   deslocamentoYPx?: number;
   linhasVisiveis?: boolean;
+  vidaAtual?: number;
+  vidaVisivel?: boolean;
 }
 
 export const MAX_MONSTERS_PER_GROUP = 20;

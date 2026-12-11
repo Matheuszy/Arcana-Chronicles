@@ -52,7 +52,8 @@ public class CombateChat {
             ChatMessage.Type.ARENA_MOVER,
             ChatMessage.Type.ARENA_CONFIGURAR,
             ChatMessage.Type.ARENA_TAMANHO,
-            ChatMessage.Type.ARENA_MARCAR);
+            ChatMessage.Type.ARENA_MARCAR,
+            ChatMessage.Type.ARENA_VIDA);
 
     private static final Logger log = LoggerFactory.getLogger(CombateChat.class);
 
@@ -115,6 +116,8 @@ public class CombateChat {
             }
             case ARENA_TAMANHO -> combateService.mudarTamanho(mesa, acesso, comando.combateId(),
                     comando.entradaId(), comando.tamanho());
+            case ARENA_VIDA -> combateService.ajustarVida(mesa, acesso, comando.combateId(), comando.entradaId(),
+                    comando.vidaAtual(), comando.vidaVisivel());
             case ARENA_MARCAR -> marcacao = combateService.marcar(mesa, acesso, comando.combateId(), comando.x(),
                     comando.y());
             default -> throw new IllegalArgumentException("Comando de combate desconhecido.");
@@ -177,6 +180,10 @@ public class CombateChat {
         } catch (RuntimeException e) {
             log.error("Não foi possível tirar o jogador {} dos combates salvos da mesa {}", jogadorId, mesaId, e);
         }
+    }
+
+    public void atualizarVidaDaFicha(MesaAtiva mesa, Long personagemId, int atual, int maxima) {
+        publicandoMudancas(mesa, () -> combateService.atualizarVidaDaFicha(mesa, personagemId, atual, maxima));
     }
 
     public void esquecerCombatesDaMesa(Long mesaId) {

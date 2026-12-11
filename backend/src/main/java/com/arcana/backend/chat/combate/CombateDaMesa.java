@@ -57,7 +57,7 @@ public class CombateDaMesa {
     }
 
     public synchronized Optional<CombateDto> estadoDoJogador(Long jogadorId) {
-        return doJogador(jogadorId).map(CombateDto::paraJogador);
+        return doJogador(jogadorId).map(combate -> CombateDto.paraJogador(combate, jogadorId));
     }
 
     public synchronized <T> T consultar(String combateId, Function<Combate, T> consulta) {
@@ -68,6 +68,14 @@ public class CombateDaMesa {
         Combate combate = doJogador(jogadorId)
                 .orElseThrow(() -> new IllegalStateException("Este jogador não participa do combate."));
         return consulta.apply(combate);
+    }
+
+    public synchronized boolean atualizarVidaDaFicha(Long personagemId, Combate.Vida vida) {
+        boolean alterou = false;
+        for (Combate combate : combates.values()) {
+            alterou |= combate.atualizarVidaDaFicha(personagemId, vida);
+        }
+        return alterou;
     }
 
     public synchronized void usarReacaoParaAjudar(Long jogadorId) {

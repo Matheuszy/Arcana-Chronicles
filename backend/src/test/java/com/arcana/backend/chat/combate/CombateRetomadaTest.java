@@ -2,6 +2,7 @@ package com.arcana.backend.chat.combate;
 
 import com.arcana.backend.chat.dice.ModoRolagem;
 import com.arcana.backend.chat.dice.RolagemDadosService;
+import com.arcana.backend.table.FichaDeParticipante;
 import com.arcana.backend.table.service.MesaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,5 +80,18 @@ class CombateRetomadaTest {
     void naoDeveConsultarAMesaQuandoNaoHaCombateSalvo() {
         assertTrue(combateService.combatesParaRetomar(MESA, List.of()).isEmpty());
         verifyNoInteractions(mesaService);
+    }
+
+    @Test
+    void deveRetomarComAVidaAtualDaFichaDoJogador() {
+        when(mesaService.jogadoresDaMesa(MESA)).thenReturn(Set.of(20L));
+        when(mesaService.buscarFichaDoJogadorNaMesa(MESA, 20L)).thenReturn(new FichaDeParticipante(20L, "Aria", 120L,
+                "Lyra", Map.of(), Map.of(), Map.of(), 0, null, 4, 30));
+        Combate combate = new Combate("a", "Combate a", MESTRE, Instant.parse("2026-12-04T12:00:00Z"));
+        combate.adicionarJogador(20L, "Aria", "Lyra", 0, 0, 120L, new Combate.Vida(30, 30));
+
+        List<Combate> retomados = combateService.combatesParaRetomar(MESA, List.of(combate.retrato()));
+
+        assertEquals(new Combate.Vida(4, 30), retomados.get(0).entrada("20").getVida());
     }
 }

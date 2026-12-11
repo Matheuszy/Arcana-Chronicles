@@ -18,7 +18,9 @@ public record FichaDeParticipante(
         Map<Atributo, Integer> bonusAtributos,
         Map<Pericia, Integer> bonusPericias,
         int bonusIniciativa,
-        TipoJogador tipo
+        TipoJogador tipo,
+        Integer vidaAtual,
+        Integer vidaMaxima
 ) {
 
     private static final int VALOR_NEUTRO = 10;
@@ -28,6 +30,13 @@ public record FichaDeParticipante(
                                Map<Pericia, Integer> bonusPericias, int bonusIniciativa) {
         this(jogadorId, nomeJogador, personagemId, nomePersonagem, valores, bonusAtributos, bonusPericias,
                 bonusIniciativa, null);
+    }
+
+    public FichaDeParticipante(Long jogadorId, String nomeJogador, Long personagemId, String nomePersonagem,
+                               Map<Atributo, Integer> valores, Map<Atributo, Integer> bonusAtributos,
+                               Map<Pericia, Integer> bonusPericias, int bonusIniciativa, TipoJogador tipo) {
+        this(jogadorId, nomeJogador, personagemId, nomePersonagem, valores, bonusAtributos, bonusPericias,
+                bonusIniciativa, tipo, null, null);
     }
 
     public FichaDeParticipante {
@@ -49,7 +58,8 @@ public record FichaDeParticipante(
                 .forEach(pericia -> pericias.put(pericia, personagem.getSkills().get(pericia.getChave())));
 
         return new FichaDeParticipante(jogadorId, nomeJogador, personagem.getId(), personagem.getName(),
-                valores, personagem.getSalvaguardas(), pericias, personagem.getBonusIniciativa(), personagem.getKind());
+                valores, personagem.getSalvaguardas(), pericias, personagem.getBonusIniciativa(), personagem.getKind(),
+                personagem.getHpCurrent(), personagem.getHpMax());
     }
 
     public static int modificadorDoValor(int valor) {

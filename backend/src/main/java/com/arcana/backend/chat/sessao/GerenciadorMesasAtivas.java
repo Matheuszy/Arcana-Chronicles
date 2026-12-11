@@ -118,6 +118,10 @@ public class GerenciadorMesasAtivas implements SessoesAtivasDeMesa {
                 .toList();
     }
 
+    public List<MesaAtiva> ativas() {
+        return List.copyOf(mesas.values());
+    }
+
     public Optional<MesaAtiva> buscar(Long mesaId) {
         return Optional.ofNullable(mesas.get(mesaId));
     }

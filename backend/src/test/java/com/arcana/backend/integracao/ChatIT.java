@@ -588,4 +588,30 @@ class ChatIT extends IntegracaoTest {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM arena_fundos WHERE combate_id = ?", Integer.class,
                 combateId);
     }
+
+    @Test
+    void deveLevarAVidaDaFichaParaOTokenEGuardarNoCombateSalvo() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa jogador = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDoJogador = conectar(mesaId, jogador.conta());
+        iniciarCombate(chatDoMestre, List.of(jogador.conta().id()));
+        JsonNode inicial = aguardarCombates(chatDoJogador, combates -> combates.get("completos").size() == 1)
+                .get("completos").get(0).get("participantes").get(0).get("vida");
+        int maximaInicial = inicial.get("maxima").asInt();
+
+        postComo(jogador.conta().token(), "/api/characters/" + jogador.personagemId() + "/rolagens/vida",
+                Map.of("lados", 6, "quantidade", 1)).andExpect(status().isOk());
+
+        JsonNode vida = aguardarCombates(chatDoMestre, combates -> combates.path("completos").path(0)
+                .path("participantes").path(0).path("vida").path("maxima").asInt() > maximaInicial)
+                .get("completos").get(0).get("participantes").get(0).get("vida");
+        Integer maximaSalva = jdbcTemplate.queryForObject("""
+                SELECT e.vida_maxima FROM mesa_combate_entradas e
+                JOIN mesa_combates c ON c.id = e.combate_id
+                WHERE c.mesa_id = ?
+                """, Integer.class, mesaId);
+        assertEquals(vida.get("maxima").asInt(), maximaSalva);
+    }
 }

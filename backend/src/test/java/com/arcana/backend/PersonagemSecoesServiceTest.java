@@ -2,6 +2,7 @@ package com.arcana.backend;
 
 import com.arcana.backend.character.PersonagemRequestDto;
 import com.arcana.backend.character.PersonagemResponseDto;
+import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.character.model.Atributos;
 import com.arcana.backend.character.model.CategoriaEquipamento;
 import com.arcana.backend.character.model.EquipamentoCatalogo;
@@ -86,12 +87,14 @@ class PersonagemSecoesServiceTest {
     private MesaRepository mesaRepository;
 
     private PersonagemService service;
+    private final List<Object> eventos = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         service = new PersonagemService(personagemRepository, usuarioRepositorie, new ObjectMapper(), sessoesAtivas,
                 pacoteRepository, magiaCatalogoRepository, equipamentoCatalogoRepository, rolagemDeFichaRepository,
-                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel(), mesaRepository);
+                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel(), mesaRepository,
+                eventos::add);
     }
 
     private Personagem fichaCompletaDeAlice() {
@@ -293,6 +296,34 @@ class PersonagemSecoesServiceTest {
         assertTrue(resposta.inspiracao());
         assertEquals(List.of("Comum"), personagem.getIdiomas());
         assertEquals(3, personagem.getClasses().get(0).getNivel());
+    }
+
+    @Test
+    void deveAvisarAArenaQuandoAVidaDaFichaMuda() {
+        Personagem personagem = fichaCompletaDeAlice();
+        prepararFicha(personagem);
+        salvarDevolvendoAFicha();
+
+        service.atualizarSecaoAtributos(10L, new SecaoAtributosRequestDto(
+                22, 9, null, 16, 2, 5, 9, null, true, 0, 0, 2,
+                new PersonagemRequestDto.AtributosDto(10, 14, 12, 10, 18, 8),
+                Map.of(), Map.of()), 1L);
+
+        assertEquals(List.of(new VidaDaFichaAlteradaEvent(10L, 9, 22)), eventos);
+    }
+
+    @Test
+    void naoDeveAvisarAArenaQuandoAVidaDaFichaContinuaIgual() {
+        Personagem personagem = fichaCompletaDeAlice();
+        prepararFicha(personagem);
+        salvarDevolvendoAFicha();
+
+        service.atualizarSecaoAtributos(10L, new SecaoAtributosRequestDto(
+                20, 15, null, 16, 2, 5, 9, null, true, 0, 0, 2,
+                new PersonagemRequestDto.AtributosDto(10, 14, 12, 10, 18, 8),
+                Map.of(), Map.of()), 1L);
+
+        assertTrue(eventos.isEmpty());
     }
 
     @Test

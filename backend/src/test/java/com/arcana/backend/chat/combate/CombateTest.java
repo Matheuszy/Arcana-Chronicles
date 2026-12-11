@@ -654,4 +654,88 @@ class CombateTest {
         assertEquals(combate.getFundo(), restaurado.getFundo());
         assertEquals(CombateDto.de(combate), CombateDto.de(restaurado));
     }
+
+    @Test
+    void deveComecarOMonstroComAVidaCheiaDaFichaEAjustarSemPassarDosLimites() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin 1", "Mestre", 2, 0, false, Combate.Categoria.MONSTRO,
+                Combate.Vida.cheia(7));
+
+        assertEquals(new Combate.Vida(7, 7), combate.entrada("monstro-1").getVida());
+        assertFalse(combate.entrada("monstro-1").isVidaVisivel());
+
+        combate.ajustarVida("monstro-1", 3);
+        assertEquals(new Combate.Vida(3, 7), combate.entrada("monstro-1").getVida());
+
+        combate.ajustarVida("monstro-1", -5);
+        assertEquals(new Combate.Vida(0, 7), combate.entrada("monstro-1").getVida());
+
+        combate.ajustarVida("monstro-1", 40);
+        assertEquals(new Combate.Vida(7, 7), combate.entrada("monstro-1").getVida());
+    }
+
+    @Test
+    void deveDarVidaPropriaACadaMonstroDaMesmaFicha() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin 1", "Mestre", 2, 0, false, Combate.Categoria.MONSTRO,
+                Combate.Vida.cheia(7));
+        combate.adicionarMonstro(500L, "Goblin", "Goblin 2", "Mestre", 2, 0, false, Combate.Categoria.MONSTRO,
+                Combate.Vida.cheia(7));
+
+        combate.ajustarVida("monstro-1", 2);
+
+        assertEquals(2, combate.entrada("monstro-1").getVida().atual());
+        assertEquals(7, combate.entrada("monstro-2").getVida().atual());
+    }
+
+    @Test
+    void deveRecusarAjustarOuMostrarNaArenaAVidaDeUmJogador() {
+        IllegalStateException erro = assertThrows(IllegalStateException.class, () -> combate.ajustarVida("20", 5));
+        assertEquals("A vida de Lyra vem da ficha do jogador.", erro.getMessage());
+        assertThrows(IllegalStateException.class, () -> combate.mostrarVida("20", true));
+    }
+
+    @Test
+    void deveRecusarAjustarAVidaDeMonstroSemVidaMaximaNaFicha() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin 1", "Mestre", 2, 0);
+
+        assertThrows(IllegalStateException.class, () -> combate.ajustarVida("monstro-1", 3));
+    }
+
+    @Test
+    void deveAtualizarAVidaSoDoJogadorDaquelaFicha() {
+        Combate outro = new Combate("c2", "Combate 2", MESTRE, Instant.parse("2026-10-30T12:00:00Z"));
+        outro.adicionarJogador(20L, "Aria", "Lyra", 2, 2, 120L, new Combate.Vida(20, 20));
+        outro.adicionarJogador(30L, "Brom", "Thorn", 3, 2, 130L, new Combate.Vida(15, 18));
+        outro.adicionarMonstro(120L, "Lyra", "Sombra de Lyra", "Mestre", 2, 0, false, Combate.Categoria.MONSTRO,
+                Combate.Vida.cheia(20));
+
+        assertTrue(outro.atualizarVidaDaFicha(120L, new Combate.Vida(8, 20)));
+        assertFalse(outro.atualizarVidaDaFicha(120L, new Combate.Vida(8, 20)));
+
+        assertEquals(new Combate.Vida(8, 20), outro.entrada("20").getVida());
+        assertEquals(new Combate.Vida(15, 18), outro.entrada("30").getVida());
+        assertEquals(new Combate.Vida(20, 20), outro.entrada("monstro-1").getVida());
+    }
+
+    @Test
+    void deveMostrarABarraEmPassosDeCincoPorCentoSemZerarQuemAindaTemVida() {
+        assertEquals(100, new Combate.Vida(30, 30).percentual());
+        assertEquals(50, new Combate.Vida(15, 30).percentual());
+        assertEquals(5, new Combate.Vida(1, 30).percentual());
+        assertEquals(0, new Combate.Vida(0, 30).percentual());
+        assertEquals(100, new Combate.Vida(35, 30).percentual());
+        assertNull(Combate.Vida.daFicha(5, 0));
+    }
+
+    @Test
+    void deveGuardarAVidaEAVisibilidadeNoRetratoDoCombate() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin 1", "Mestre", 2, 0, false, Combate.Categoria.MONSTRO,
+                Combate.Vida.cheia(7));
+        combate.ajustarVida("monstro-1", 4);
+        combate.mostrarVida("monstro-1", true);
+
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        assertEquals(new Combate.Vida(4, 7), restaurado.entrada("monstro-1").getVida());
+        assertTrue(restaurado.entrada("monstro-1").isVidaVisivel());
+    }
 }
