@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,14 @@ public class Combate {
         public int getLado() {
             return lado;
         }
+    }
+
+    public enum Camada {
+        SOMBRA,
+        NEVOA,
+        CHUVA,
+        NEVE,
+        BRASAS
     }
 
     public enum Categoria {
@@ -287,8 +296,7 @@ public class Combate {
     private int alturaDaArena = ALTURA_PADRAO_DA_ARENA;
     private double metrosPorQuadrado = METROS_PADRAO_POR_QUADRADO;
     private Fundo fundo;
-    private BitSet sombra = new BitSet();
-    private BitSet nevoa = new BitSet();
+    private final Map<Camada, BitSet> efeitos = new EnumMap<>(Camada.class);
 
     public Combate(String id, String nome, Long mestreId, Instant criadoEm) {
         this.id = id;
@@ -311,8 +319,9 @@ public class Combate {
         combate.alturaDaArena = retrato.alturaDaArena();
         combate.metrosPorQuadrado = retrato.metrosPorQuadrado();
         combate.fundo = retrato.fundo();
-        combate.sombra = retrato.sombra() == null ? new BitSet() : (BitSet) retrato.sombra().clone();
-        combate.nevoa = retrato.nevoa() == null ? new BitSet() : (BitSet) retrato.nevoa().clone();
+        if (retrato.efeitos() != null) {
+            retrato.efeitos().forEach((camada, celulas) -> combate.efeitos.put(camada, (BitSet) celulas.clone()));
+        }
         List<RetratoDoCombate.Entrada> naOrdem = new ArrayList<>();
         for (RetratoDoCombate.Entrada salva : retrato.entradas()) {
             Entrada entrada = new Entrada(salva.id(), salva.tipo(), salva.controladorId(), salva.personagemId(),
@@ -357,7 +366,7 @@ public class Combate {
                         entrada.vida, entrada.vidaVisivel))
                 .toList();
         return new RetratoDoCombate(id, nome, mestreId, criadoEm, fase, rodada, indiceDoTurno, monstrosAdicionados,
-                larguraDaArena, alturaDaArena, metrosPorQuadrado, fundo, getSombra(), getNevoa(), salvas);
+                larguraDaArena, alturaDaArena, metrosPorQuadrado, fundo, getEfeitos(), salvas);
     }
 
     private Integer posicaoNaOrdem(String entradaId) {
@@ -405,12 +414,28 @@ public class Combate {
         return fundo;
     }
 
+    public BitSet getEfeito(Camada camada) {
+        return (BitSet) celulasDe(camada).clone();
+    }
+
     public BitSet getSombra() {
-        return (BitSet) sombra.clone();
+        return getEfeito(Camada.SOMBRA);
     }
 
     public BitSet getNevoa() {
-        return (BitSet) nevoa.clone();
+        return getEfeito(Camada.NEVOA);
+    }
+
+    public Map<Camada, BitSet> getEfeitos() {
+        Map<Camada, BitSet> copia = new EnumMap<>(Camada.class);
+        for (Camada camada : Camada.values()) {
+            copia.put(camada, getEfeito(camada));
+        }
+        return copia;
+    }
+
+    private BitSet celulasDe(Camada camada) {
+        return efeitos.computeIfAbsent(camada, vazia -> new BitSet());
     }
 
     public boolean escondidaDosJogadores(Entrada entrada) {
@@ -423,6 +448,7 @@ public class Combate {
     }
 
     public boolean cobertaPelaSombra(Entrada entrada) {
+        BitSet sombra = celulasDe(Camada.SOMBRA);
         if (entrada.posicao == null || sombra.isEmpty()) {
             return false;
         }
@@ -706,17 +732,23 @@ public class Combate {
     }
 
     void aplicarEfeitos(BitSet novaSombra, BitSet novaNevoa) {
+        Map<Camada, BitSet> novos = new EnumMap<>(Camada.class);
+        if (novaSombra != null) {
+            novos.put(Camada.SOMBRA, novaSombra);
+        }
+        if (novaNevoa != null) {
+            novos.put(Camada.NEVOA, novaNevoa);
+        }
+        aplicarEfeitos(novos);
+    }
+
+    void aplicarEfeitos(Map<Camada, BitSet> novos) {
         int celulas = larguraDaArena * alturaDaArena;
-        if ((novaSombra != null && novaSombra.length() > celulas) || (novaNevoa != null && novaNevoa.length() > celulas)) {
+        if (novos.values().stream().anyMatch(pintadas -> pintadas.length() > celulas)) {
             throw new IllegalArgumentException("As áreas pintadas precisam ficar dentro da Arena.");
         }
         List<Entrada> escondidasAntes = entradas.values().stream().filter(this::escondidaDosJogadores).toList();
-        if (novaSombra != null) {
-            sombra = (BitSet) novaSombra.clone();
-        }
-        if (novaNevoa != null) {
-            nevoa = (BitSet) novaNevoa.clone();
-        }
+        novos.forEach((camada, pintadas) -> efeitos.put(camada, (BitSet) pintadas.clone()));
         escondidasAntes.stream()
                 .filter(entrada -> !escondidaDosJogadores(entrada))
                 .filter(entrada -> !cabe(entrada, entrada.posicao.x(), entrada.posicao.y(), true))
@@ -734,8 +766,9 @@ public class Combate {
 
     private void remapearEfeitos(int larguraAnterior, int alturaAnterior,
                                  BiFunction<Integer, Integer, Posicao> celulaAnterior) {
-        sombra = remapear(sombra, larguraAnterior, alturaAnterior, celulaAnterior);
-        nevoa = remapear(nevoa, larguraAnterior, alturaAnterior, celulaAnterior);
+        for (Camada camada : Camada.values()) {
+            efeitos.put(camada, remapear(celulasDe(camada), larguraAnterior, alturaAnterior, celulaAnterior));
+        }
     }
 
     private BitSet remapear(BitSet origem, int larguraAnterior, int alturaAnterior,

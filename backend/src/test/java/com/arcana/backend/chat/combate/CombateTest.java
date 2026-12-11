@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -861,5 +862,40 @@ class CombateTest {
 
         assertEquals(celulas(1, 1), restaurado.getSombra());
         assertEquals(celulas(2, 2), restaurado.getNevoa());
+    }
+
+    @Test
+    void deveGuardarCadaClimaNaSuaCamadaSemMexerNasOutras() {
+        combate.aplicarEfeitos(celulas(1, 1), null);
+
+        combate.aplicarEfeitos(Map.of(Combate.Camada.CHUVA, celulas(2, 2), Combate.Camada.BRASAS, celulas(3, 3)));
+        combate.aplicarEfeitos(Map.of(Combate.Camada.NEVE, celulas(4, 4)));
+
+        assertEquals(celulas(1, 1), combate.getSombra());
+        assertEquals(celulas(2, 2), combate.getEfeito(Combate.Camada.CHUVA));
+        assertEquals(celulas(4, 4), combate.getEfeito(Combate.Camada.NEVE));
+        assertEquals(celulas(3, 3), combate.getEfeito(Combate.Camada.BRASAS));
+        assertTrue(combate.getNevoa().isEmpty());
+    }
+
+    @Test
+    void deveManterOsClimasNoMesmoPontoDoMapaENoRetrato() {
+        comFundo();
+        combate.aplicarEfeitos(Map.of(Combate.Camada.CHUVA, celulas(4, 6)));
+
+        combate.calibrarGrade(50, 0, 0, true, 1.5);
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        assertEquals(celulas(8, 12, 9, 12, 8, 13, 9, 13), restaurado.getEfeito(Combate.Camada.CHUVA));
+    }
+
+    @Test
+    void naoDeveEsconderMonstroNaChuvaNaNeveOuNasBrasas() {
+        Combate.Entrada goblin = goblinEm(10, 5);
+
+        combate.aplicarEfeitos(Map.of(Combate.Camada.CHUVA, celulas(10, 5), Combate.Camada.NEVE, celulas(10, 5),
+                Combate.Camada.BRASAS, celulas(10, 5)));
+
+        assertFalse(combate.escondidaDosJogadores(goblin));
     }
 }

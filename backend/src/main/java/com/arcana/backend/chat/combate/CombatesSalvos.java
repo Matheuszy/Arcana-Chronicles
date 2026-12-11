@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,8 +57,11 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 .addValue("deslocamentoYPx", fundo == null ? null : fundo.deslocamentoYPx())
                 .addValue("linhasVisiveis", fundo == null ? null : fundo.linhasVisiveis())
                 .addValue("fundoEmPreparo", fundo != null && fundo.emPreparo())
-                .addValue("sombra", bytesDe(retrato.sombra()))
-                .addValue("nevoa", bytesDe(retrato.nevoa()))
+                .addValue("sombra", bytesDe(retrato, Combate.Camada.SOMBRA))
+                .addValue("nevoa", bytesDe(retrato, Combate.Camada.NEVOA))
+                .addValue("chuva", bytesDe(retrato, Combate.Camada.CHUVA))
+                .addValue("neve", bytesDe(retrato, Combate.Camada.NEVE))
+                .addValue("brasas", bytesDe(retrato, Combate.Camada.BRASAS))
                 .addValue("criadoEm", Timestamp.from(retrato.criadoEm()))
                 .addValue("atualizadoEm", Timestamp.from(Instant.now(clock)));
         jdbc.update("""
@@ -65,12 +69,14 @@ public class CombatesSalvos implements ArmazemDeCombates {
                                            monstros_adicionados, arena_largura, arena_altura, metros_por_quadrado,
                                            fundo_largura_px, fundo_altura_px, fundo_atualizado_em, quadrado_px,
                                            deslocamento_x_px, deslocamento_y_px, linhas_visiveis,
-                                           fundo_em_preparo, sombra_celulas, nevoa_celulas, criado_em, atualizado_em)
+                                           fundo_em_preparo, sombra_celulas, nevoa_celulas, chuva_celulas,
+                                           neve_celulas, brasas_celulas, criado_em, atualizado_em)
                 VALUES (:id, :mesaId, :nome, :mestreId, :fase, :rodada, :indiceDoTurno,
                         :monstrosAdicionados, :larguraDaArena, :alturaDaArena, :metrosPorQuadrado,
                         :fundoLarguraPx, :fundoAlturaPx, :fundoAtualizadoEm, :quadradoPx,
                         :deslocamentoXPx, :deslocamentoYPx, :linhasVisiveis,
-                        :fundoEmPreparo, :sombra, :nevoa, :criadoEm, :atualizadoEm)
+                        :fundoEmPreparo, :sombra, :nevoa, :chuva,
+                        :neve, :brasas, :criadoEm, :atualizadoEm)
                 ON CONFLICT (id) DO UPDATE SET
                     nome = EXCLUDED.nome,
                     fase = EXCLUDED.fase,
@@ -90,6 +96,9 @@ public class CombatesSalvos implements ArmazemDeCombates {
                     fundo_em_preparo = EXCLUDED.fundo_em_preparo,
                     sombra_celulas = EXCLUDED.sombra_celulas,
                     nevoa_celulas = EXCLUDED.nevoa_celulas,
+                    chuva_celulas = EXCLUDED.chuva_celulas,
+                    neve_celulas = EXCLUDED.neve_celulas,
+                    brasas_celulas = EXCLUDED.brasas_celulas,
                     atualizado_em = EXCLUDED.atualizado_em
                 """, combate);
 
@@ -154,13 +163,28 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 linha.getInt("arena_altura"),
                 linha.getDouble("metros_por_quadrado"),
                 fundoDaLinha(linha),
-                celulasDaLinha(linha, "sombra_celulas"),
-                celulasDaLinha(linha, "nevoa_celulas"),
+                efeitosDaLinha(linha),
                 List.copyOf(entradasPorCombate.getOrDefault(linha.getString("id"), List.of()))));
     }
 
-    private static byte[] bytesDe(BitSet celulas) {
+    private static final Map<Combate.Camada, String> COLUNAS_DOS_EFEITOS = Map.of(
+            Combate.Camada.SOMBRA, "sombra_celulas",
+            Combate.Camada.NEVOA, "nevoa_celulas",
+            Combate.Camada.CHUVA, "chuva_celulas",
+            Combate.Camada.NEVE, "neve_celulas",
+            Combate.Camada.BRASAS, "brasas_celulas");
+
+    private static byte[] bytesDe(RetratoDoCombate retrato, Combate.Camada camada) {
+        BitSet celulas = retrato.efeitos() == null ? null : retrato.efeitos().get(camada);
         return celulas == null || celulas.isEmpty() ? null : celulas.toByteArray();
+    }
+
+    private static Map<Combate.Camada, BitSet> efeitosDaLinha(ResultSet linha) throws SQLException {
+        Map<Combate.Camada, BitSet> efeitos = new EnumMap<>(Combate.Camada.class);
+        for (Map.Entry<Combate.Camada, String> coluna : COLUNAS_DOS_EFEITOS.entrySet()) {
+            efeitos.put(coluna.getKey(), celulasDaLinha(linha, coluna.getValue()));
+        }
+        return efeitos;
     }
 
     private static BitSet celulasDaLinha(ResultSet linha, String coluna) throws SQLException {

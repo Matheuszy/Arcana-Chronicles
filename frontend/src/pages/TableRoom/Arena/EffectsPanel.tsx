@@ -1,4 +1,29 @@
-export type EffectLayer = 'SOMBRA' | 'NEVOA';
+import { ArenaEffects } from '../../../types/combat';
+
+export type EffectLayer = 'SOMBRA' | 'NEVOA' | 'CHUVA' | 'NEVE' | 'BRASAS';
+
+export const EFFECT_LAYERS: EffectLayer[] = ['SOMBRA', 'NEVOA', 'CHUVA', 'NEVE', 'BRASAS'];
+
+export const EFFECT_FIELD: Record<EffectLayer, keyof ArenaEffects> = {
+  SOMBRA: 'sombra',
+  NEVOA: 'nevoa',
+  CHUVA: 'chuva',
+  NEVE: 'neve',
+  BRASAS: 'brasas',
+};
+
+const EFFECT_ICON: Record<EffectLayer, string> = {
+  SOMBRA: '🌑',
+  NEVOA: '🌫',
+  CHUVA: '🌧',
+  NEVE: '❄',
+  BRASAS: '🔥',
+};
+
+const LAYER_GROUPS: { label: string; layers: EffectLayer[] }[] = [
+  { label: 'Cobertura', layers: ['SOMBRA', 'NEVOA'] },
+  { label: 'Clima', layers: ['CHUVA', 'NEVE', 'BRASAS'] },
+];
 export type EffectMode = 'PINTAR' | 'APAGAR';
 export type BrushSize = 1 | 3 | 5;
 
@@ -7,6 +32,9 @@ export const BRUSH_SIZES: BrushSize[] = [1, 3, 5];
 export const EFFECT_LAYER_LABEL: Record<EffectLayer, string> = {
   SOMBRA: 'Sombra',
   NEVOA: 'Névoa',
+  CHUVA: 'Chuva',
+  NEVE: 'Neve',
+  BRASAS: 'Brasas',
 };
 
 interface EffectsPanelProps {
@@ -43,20 +71,23 @@ export default function EffectsPanel({
   onDiscard,
 }: EffectsPanelProps) {
   return (
-    <div className="arena-effects" role="group" aria-label="Sombra e névoa">
-      <div className="arena-tool-group" role="group" aria-label="Camada">
-        {(['SOMBRA', 'NEVOA'] as EffectLayer[]).map((option) => (
-          <button
-            key={option}
-            type="button"
-            className={`btn btn-ghost ${layer === option ? 'is-active' : ''}`}
-            aria-pressed={layer === option}
-            onClick={() => onLayer(option)}
-          >
-            {option === 'SOMBRA' ? '🌑' : '🌫'} {EFFECT_LAYER_LABEL[option]}
-          </button>
-        ))}
-      </div>
+    <div className="arena-effects" role="group" aria-label="Efeitos do mapa">
+      {LAYER_GROUPS.map((group) => (
+        <div key={group.label} className="arena-tool-group" role="group" aria-label={group.label}>
+          <span className="arena-effects-label muted">{group.label}</span>
+          {group.layers.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`btn btn-ghost ${layer === option ? 'is-active' : ''}`}
+              aria-pressed={layer === option}
+              onClick={() => onLayer(option)}
+            >
+              {EFFECT_ICON[option]} {EFFECT_LAYER_LABEL[option]}
+            </button>
+          ))}
+        </div>
+      ))}
       <div className="arena-tool-group" role="group" aria-label="Pincel ou borracha">
         <button
           type="button"
