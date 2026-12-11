@@ -99,12 +99,12 @@ public class CombatesSalvos implements ArmazemDeCombates {
                     controlador_id, personagem_id, grupo, nome_jogador, nome_personagem, modificador_destreza,
                     bonus_iniciativa, iniciativa_dados, iniciativa_mantido, iniciativa_total, iniciativa_modo,
                     rerolagem_liberada, aguardando_fim_do_turno, oculto, reacao_usada, reacao_tipo, reacao_descricao,
-                    token_x, token_y, tamanho, categoria)
+                    token_x, token_y, tamanho, categoria, vida_atual, vida_maxima, vida_visivel)
                 VALUES (:combateId, :entradaId, :sequencia, :posicaoNaOrdem, :tipo,
                     :controladorId, :personagemId, :grupo, :nomeJogador, :nomePersonagem, :modificadorDestreza,
                     :bonusIniciativa, :iniciativaDados, :iniciativaMantido, :iniciativaTotal, :iniciativaModo,
                     :rerolagemLiberada, :aguardandoFimDoTurno, :oculto, :reacaoUsada, :reacaoTipo, :reacaoDescricao,
-                    :tokenX, :tokenY, :tamanho, :categoria)
+                    :tokenX, :tokenY, :tamanho, :categoria, :vidaAtual, :vidaMaxima, :vidaVisivel)
                 """, linhas);
     }
 
@@ -194,7 +194,10 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 .addValue("tokenX", entrada.posicao() == null ? null : entrada.posicao().x())
                 .addValue("tokenY", entrada.posicao() == null ? null : entrada.posicao().y())
                 .addValue("tamanho", entrada.tamanho().name())
-                .addValue("categoria", entrada.categoria() == null ? null : entrada.categoria().name());
+                .addValue("categoria", entrada.categoria() == null ? null : entrada.categoria().name())
+                .addValue("vidaAtual", entrada.vida() == null ? null : entrada.vida().atual())
+                .addValue("vidaMaxima", entrada.vida() == null ? null : entrada.vida().maxima())
+                .addValue("vidaVisivel", entrada.vidaVisivel());
     }
 
     private RetratoDoCombate.Entrada entradaDaLinha(ResultSet linha) throws SQLException {
@@ -214,6 +217,8 @@ public class CombatesSalvos implements ArmazemDeCombates {
         String categoria = linha.getString("categoria");
         Integer tokenX = linha.getObject("token_x", Integer.class);
         Integer tokenY = linha.getObject("token_y", Integer.class);
+        Integer vidaAtual = linha.getObject("vida_atual", Integer.class);
+        Integer vidaMaxima = linha.getObject("vida_maxima", Integer.class);
         return new RetratoDoCombate.Entrada(
                 linha.getString("entrada_id"),
                 linha.getObject("posicao_na_ordem", Integer.class),
@@ -233,7 +238,9 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 reacao,
                 tokenX == null || tokenY == null ? null : new Combate.Posicao(tokenX, tokenY),
                 Combate.Tamanho.valueOf(linha.getString("tamanho")),
-                categoria == null ? null : Combate.Categoria.valueOf(categoria));
+                categoria == null ? null : Combate.Categoria.valueOf(categoria),
+                vidaAtual == null || vidaMaxima == null ? null : new Combate.Vida(vidaAtual, vidaMaxima),
+                linha.getBoolean("vida_visivel"));
     }
 
     private static String juntarDados(List<Integer> dados) {

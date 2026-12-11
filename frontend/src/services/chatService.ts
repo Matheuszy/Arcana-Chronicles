@@ -262,6 +262,14 @@ class ChatService {
     this.sendCombatCommand('ARENA_TAMANHO', { combateId: combatId, entradaId: entryId, tamanho: size });
   }
 
+  setTokenHealth(combatId: string, entryId: string, current: number): void {
+    this.sendCombatCommand('ARENA_VIDA', { combateId: combatId, entradaId: entryId, vidaAtual: current });
+  }
+
+  showTokenHealth(combatId: string, entryId: string, visible: boolean): void {
+    this.sendCombatCommand('ARENA_VIDA', { combateId: combatId, entradaId: entryId, vidaVisivel: visible });
+  }
+
   pingArena(combatId: string, x: number, y: number): void {
     this.sendCombatCommand('ARENA_MARCAR', { combateId: combatId, x, y });
   }

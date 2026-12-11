@@ -24,7 +24,7 @@ public record CombatesDaMesaDto(
             if (ehMestre) {
                 completos.add(combate);
             } else if (combate.temJogador(userId)) {
-                completos.add(CombateDto.paraJogador(combate));
+                completos.add(CombateDto.paraJogador(combate, userId));
             } else {
                 resumos.add(ResumoCombateDto.de(combate));
             }

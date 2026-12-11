@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -88,6 +89,30 @@ public class Combate {
         }
     }
 
+    public record Vida(int atual, int maxima) {
+
+        private static final int PASSOS_DA_BARRA = 20;
+
+        public static Vida daFicha(Integer atual, Integer maxima) {
+            if (maxima == null || maxima < 1) {
+                return null;
+            }
+            return new Vida(atual == null ? maxima : Math.max(0, atual), maxima);
+        }
+
+        public static Vida cheia(Integer maxima) {
+            return daFicha(maxima, maxima);
+        }
+
+        public int percentual() {
+            if (atual <= 0) {
+                return 0;
+            }
+            int passos = (int) Math.ceil(atual * (double) PASSOS_DA_BARRA / maxima);
+            return Math.min(100, passos * (100 / PASSOS_DA_BARRA));
+        }
+    }
+
     public record Reacao(TipoReacao tipo, String descricao) {
 
         public String rotulo() {
@@ -118,6 +143,8 @@ public class Combate {
         private Posicao posicao;
         private Tamanho tamanho = Tamanho.MEDIO;
         private Categoria categoria;
+        private Vida vida;
+        private boolean vidaVisivel;
 
         Entrada(String id, TipoEntrada tipo, Long controladorId, Long personagemId, String grupo,
                 String nomeJogador, String nomePersonagem, int modificadorDestreza, int bonusIniciativa) {
@@ -200,6 +227,14 @@ public class Combate {
             return tamanho;
         }
 
+        public Vida getVida() {
+            return vida;
+        }
+
+        public boolean isVidaVisivel() {
+            return vidaVisivel;
+        }
+
         public Categoria getCategoria() {
             return categoria != null ? categoria : tipo == TipoEntrada.JOGADOR ? Categoria.JOGADOR : Categoria.MONSTRO;
         }
@@ -279,6 +314,8 @@ public class Combate {
             entrada.tamanho = salva.tamanho() == null ? Tamanho.MEDIO : salva.tamanho();
             entrada.posicao = salva.posicao();
             entrada.categoria = salva.categoria();
+            entrada.vida = salva.vida();
+            entrada.vidaVisivel = salva.vidaVisivel();
             combate.entradas.put(entrada.id, entrada);
             if (salva.posicaoNaOrdem() != null) {
                 naOrdem.add(salva);
@@ -303,7 +340,8 @@ public class Combate {
                         entrada.controladorId, entrada.personagemId, entrada.grupo, entrada.nomeJogador,
                         entrada.nomePersonagem, entrada.modificadorDestreza, entrada.bonusIniciativa,
                         entrada.iniciativa, entrada.rerolagemLiberada, entrada.aguardandoFimDoTurno, entrada.oculto,
-                        entrada.reacaoUsada, entrada.reacaoAberta, entrada.posicao, entrada.tamanho, entrada.getCategoria()))
+                        entrada.reacaoUsada, entrada.reacaoAberta, entrada.posicao, entrada.tamanho, entrada.getCategoria(),
+                        entrada.vida, entrada.vidaVisivel))
                 .toList();
         return new RetratoDoCombate(id, nome, mestreId, criadoEm, fase, rodada, indiceDoTurno, monstrosAdicionados,
                 larguraDaArena, alturaDaArena, metrosPorQuadrado, fundo, salvas);
@@ -439,12 +477,20 @@ public class Combate {
 
     void adicionarJogador(Long jogadorId, String nomeJogador, String nomePersonagem, int modificadorDestreza,
                           int bonusIniciativa, Long personagemId) {
+        adicionarJogador(jogadorId, nomeJogador, nomePersonagem, modificadorDestreza, bonusIniciativa, personagemId,
+                null);
+    }
+
+    void adicionarJogador(Long jogadorId, String nomeJogador, String nomePersonagem, int modificadorDestreza,
+                          int bonusIniciativa, Long personagemId, Vida vida) {
         String entradaId = idDoJogador(jogadorId);
         if (entradas.containsKey(entradaId)) {
             throw new IllegalStateException(nomePersonagem + " já está neste combate.");
         }
-        adicionar(new Entrada(entradaId, TipoEntrada.JOGADOR, jogadorId, personagemId, null, nomeJogador,
-                nomePersonagem, modificadorDestreza, bonusIniciativa));
+        Entrada jogador = new Entrada(entradaId, TipoEntrada.JOGADOR, jogadorId, personagemId, null, nomeJogador,
+                nomePersonagem, modificadorDestreza, bonusIniciativa);
+        jogador.vida = vida;
+        adicionar(jogador);
     }
 
     void adicionarMonstro(Long personagemId, String grupo, String nomeMonstro, String nomeMestre,
@@ -460,11 +506,19 @@ public class Combate {
 
     void adicionarMonstro(Long personagemId, String grupo, String nomeMonstro, String nomeMestre,
                           int modificadorDestreza, int bonusIniciativa, boolean oculto, Categoria categoria) {
+        adicionarMonstro(personagemId, grupo, nomeMonstro, nomeMestre, modificadorDestreza, bonusIniciativa, oculto,
+                categoria, null);
+    }
+
+    void adicionarMonstro(Long personagemId, String grupo, String nomeMonstro, String nomeMestre,
+                          int modificadorDestreza, int bonusIniciativa, boolean oculto, Categoria categoria,
+                          Vida vida) {
         String entradaId = PREFIXO_MONSTRO + (++monstrosAdicionados);
         Entrada monstro = new Entrada(entradaId, TipoEntrada.MONSTRO, mestreId, personagemId, grupo,
                 nomeMestre, nomeMonstro, modificadorDestreza, bonusIniciativa);
         monstro.oculto = oculto;
         monstro.categoria = categoria;
+        monstro.vida = vida;
         adicionar(monstro);
     }
 
@@ -480,6 +534,39 @@ public class Combate {
                 .filter(entrada -> entrada.posicao != null && !cabe(entrada, entrada.posicao.x(), entrada.posicao.y(), true))
                 .forEach(entrada -> entrada.posicao = espacoLivreMaisProximo(entrada, entrada.posicao.x(), entrada.posicao.y()));
         return escolhidas.stream().map(Entrada::getNomePersonagem).toList();
+    }
+
+    void ajustarVida(String entradaId, int atual) {
+        Entrada entrada = exigirFichaDoMestre(entradaId);
+        if (entrada.vida == null) {
+            throw new IllegalStateException(entrada.nomePersonagem + " não tem vida máxima na ficha.");
+        }
+        int maxima = entrada.vida.maxima();
+        entrada.vida = new Vida(Math.max(0, Math.min(atual, maxima)), maxima);
+    }
+
+    void mostrarVida(String entradaId, boolean visivel) {
+        exigirFichaDoMestre(entradaId).vidaVisivel = visivel;
+    }
+
+    boolean atualizarVidaDaFicha(Long personagemId, Vida vida) {
+        boolean alterou = false;
+        for (Entrada entrada : entradas.values()) {
+            if (entrada.tipo == TipoEntrada.JOGADOR && personagemId.equals(entrada.personagemId)
+                    && !Objects.equals(entrada.vida, vida)) {
+                entrada.vida = vida;
+                alterou = true;
+            }
+        }
+        return alterou;
+    }
+
+    private Entrada exigirFichaDoMestre(String entradaId) {
+        Entrada entrada = entrada(entradaId);
+        if (entrada.tipo != TipoEntrada.MONSTRO) {
+            throw new IllegalStateException("A vida de " + entrada.nomePersonagem + " vem da ficha do jogador.");
+        }
+        return entrada;
     }
 
     void declararReacao(String entradaId, Reacao reacao) {

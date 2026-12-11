@@ -26,11 +26,13 @@ import {
   TOKEN_SIZE_LABEL,
   TokenSize,
   currentTurnName,
+  describeHealth,
 } from '../../../types/combat';
 import { ReceivedPing } from '../useCombat';
 import { useTokenPhotos } from './useTokenPhotos';
 import { useArenaBackground } from './useArenaBackground';
 import ArenaSettings from './ArenaSettings';
+import { HealthBar, HealthEditor, healthNumbers } from './TokenHealth';
 import {
   Cell,
   canPlace,
@@ -117,6 +119,8 @@ interface ArenaProps {
   onCalibrate: (combatId: string, calibration: GridCalibration) => void;
   onResize: (combatId: string, entryId: string, size: TokenSize) => void;
   onPing: (combatId: string, x: number, y: number) => void;
+  onSetHealth: (combatId: string, entryId: string, current: number) => void;
+  onShowHealth: (combatId: string, entryId: string, visible: boolean) => void;
   renderActions: (combat: Combat) => ReactNode;
 }
 
@@ -140,6 +144,7 @@ function describeToken(entry: CombatEntry, combat: Combat, viewerId: string | nu
   const parts = [entry.nomePersonagem, TOKEN_CATEGORY_LABEL[entry.categoria]];
   if (position) parts.push(describeCell(position));
   if (entry.tamanho !== 'MEDIO') parts.push(TOKEN_SIZE_LABEL[entry.tamanho].toLowerCase());
+  if (entry.vida) parts.push(describeHealth(entry.vida));
   if (combat.turnoDe === entry.id) parts.push('turno atual');
   if (isMine(entry, viewerId)) parts.push('seu token');
   if (entry.oculto) parts.push('oculto para os jogadores');
@@ -173,6 +178,8 @@ export default function Arena({
   onCalibrate,
   onResize,
   onPing,
+  onSetHealth,
+  onShowHealth,
   renderActions,
 }: ArenaProps) {
   const confirm = useConfirm();
@@ -916,6 +923,7 @@ export default function Arena({
               combat.turnoDe === entry.id ? 'is-turn' : '',
               mine ? 'is-mine' : '',
               entry.oculto ? 'is-hidden' : '',
+              entry.vida && entry.vida.percentual <= 0 ? 'is-down' : '',
               selectedId === entry.id ? 'is-selected' : '',
               drag?.entryId === entry.id ? 'is-lifted' : '',
               tool === 'MOVER' && canMove(entry) ? 'is-movable' : '',
@@ -934,7 +942,11 @@ export default function Arena({
                 style={{ left: position.x * cell, top: position.y * cell, width: side * cell, height: side * cell }}
                 aria-label={describeToken(entry, combat, viewerId)}
                 aria-pressed={selectedId === entry.id}
-                title={entry.nomePersonagem}
+                title={
+                  healthNumbers(entry.vida)
+                    ? `${entry.nomePersonagem} · ${healthNumbers(entry.vida)}`
+                    : entry.nomePersonagem
+                }
                 onPointerDown={(e) => startDrag(e, entry)}
                 onClick={(e) => handleTokenClick(e, entry)}
                 onKeyDown={(e) => handleTokenKeyDown(e, entry)}
@@ -952,6 +964,7 @@ export default function Arena({
                     👁
                   </span>
                 )}
+                {entry.vida && <HealthBar health={entry.vida} />}
               </button>
             );
           })}
@@ -1023,6 +1036,17 @@ export default function Arena({
               ? 'Arraste, toque no quadrado de destino ou use as setas e Enter.'
               : 'A mesa precisa estar conectada e em andamento para mover.'}
           </span>
+          {isMaster && selected.tipo === 'MONSTRO' && (
+            <HealthEditor
+              entry={selected}
+              disabled={!canSend || paused}
+              onSetHealth={(current) => onSetHealth(combat.id, selected.id, current)}
+              onShowHealth={(visible) => onShowHealth(combat.id, selected.id, visible)}
+            />
+          )}
+          {selected.tipo === 'JOGADOR' && healthNumbers(selected.vida) && (
+            <span className="arena-health-readout">❤ {healthNumbers(selected.vida)} · da ficha</span>
+          )}
           {isMaster && (
             <div className="arena-size">
               <Select

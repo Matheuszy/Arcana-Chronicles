@@ -38,6 +38,8 @@ public record RetratoDoCombate(
             Combate.Reacao reacaoAberta,
             Combate.Posicao posicao,
             Combate.Tamanho tamanho,
-            Combate.Categoria categoria
+            Combate.Categoria categoria,
+            Combate.Vida vida,
+            boolean vidaVisivel
     ) {}
 }

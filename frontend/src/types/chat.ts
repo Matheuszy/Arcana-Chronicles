@@ -20,6 +20,7 @@ export type ChatMessageType =
   | 'ARENA_TAMANHO'
   | 'ARENA_MARCAR'
   | 'ARENA_MARCADOR'
+  | 'ARENA_VIDA'
   | 'DESAFIO'
   | 'DESAFIOS'
   | 'DESAFIO_FINALIZADO'

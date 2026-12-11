@@ -2,6 +2,7 @@ package com.arcana.backend.character.service;
 
 import com.arcana.backend.character.PersonagemRequestDto;
 import com.arcana.backend.character.PersonagemResponseDto;
+import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.Atributos;
 import com.arcana.backend.character.model.ClassePersonagem;
@@ -43,6 +44,7 @@ import com.arcana.backend.user.repository.UsuarioRepositorie;
 import com.arcana.backend.user.service.RegrasDePapel;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +55,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -72,6 +75,7 @@ public class PersonagemService {
     private final Clock clock;
     private final RegrasDePapel regrasDePapel;
     private final MesaRepository mesaRepository;
+    private final ApplicationEventPublisher eventos;
 
     public PersonagemService(PersonagemRepository personagemRepository,
                              UsuarioRepositorie usuarioRepositorie,
@@ -83,7 +87,8 @@ public class PersonagemService {
                              RolagemDeFichaRepository rolagemDeFichaRepository,
                              Clock clock,
                              RegrasDePapel regrasDePapel,
-                             MesaRepository mesaRepository) {
+                             MesaRepository mesaRepository,
+                             ApplicationEventPublisher eventos) {
         this.personagemRepository = personagemRepository;
         this.usuarioRepositorie = usuarioRepositorie;
         this.objectMapper = objectMapper;
@@ -95,6 +100,7 @@ public class PersonagemService {
         this.clock = clock;
         this.regrasDePapel = regrasDePapel;
         this.mesaRepository = mesaRepository;
+        this.eventos = eventos;
     }
 
     /** Lista todos os personagens de um usuário, opcionalmente filtrados por tipo */
@@ -151,8 +157,12 @@ public class PersonagemService {
         if (dto.kind() != personagem.getKind()) {
             exigirFichaForaDeMesaParaTrocarDeTipo(personagem);
         }
+        Integer vidaAntes = personagem.getHpCurrent();
+        Integer maximaAntes = personagem.getHpMax();
         mapDtoToEntity(dto, personagem);
-        return PersonagemResponseDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        avisarSeVidaMudou(salvo, vidaAntes, maximaAntes);
+        return PersonagemResponseDto.from(salvo);
     }
 
     @Transactional
@@ -224,8 +234,12 @@ public class PersonagemService {
     @Transactional
     public SecaoAtributosDto atualizarSecaoAtributos(Long id, SecaoAtributosRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
+        Integer vidaAntes = personagem.getHpCurrent();
+        Integer maximaAntes = personagem.getHpMax();
         aplicarAtributos(dto, personagem);
-        return SecaoAtributosDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        avisarSeVidaMudou(salvo, vidaAntes, maximaAntes);
+        return SecaoAtributosDto.from(salvo);
     }
 
     @Transactional
@@ -314,6 +328,16 @@ public class PersonagemService {
         personagem.setBackstory(dto.backstory());
         personagem.setPersonalityPrompt(dto.personalityPrompt());
         personagem.setAvatarUrl(dto.avatarUrl());
+    }
+
+    private void avisarSeVidaMudou(Personagem personagem, Integer vidaAntes, Integer maximaAntes) {
+        if (personagem.getHpCurrent() == null || personagem.getHpMax() == null) {
+            return;
+        }
+        if (!Objects.equals(vidaAntes, personagem.getHpCurrent()) || !Objects.equals(maximaAntes, personagem.getHpMax())) {
+            eventos.publishEvent(new VidaDaFichaAlteradaEvent(personagem.getId(), personagem.getHpCurrent(),
+                    personagem.getHpMax()));
+        }
     }
 
     private void aplicarAtributos(SecaoAtributosRequestDto dto, Personagem personagem) {
