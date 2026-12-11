@@ -611,14 +611,12 @@
 
 .room.room--arena {
   --arena-drawer-width: min(26rem, 100vw);
-  --arena-drawer-notes: 15rem;
   grid-template-columns: 300px minmax(0, 1fr);
 }
 .room--arena > .arena { grid-column: 2; grid-row: 1; }
 
 .room--arena .arena-drawer-head,
-.room--arena .room-chat,
-.room--arena .room-notes {
+.room--arena .room-chat {
   position: fixed;
   right: 0;
   width: var(--arena-drawer-width);
@@ -643,20 +641,14 @@
 .room--arena .arena-drawer-head .btn { padding: 0.3em 0.7em; font-size: 0.82rem; }
 .room--arena .room-chat {
   top: 3rem;
-  bottom: var(--arena-drawer-notes);
+  bottom: 0;
   height: auto;
   min-height: 0;
   box-shadow: var(--shadow-modal);
 }
-.room--arena .room-notes {
-  bottom: 0;
-  height: var(--arena-drawer-notes);
-  min-height: 0;
-  grid-column: auto;
-}
+.room--arena .room-notes { display: none; }
 .room--arena:not(.room--chat-open) .arena-drawer-head,
-.room--arena:not(.room--chat-open) .room-chat,
-.room--arena:not(.room--chat-open) .room-notes {
+.room--arena:not(.room--chat-open) .room-chat {
   transform: translateX(105%);
   visibility: hidden;
 }
@@ -668,13 +660,11 @@
 @media (max-width: 860px) {
   .room.room--arena {
     --arena-drawer-width: 100vw;
-    --arena-drawer-notes: 9rem;
     grid-template-columns: 1fr;
   }
   .room--arena > .arena { grid-column: 1; grid-row: auto; order: -1; }
   .room--arena .arena-drawer-head,
-  .room--arena .room-chat,
-  .room--arena .room-notes { left: 0; right: 0; width: auto; }
+  .room--arena .room-chat { left: 0; right: 0; width: auto; }
   .room--arena .arena-drawer-head {
     top: 22dvh;
     border-left: 0;
@@ -683,16 +673,14 @@
   }
   .room--arena .room-chat { top: calc(22dvh + 3rem); }
   .room--arena:not(.room--chat-open) .arena-drawer-head,
-  .room--arena:not(.room--chat-open) .room-chat,
-  .room--arena:not(.room--chat-open) .room-notes {
+  .room--arena:not(.room--chat-open) .room-chat {
     transform: translateY(110vh);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .room--arena .arena-drawer-head,
-  .room--arena .room-chat,
-  .room--arena .room-notes { transition: none; }
+  .room--arena .room-chat { transition: none; }
 }
 
 .arena-launch {
