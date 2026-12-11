@@ -546,17 +546,16 @@ export default function Arena({
     if (clickGuardUntil.current - Date.now() > CLICK_GUARD_MS) guardClick(CLICK_GUARD_MS);
     if (!drag || event.pointerId !== drag.pointerId) return;
     const entry = entries.find((e) => e.id === drag.entryId);
+    guardClick(CLICK_GUARD_MS);
     if (drag.moved) {
-      guardClick(CLICK_GUARD_MS);
       if (entry) requestMove(entry, drag.target);
+    } else if (entry) {
+      toggleSelection(entry);
     }
     setDrag(null);
   };
 
-  const handleTokenClick = (event: MouseEvent<HTMLButtonElement>, entry: CombatEntry) => {
-    if (tool !== 'MOVER' || event.altKey) return;
-    event.stopPropagation();
-    if (clickGuarded()) return;
+  const toggleSelection = (entry: CombatEntry) => {
     if (selectedId === entry.id) {
       clearSelection();
       return;
@@ -566,6 +565,13 @@ export default function Arena({
       setKeyTarget(null);
       setHover(null);
     }
+  };
+
+  const handleTokenClick = (event: MouseEvent<HTMLButtonElement>, entry: CombatEntry) => {
+    if (tool !== 'MOVER' || event.altKey) return;
+    event.stopPropagation();
+    if (clickGuarded()) return;
+    toggleSelection(entry);
   };
 
   const handleBoardClick = (event: MouseEvent<HTMLDivElement>) => {
