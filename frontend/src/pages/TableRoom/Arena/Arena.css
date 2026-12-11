@@ -409,6 +409,62 @@
   from { transform: translate(-8%, -4%); }
   to { transform: translate(8%, 5%); }
 }
+.arena-weather {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.arena-weather-fall {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+.arena-rain { background: rgba(60, 90, 130, 0.18); }
+.arena-rain .arena-weather-fall {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2760%27 height=%2780%27%3E%3Cg stroke=%27%23cfe0f7%27 stroke-opacity=%27.6%27 stroke-width=%271.3%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M10 5l-3 14M34 30l-3 14M52 58l-3 14M22 62l-3 14M46 8l-3 14%27/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 60px 80px;
+  animation-name: arena-rain-fall;
+  animation-duration: 0.45s;
+}
+.arena-rain .arena-weather-fall--far { background-size: 38px 50px; opacity: 0.5; animation-duration: 0.7s; }
+.arena-snow { background: rgba(225, 235, 248, 0.12); }
+.arena-snow .arena-weather-fall {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2780%27 height=%2780%27%3E%3Cg fill=%27%23ffffff%27 fill-opacity=%27.85%27%3E%3Ccircle cx=%2710%27 cy=%2712%27 r=%272%27/%3E%3Ccircle cx=%2745%27 cy=%275%27 r=%271.5%27/%3E%3Ccircle cx=%2766%27 cy=%2738%27 r=%272.4%27/%3E%3Ccircle cx=%2726%27 cy=%2750%27 r=%271.7%27/%3E%3Ccircle cx=%2752%27 cy=%2770%27 r=%272%27/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 80px 80px;
+  animation-name: arena-snow-fall;
+  animation-duration: 7s;
+}
+.arena-snow .arena-weather-fall--far { background-size: 46px 46px; opacity: 0.55; animation-duration: 11s; }
+.arena-embers { background: radial-gradient(ellipse at 50% 100%, rgba(255, 110, 40, 0.18), rgba(255, 110, 40, 0.06)); }
+.arena-embers .arena-weather-fall {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2770%27 height=%2790%27%3E%3Cg fill=%27%23ffb347%27%3E%3Ccircle cx=%2712%27 cy=%2720%27 r=%271.6%27/%3E%3Ccircle cx=%2750%27 cy=%2712%27 r=%271.2%27 fill=%27%23ff7a2f%27/%3E%3Ccircle cx=%2734%27 cy=%2756%27 r=%271.8%27/%3E%3Ccircle cx=%2760%27 cy=%2778%27 r=%271.3%27 fill=%27%23ffd27a%27/%3E%3Ccircle cx=%2720%27 cy=%2784%27 r=%271.1%27 fill=%27%23ff7a2f%27/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 70px 90px;
+  animation-name: arena-embers-rise, arena-embers-flicker;
+  animation-duration: 4.5s, 1.3s;
+  animation-direction: normal, alternate;
+}
+.arena-embers .arena-weather-fall--far { background-size: 44px 56px; opacity: 0.6; animation-duration: 6.5s, 1.7s; }
+@keyframes arena-rain-fall {
+  from { background-position: 0 0; }
+  to { background-position: -12px 80px; }
+}
+@keyframes arena-snow-fall {
+  from { background-position: 0 0; }
+  to { background-position: 24px 80px; }
+}
+@keyframes arena-embers-rise {
+  from { background-position: 0 0; }
+  to { background-position: -14px -90px; }
+}
+@keyframes arena-embers-flicker {
+  from { opacity: 1; }
+  to { opacity: 0.55; }
+}
+
 .arena-token.is-fogged .arena-token-face { filter: blur(1.6px) saturate(0.6); }
 .arena-token.is-shadowed .arena-token-face { opacity: 0.6; box-shadow: 0 0 0 2px rgba(130, 100, 190, 0.85); }
 
@@ -422,6 +478,7 @@
   border-radius: var(--radius-md);
   background: var(--ink-800);
 }
+.arena-effects-label { font-size: 0.78rem; align-self: center; }
 .arena-effects-live { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; }
 .arena-effects-draft { align-items: center; }
 .arena-effects-draft .muted { font-size: 0.82rem; }
@@ -538,6 +595,7 @@
 @media (prefers-reduced-motion: reduce) {
   .arena-token { transition: none; }
   .arena-fog-drift { animation: none; }
+  .arena-weather-fall { animation: none; }
   .arena-token-health-fill { transition: none; }
   .arena-token.is-turn .arena-token-face { animation: none; }
   .arena-ping-ring { animation: none; transform: scale(1.4); }

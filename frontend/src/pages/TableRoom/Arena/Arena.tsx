@@ -18,6 +18,7 @@ import {
   ARENA_BACKGROUND_MAX_SIDE,
   ArenaBackground,
   ArenaConfig,
+  ArenaEffects,
   Combat,
   CombatEntry,
   GridCalibration,
@@ -35,7 +36,7 @@ import { useArenaBackground } from './useArenaBackground';
 import ArenaSettings from './ArenaSettings';
 import { HealthBar, HealthEditor, healthNumbers } from './TokenHealth';
 import ArenaEffectLayers from './ArenaEffectLayers';
-import EffectsPanel, { BrushSize, EffectLayer, EffectMode } from './EffectsPanel';
+import EffectsPanel, { BrushSize, EFFECT_FIELD, EFFECT_LAYERS, EffectLayer, EffectMode } from './EffectsPanel';
 import { Mask, coversArea, decodeMask, encodeMask, paintLine } from './arenaMask';
 import {
   Cell,
@@ -76,13 +77,14 @@ const TOOL_HINT: Record<Tool, string> = {
   MOVER: 'Selecione um token para mover. Alt + clique ou segurar o dedo num quadrado manda um marcador.',
   REGUA: 'Toque na origem e depois no destino para medir. Esc limpa a medida.',
   MARCAR: 'Toque num quadrado para mostrar a todos do combate onde olhar.',
-  EFEITOS: 'Arraste sobre a Arena para pintar ou apagar. Monstros na sombra somem para os jogadores.',
+  EFEITOS: 'Arraste sobre a Arena para pintar ou apagar a camada escolhida. Monstros na sombra somem para os jogadores.',
 };
+
+type LayerMasks = Record<EffectLayer, Mask>;
 
 interface EffectsDraft {
   key: string;
-  sombra: Mask;
-  nevoa: Mask;
+  masks: LayerMasks;
 }
 
 interface PaintingState {
@@ -137,7 +139,7 @@ interface ArenaProps {
   onPing: (combatId: string, x: number, y: number) => void;
   onSetHealth: (combatId: string, entryId: string, current: number) => void;
   onShowHealth: (combatId: string, entryId: string, visible: boolean) => void;
-  onPaint: (combatId: string, effects: { sombra?: string; nevoa?: string }) => void;
+  onPaint: (combatId: string, effects: ArenaEffects) => void;
   onShowMap: (combatId: string) => void;
   renderActions: (combat: Combat) => ReactNode;
 }
@@ -248,19 +250,24 @@ export default function Arena({
   const maskWidth = combat?.arena.largura ?? 0;
   const maskHeight = combat?.arena.altura ?? 0;
   const maskKey = combat ? `${combat.id}:${maskWidth}x${maskHeight}` : '';
-  const serverShadowText = combat?.arena.sombra ?? '';
-  const serverFogText = combat?.arena.nevoa ?? '';
-  const serverShadow = useMemo(
-    () => decodeMask(serverShadowText, maskWidth * maskHeight),
-    [serverShadowText, maskWidth, maskHeight],
-  );
-  const serverFog = useMemo(() => decodeMask(serverFogText, maskWidth * maskHeight), [serverFogText, maskWidth, maskHeight]);
+  const serverText = (layer: EffectLayer) => combat?.arena[EFFECT_FIELD[layer]] ?? '';
+  const serverSignature = EFFECT_LAYERS.map(serverText).join('|');
+  const serverMasks = useMemo(() => {
+    const texts = serverSignature.split('|');
+    const masks = {} as LayerMasks;
+    EFFECT_LAYERS.forEach((layer, index) => {
+      masks[layer] = decodeMask(texts[index], maskWidth * maskHeight);
+    });
+    return masks;
+  }, [serverSignature, maskWidth, maskHeight]);
   const fullMask = useMemo(() => new Uint8Array(maskWidth * maskHeight).fill(1), [maskWidth, maskHeight]);
   const validDraft = effectsDraft?.key === maskKey ? effectsDraft : null;
-  const shadowMask = validDraft?.sombra ?? serverShadow;
-  const fogMask = validDraft?.nevoa ?? serverFog;
-  const draftPending =
-    validDraft !== null && (encodeMask(validDraft.sombra) !== serverShadowText || encodeMask(validDraft.nevoa) !== serverFogText);
+  const layerMasks = validDraft?.masks ?? serverMasks;
+  const shadowMask = layerMasks.SOMBRA;
+  const fogMask = layerMasks.NEVOA;
+  const sameAsServer = (draftMasks: LayerMasks) =>
+    EFFECT_LAYERS.every((layer) => encodeMask(draftMasks[layer]) === serverText(layer));
+  const draftPending = validDraft !== null && !sameAsServer(validDraft.masks);
 
   const updateEffectsDraft = (next: EffectsDraft | null) => {
     effectsDraftRef.current = next;
@@ -270,12 +277,11 @@ export default function Arena({
   useEffect(() => {
     const current = effectsDraftRef.current;
     if (!current || painting.current) return;
-    const echoed = encodeMask(current.sombra) === serverShadowText && encodeMask(current.nevoa) === serverFogText;
-    if (liveEffects || echoed) {
+    if (liveEffects || sameAsServer(current.masks)) {
       effectsDraftRef.current = null;
       setEffectsDraft(null);
     }
-  }, [serverShadowText, serverFogText]);
+  }, [serverSignature]);
 
   useEffect(() => {
     latest.current = { combat, cell };
@@ -494,19 +500,20 @@ export default function Arena({
 
   const currentEffects = (): EffectsDraft => {
     const current = effectsDraftRef.current;
-    return current && current.key === maskKey ? current : { key: maskKey, sombra: serverShadow, nevoa: serverFog };
+    return current && current.key === maskKey ? current : { key: maskKey, masks: serverMasks };
   };
 
   const sendEffects = (effects: EffectsDraft, layers: EffectLayer[]) => {
-    onPaint(combat.id, {
-      sombra: layers.includes('SOMBRA') ? encodeMask(effects.sombra) : undefined,
-      nevoa: layers.includes('NEVOA') ? encodeMask(effects.nevoa) : undefined,
+    const painted: ArenaEffects = {};
+    layers.forEach((layer) => {
+      painted[EFFECT_FIELD[layer]] = encodeMask(effects.masks[layer]);
     });
+    onPaint(combat.id, painted);
   };
 
   const replaceLayer = (mask: Mask) => {
     const base = currentEffects();
-    const next = effectLayer === 'SOMBRA' ? { ...base, sombra: mask } : { ...base, nevoa: mask };
+    const next = { ...base, masks: { ...base.masks, [effectLayer]: mask } };
     updateEffectsDraft(next);
     if (liveEffects) sendEffects(next, [effectLayer]);
   };
@@ -517,9 +524,8 @@ export default function Arena({
     const from = stroke.last ?? to;
     stroke.last = to;
     const base = currentEffects();
-    const layerMask = effectLayer === 'SOMBRA' ? base.sombra : base.nevoa;
-    const painted = paintLine(layerMask, arena.largura, arena.altura, from, to, brush, effectMode === 'PINTAR' ? 1 : 0);
-    updateEffectsDraft(effectLayer === 'SOMBRA' ? { ...base, sombra: painted } : { ...base, nevoa: painted });
+    const painted = paintLine(base.masks[effectLayer], arena.largura, arena.altura, from, to, brush, effectMode === 'PINTAR' ? 1 : 0);
+    updateEffectsDraft({ ...base, masks: { ...base.masks, [effectLayer]: painted } });
   };
 
   const finishPainting = () => {
@@ -941,7 +947,7 @@ export default function Arena({
               disabled={draft !== null}
               onClick={() => chooseTool('EFEITOS')}
             >
-              🌑 Sombra e névoa
+              🎨 Efeitos do mapa
             </button>
           )}
         </div>
@@ -979,7 +985,7 @@ export default function Arena({
           onClearAll={() => replaceLayer(new Uint8Array(arena.largura * arena.altura))}
           onApply={() => {
             const current = effectsDraftRef.current;
-            if (current && current.key === maskKey) sendEffects(current, ['SOMBRA', 'NEVOA']);
+            if (current && current.key === maskKey) sendEffects(current, EFFECT_LAYERS);
           }}
           onDiscard={() => updateEffectsDraft(null)}
         />
@@ -989,7 +995,7 @@ export default function Arena({
         <div className="arena-banner arena-banner--preparing" role="status">
           <span>
             Mapa em preparo: os jogadores ainda não veem a imagem nem as áreas pintadas. Ajuste a grade, pinte a
-            sombra e a névoa onde quiser e depois mostre o mapa.
+            sombra, a névoa e os climas onde quiser e depois mostre o mapa.
           </span>
           <button
             type="button"
@@ -1067,8 +1073,7 @@ export default function Arena({
         >
           {draft === null && (
             <ArenaEffectLayers
-              shadow={arena.mapaEmPreparo && !isMaster ? fullMask : shadowMask}
-              fog={fogMask}
+              masks={arena.mapaEmPreparo && !isMaster ? { ...layerMasks, SOMBRA: fullMask } : layerMasks}
               width={arena.largura}
               height={arena.altura}
               isMaster={isMaster}

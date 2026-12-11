@@ -84,12 +84,18 @@ export interface ArenaState extends ArenaConfig {
   fundo: ArenaBackground | null;
   sombra?: string;
   nevoa?: string;
+  chuva?: string;
+  neve?: string;
+  brasas?: string;
   mapaEmPreparo?: boolean;
 }
 
 export interface ArenaEffects {
   sombra?: string;
   nevoa?: string;
+  chuva?: string;
+  neve?: string;
+  brasas?: string;
 }
 
 export interface GridCalibration {
@@ -222,6 +228,9 @@ export interface CombatCommand {
   vidaVisivel?: boolean;
   sombra?: string;
   nevoa?: string;
+  chuva?: string;
+  neve?: string;
+  brasas?: string;
 }
 
 export const MAX_MONSTERS_PER_GROUP = 20;

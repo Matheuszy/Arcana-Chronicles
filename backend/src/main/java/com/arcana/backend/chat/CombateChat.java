@@ -120,8 +120,8 @@ public class CombateChat {
                     comando.entradaId(), comando.tamanho());
             case ARENA_VIDA -> combateService.ajustarVida(mesa, acesso, comando.combateId(), comando.entradaId(),
                     comando.vidaAtual(), comando.vidaVisivel());
-            case ARENA_EFEITOS -> combateService.aplicarEfeitos(mesa, acesso, comando.combateId(), comando.sombra(),
-                    comando.nevoa());
+            case ARENA_EFEITOS -> combateService.aplicarEfeitos(mesa, acesso, comando.combateId(),
+                    comando.efeitosPintados());
             case ARENA_MOSTRAR_MAPA -> combateService.mostrarMapa(mesa, acesso, comando.combateId());
             case ARENA_MARCAR -> marcacao = combateService.marcar(mesa, acesso, comando.combateId(), comando.x(),
                     comando.y());

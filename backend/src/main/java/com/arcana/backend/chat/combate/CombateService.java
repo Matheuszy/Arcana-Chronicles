@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.BitSet;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -269,16 +270,16 @@ public class CombateService {
         });
     }
 
-    public CombateDto aplicarEfeitos(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, String sombra,
-                                     String nevoa) {
+    public CombateDto aplicarEfeitos(MesaAtiva mesa, AcessoMesaDto mestre, String combateId,
+                                     Map<Combate.Camada, String> pintados) {
         exigirMestre(mestre);
         exigirMesaEmAndamento(mesa);
-        if (sombra == null && nevoa == null) {
-            throw new IllegalArgumentException("Pinte a sombra ou a névoa antes de aplicar.");
+        if (pintados == null || pintados.isEmpty()) {
+            throw new IllegalArgumentException("Pinte uma área antes de aplicar.");
         }
-        BitSet novaSombra = celulasPintadas(sombra);
-        BitSet novaNevoa = celulasPintadas(nevoa);
-        return mesa.combate().alterar(combateId, combate -> combate.aplicarEfeitos(novaSombra, novaNevoa));
+        Map<Combate.Camada, BitSet> novos = new EnumMap<>(Combate.Camada.class);
+        pintados.forEach((camada, codificadas) -> novos.put(camada, celulasPintadas(codificadas)));
+        return mesa.combate().alterar(combateId, combate -> combate.aplicarEfeitos(novos));
     }
 
     public CombateDto mostrarMapa(MesaAtiva mesa, AcessoMesaDto mestre, String combateId) {

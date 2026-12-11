@@ -638,7 +638,7 @@ class ChatIT extends IntegracaoTest {
         getComo(mestre.token(), url).andExpect(status().isOk()).andExpect(content().bytes(mapa));
 
         chatDoMestre.enviar(Map.of("type", "ARENA_EFEITOS", "comandoCombate",
-                Map.of("combateId", combateId, "sombra", "AQ==")));
+                Map.of("combateId", combateId, "sombra", "AQ==", "chuva", "Ag==")));
         aguardarCombates(chatDoMestre, combates -> "AQ==".equals(combates.path("completos").path(0).path("arena")
                 .path("sombra").asText()));
         assertNotNull(jdbcTemplate.queryForObject("SELECT sombra_celulas FROM mesa_combates WHERE id = ?",
@@ -650,6 +650,9 @@ class ChatIT extends IntegracaoTest {
                 .path("arena").path("mapaEmPreparo").asBoolean(true)).get("completos").get(0).get("arena");
         assertEquals(800, mostrado.get("fundo").get("larguraPx").asInt());
         assertEquals("AQ==", mostrado.get("sombra").asText());
+        assertEquals("Ag==", mostrado.get("chuva").asText());
+        assertNotNull(jdbcTemplate.queryForObject("SELECT chuva_celulas FROM mesa_combates WHERE id = ?",
+                byte[].class, combateId));
         getComo(jogador.conta().token(), url).andExpect(status().isOk()).andExpect(content().bytes(mapa));
         assertFalse(jdbcTemplate.queryForObject("SELECT fundo_em_preparo FROM mesa_combates WHERE id = ?",
                 Boolean.class, combateId));

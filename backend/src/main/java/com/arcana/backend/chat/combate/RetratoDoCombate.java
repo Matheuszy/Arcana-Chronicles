@@ -3,6 +3,7 @@ package com.arcana.backend.chat.combate;
 import java.time.Instant;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Map;
 
 public record RetratoDoCombate(
         String id,
@@ -17,8 +18,7 @@ public record RetratoDoCombate(
         int alturaDaArena,
         double metrosPorQuadrado,
         Combate.Fundo fundo,
-        BitSet sombra,
-        BitSet nevoa,
+        Map<Combate.Camada, BitSet> efeitos,
         List<Entrada> entradas
 ) {
 

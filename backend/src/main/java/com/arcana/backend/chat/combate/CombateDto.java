@@ -21,10 +21,21 @@ public record CombateDto(
 ) {
 
     public record ArenaDto(int largura, int altura, double metrosPorQuadrado, Combate.Fundo fundo, String sombra,
-                           String nevoa, boolean mapaEmPreparo) {
+                           String nevoa, String chuva, String neve, String brasas, boolean mapaEmPreparo) {
+
+        static ArenaDto de(Combate combate) {
+            Map<Combate.Camada, BitSet> efeitos = combate.getEfeitos();
+            return new ArenaDto(combate.getLarguraDaArena(), combate.getAlturaDaArena(), combate.getMetrosPorQuadrado(),
+                    combate.getFundo(), celulas(efeitos.get(Combate.Camada.SOMBRA)),
+                    celulas(efeitos.get(Combate.Camada.NEVOA)), celulas(efeitos.get(Combate.Camada.CHUVA)),
+                    celulas(efeitos.get(Combate.Camada.NEVE)), celulas(efeitos.get(Combate.Camada.BRASAS)),
+                    combate.mapaEmPreparo());
+        }
 
         ArenaDto vistaPelosJogadores() {
-            return mapaEmPreparo ? new ArenaDto(largura, altura, metrosPorQuadrado, null, "", "", true) : this;
+            return mapaEmPreparo
+                    ? new ArenaDto(largura, altura, metrosPorQuadrado, null, "", "", "", "", "", true)
+                    : this;
         }
 
         static String celulas(BitSet celulas) {
@@ -117,9 +128,7 @@ public record CombateDto(
                 combate.idDoTurno(),
                 combate.controladorDoTurno(),
                 combate.turnoOculto(),
-                new ArenaDto(combate.getLarguraDaArena(), combate.getAlturaDaArena(), combate.getMetrosPorQuadrado(),
-                        combate.getFundo(), ArenaDto.celulas(combate.getSombra()), ArenaDto.celulas(combate.getNevoa()),
-                        combate.mapaEmPreparo()),
+                ArenaDto.de(combate),
                 combate.entradasEmOrdem().stream().map(entrada -> EntradaDto.de(combate, entrada)).toList());
     }
 

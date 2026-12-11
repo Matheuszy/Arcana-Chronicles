@@ -1437,4 +1437,20 @@ class CombateChatTest {
         enviar(sessaoMestre, "{\"type\":\"ARENA_MOSTRAR_MAPA\"}");
         assertEquals("O mapa já está à mostra para os jogadores.", ultimoAviso(sessaoMestre));
     }
+
+    @Test
+    void deveMostrarOsClimasPintadosPeloMestreATodosDoCombate() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        pintar(sessaoMestre, "{\"chuva\":\"" + sombraEm(3) + "\",\"brasas\":\"" + sombraEm(4) + "\"}");
+
+        JsonNode arena = ultimoCombate(sessaoAria).get("arena");
+        assertEquals(sombraEm(3), arena.get("chuva").asText());
+        assertEquals(sombraEm(4), arena.get("brasas").asText());
+        assertEquals("", arena.get("neve").asText());
+
+        pintar(sessaoBrom, "{\"neve\":\"" + sombraEm(5) + "\"}");
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoBrom));
+        assertEquals("", ultimoCombate(sessaoMestre).get("arena").get("neve").asText());
+    }
 }
