@@ -53,7 +53,9 @@ public class CombateChat {
             ChatMessage.Type.ARENA_CONFIGURAR,
             ChatMessage.Type.ARENA_TAMANHO,
             ChatMessage.Type.ARENA_MARCAR,
-            ChatMessage.Type.ARENA_VIDA);
+            ChatMessage.Type.ARENA_VIDA,
+            ChatMessage.Type.ARENA_EFEITOS,
+            ChatMessage.Type.ARENA_MOSTRAR_MAPA);
 
     private static final Logger log = LoggerFactory.getLogger(CombateChat.class);
 
@@ -118,6 +120,9 @@ public class CombateChat {
                     comando.entradaId(), comando.tamanho());
             case ARENA_VIDA -> combateService.ajustarVida(mesa, acesso, comando.combateId(), comando.entradaId(),
                     comando.vidaAtual(), comando.vidaVisivel());
+            case ARENA_EFEITOS -> combateService.aplicarEfeitos(mesa, acesso, comando.combateId(), comando.sombra(),
+                    comando.nevoa());
+            case ARENA_MOSTRAR_MAPA -> combateService.mostrarMapa(mesa, acesso, comando.combateId());
             case ARENA_MARCAR -> marcacao = combateService.marcar(mesa, acesso, comando.combateId(), comando.x(),
                     comando.y());
             default -> throw new IllegalArgumentException("Comando de combate desconhecido.");

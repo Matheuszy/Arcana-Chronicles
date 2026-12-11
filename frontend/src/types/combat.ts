@@ -77,10 +77,19 @@ export interface ArenaBackground {
   deslocamentoXPx: number;
   deslocamentoYPx: number;
   linhasVisiveis: boolean;
+  emPreparo?: boolean;
 }
 
 export interface ArenaState extends ArenaConfig {
   fundo: ArenaBackground | null;
+  sombra?: string;
+  nevoa?: string;
+  mapaEmPreparo?: boolean;
+}
+
+export interface ArenaEffects {
+  sombra?: string;
+  nevoa?: string;
 }
 
 export interface GridCalibration {
@@ -140,6 +149,7 @@ export interface CombatEntry {
   categoria: TokenCategory;
   vida?: TokenHealth | null;
   vidaVisivel?: boolean;
+  naSombra?: boolean;
   fotoAtualizadaEm?: string | null;
 }
 
@@ -210,6 +220,8 @@ export interface CombatCommand {
   linhasVisiveis?: boolean;
   vidaAtual?: number;
   vidaVisivel?: boolean;
+  sombra?: string;
+  nevoa?: string;
 }
 
 export const MAX_MONSTERS_PER_GROUP = 20;

@@ -1369,4 +1369,72 @@ class CombateChatTest {
         assertEquals(20, participante(ultimoCombate(sessaoBrom), "20").get("vida").get("percentual").asInt());
         assertTrue(recebidas(sessaoCael, "COMBATE").isEmpty());
     }
+
+    private static String sombraEm(int... indices) {
+        java.util.BitSet celulas = new java.util.BitSet();
+        for (int indice : indices) {
+            celulas.set(indice);
+        }
+        return java.util.Base64.getEncoder().encodeToString(celulas.toByteArray());
+    }
+
+    private void pintar(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_EFEITOS\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveEsconderDosJogadoresOMonstroNaSombraEOTurnoDele() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        adicionarAoCombate("{\"monstros\":[{\"personagemId\":500,\"quantidade\":1}]}");
+        mover(sessaoMestre, "{\"entradaId\":\"monstro-1\",\"x\":10,\"y\":5}");
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        pintar(sessaoMestre, "{\"sombra\":\"" + sombraEm(5 * 20 + 10) + "\"}");
+
+        JsonNode doMestre = ultimoCombate(sessaoMestre);
+        assertTrue(participante(doMestre, "monstro-1").get("naSombra").asBoolean());
+        assertEquals(sombraEm(5 * 20 + 10), doMestre.get("arena").get("sombra").asText());
+        JsonNode daAria = ultimoCombate(sessaoAria);
+        assertEquals(sombraEm(5 * 20 + 10), daAria.get("arena").get("sombra").asText());
+        for (JsonNode participante : daAria.get("participantes")) {
+            assertNotEquals("monstro-1", participante.get("id").asText());
+        }
+        for (String payload : payloads(sessaoAria)) {
+            assertFalse(payload.contains("Goblin"), payload);
+        }
+
+        pintar(sessaoMestre, "{\"sombra\":\"\"}");
+
+        assertEquals("Goblin", participante(ultimoCombate(sessaoAria), "monstro-1").get("nomePersonagem").asText());
+    }
+
+    @Test
+    void deveDeixarSoOMestrePintarSombraENevoa() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        pintar(sessaoAria, "{\"sombra\":\"" + sombraEm(0) + "\"}");
+
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+        assertEquals("", ultimoCombate(sessaoMestre).get("arena").get("sombra").asText());
+    }
+
+    @Test
+    void deveRecusarAreaPintadaQueNaoDaParaLer() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        pintar(sessaoMestre, "{\"nevoa\":\"***\"}");
+
+        assertEquals("Não foi possível ler as áreas pintadas.", ultimoAviso(sessaoMestre));
+    }
+
+    @Test
+    void deveDeixarSoOMestreMostrarOMapaEmPreparo() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        enviar(sessaoAria, "{\"type\":\"ARENA_MOSTRAR_MAPA\"}");
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+
+        enviar(sessaoMestre, "{\"type\":\"ARENA_MOSTRAR_MAPA\"}");
+        assertEquals("O mapa já está à mostra para os jogadores.", ultimoAviso(sessaoMestre));
+    }
 }

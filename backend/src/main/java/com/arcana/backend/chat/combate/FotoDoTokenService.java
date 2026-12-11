@@ -20,14 +20,15 @@ public class FotoDoTokenService {
 
     public Optional<FotoDoPersonagemDto> buscar(Long mesaId, String combateId, String entradaId, Long usuarioId) {
         CombatesVisiveis.CombateVisivel visivel = combatesVisiveis.exigirVisivel(mesaId, combateId, usuarioId);
-        RetratoDoCombate.Entrada entrada = visivel.combate().entradas().stream()
-                .filter(candidata -> candidata.id().equals(entradaId))
-                .filter(candidata -> visivel.mestre() || !candidata.oculto())
+        Combate combate = Combate.restaurar(visivel.combate());
+        Combate.Entrada entrada = combate.entradasEmOrdem().stream()
+                .filter(candidata -> candidata.getId().equals(entradaId))
+                .filter(candidata -> visivel.mestre() || !combate.escondidaDosJogadores(candidata))
                 .findFirst()
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Token não encontrado."));
-        if (entrada.personagemId() == null) {
+        if (entrada.getPersonagemId() == null) {
             return Optional.empty();
         }
-        return fotoDoPersonagemService.buscarDePersonagem(entrada.personagemId());
+        return fotoDoPersonagemService.buscarDePersonagem(entrada.getPersonagemId());
     }
 }

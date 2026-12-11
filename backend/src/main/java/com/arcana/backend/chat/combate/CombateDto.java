@@ -1,6 +1,8 @@
 package com.arcana.backend.chat.combate;
 
 import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -18,7 +20,17 @@ public record CombateDto(
         List<EntradaDto> participantes
 ) {
 
-    public record ArenaDto(int largura, int altura, double metrosPorQuadrado, Combate.Fundo fundo) {}
+    public record ArenaDto(int largura, int altura, double metrosPorQuadrado, Combate.Fundo fundo, String sombra,
+                           String nevoa, boolean mapaEmPreparo) {
+
+        ArenaDto vistaPelosJogadores() {
+            return mapaEmPreparo ? new ArenaDto(largura, altura, metrosPorQuadrado, null, "", "", true) : this;
+        }
+
+        static String celulas(BitSet celulas) {
+            return Base64.getEncoder().encodeToString(celulas.toByteArray());
+        }
+    }
 
     public record VidaDto(Integer atual, Integer maxima, int percentual) {
 
@@ -52,6 +64,7 @@ public record CombateDto(
             Combate.Categoria categoria,
             VidaDto vida,
             boolean vidaVisivel,
+            boolean naSombra,
             LocalDateTime fotoAtualizadaEm
     ) {
 
@@ -59,13 +72,13 @@ public record CombateDto(
             LocalDateTime foto = personagemId == null ? null : fotos.get(personagemId);
             return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
                     aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
-                    iniciativa, x, y, tamanho, categoria, vida, vidaVisivel, foto);
+                    iniciativa, x, y, tamanho, categoria, vida, vidaVisivel, naSombra, foto);
         }
 
         EntradaDto comVida(VidaDto vidaVista) {
             return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
                     aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
-                    iniciativa, x, y, tamanho, categoria, vidaVista, vidaVisivel, fotoAtualizadaEm);
+                    iniciativa, x, y, tamanho, categoria, vidaVista, vidaVisivel, naSombra, fotoAtualizadaEm);
         }
 
         EntradaDto vistaPor(Long jogadorId) {
@@ -78,7 +91,11 @@ public record CombateDto(
             return comVida(vidaVisivel ? vida.semNumeros() : null);
         }
 
-        static EntradaDto de(Combate.Entrada entrada) {
+        boolean escondidaDosJogadores(boolean mapaEmPreparo) {
+            return oculto || (tipo == Combate.TipoEntrada.MONSTRO && (naSombra || mapaEmPreparo));
+        }
+
+        static EntradaDto de(Combate combate, Combate.Entrada entrada) {
             return new EntradaDto(entrada.getId(), entrada.getTipo(), entrada.getControladorId(),
                     entrada.getPersonagemId(), entrada.getGrupo(), entrada.getNomeJogador(),
                     entrada.getNomePersonagem(), entrada.aguardandoRolagem(), entrada.isRerolagemLiberada(),
@@ -87,7 +104,7 @@ public record CombateDto(
                     entrada.getPosicao() == null ? null : entrada.getPosicao().x(),
                     entrada.getPosicao() == null ? null : entrada.getPosicao().y(),
                     entrada.getTamanho(), entrada.getCategoria(), VidaDto.completa(entrada.getVida()),
-                    entrada.isVidaVisivel(), null);
+                    entrada.isVidaVisivel(), combate.cobertaPelaSombra(entrada), null);
         }
     }
 
@@ -101,8 +118,9 @@ public record CombateDto(
                 combate.controladorDoTurno(),
                 combate.turnoOculto(),
                 new ArenaDto(combate.getLarguraDaArena(), combate.getAlturaDaArena(), combate.getMetrosPorQuadrado(),
-                        combate.getFundo()),
-                combate.entradasEmOrdem().stream().map(EntradaDto::de).toList());
+                        combate.getFundo(), ArenaDto.celulas(combate.getSombra()), ArenaDto.celulas(combate.getNevoa()),
+                        combate.mapaEmPreparo()),
+                combate.entradasEmOrdem().stream().map(entrada -> EntradaDto.de(combate, entrada)).toList());
     }
 
     public static CombateDto paraJogador(Combate combate, Long jogadorId) {
@@ -118,9 +136,9 @@ public record CombateDto(
                 completo.turnoOculto() ? null : completo.turnoDe(),
                 completo.controladorDoTurno(),
                 completo.turnoOculto(),
-                completo.arena(),
+                completo.arena().vistaPelosJogadores(),
                 completo.participantes().stream()
-                        .filter(entrada -> !entrada.oculto())
+                        .filter(entrada -> !entrada.escondidaDosJogadores(completo.arena().mapaEmPreparo()))
                         .map(entrada -> entrada.vistaPor(jogadorId))
                         .toList());
     }

@@ -19,7 +19,7 @@ interface ArenaSettingsProps {
   onDraftChange: (draft: GridCalibration) => void;
   onApplySize: (config: ArenaConfig) => void;
   onApplyCalibration: (calibration: GridCalibration) => void;
-  onUpload: (file: File) => void;
+  onUpload: (file: File, prepare: boolean) => void;
   onRemoveBackground: () => void;
   onCancel: () => void;
 }
@@ -271,11 +271,12 @@ export default function ArenaSettings({
   onCancel,
 }: ArenaSettingsProps) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [prepareNewMap, setPrepareNewMap] = useState(true);
 
   const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (file) onUpload(file);
+    if (file) onUpload(file, prepareNewMap);
   };
 
   return (
@@ -300,6 +301,15 @@ export default function ArenaSettings({
             Remover imagem
           </button>
         )}
+        <label className="arena-settings-check">
+          <input
+            type="checkbox"
+            checked={prepareNewMap}
+            disabled={disabled || uploading}
+            onChange={(e) => setPrepareNewMap(e.target.checked)}
+          />
+          Preparar o mapa antes de mostrar aos jogadores
+        </label>
         <span className="muted arena-settings-note">
           A imagem é reduzida para até {ARENA_BACKGROUND_MAX_SIDE} px antes do envio.
         </span>

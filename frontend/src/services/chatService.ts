@@ -2,7 +2,7 @@ import { WS_BASE_URL } from './apiConfig';
 import { ChatMessage, ChatMessageType, OutgoingChatMessage, RollMode, RollRequest } from '../types/chat';
 import { RoomCommand } from '../types/room';
 import { ChallengeChoice, ChallengeCommand, ChallengeMessageTarget, HelpKind } from '../types/challenge';
-import { ArenaConfig, CombatCommand, GridCalibration, MonsterGroup, ReactionKind, TokenSize } from '../types/combat';
+import { ArenaConfig, ArenaEffects, CombatCommand, GridCalibration, MonsterGroup, ReactionKind, TokenSize } from '../types/combat';
 import { UserChannelMessage } from '../types/userChannel';
 
 const AUTH_PROTOCOL = 'arcana.jwt';
@@ -268,6 +268,14 @@ class ChatService {
 
   showTokenHealth(combatId: string, entryId: string, visible: boolean): void {
     this.sendCombatCommand('ARENA_VIDA', { combateId: combatId, entradaId: entryId, vidaVisivel: visible });
+  }
+
+  paintArena(combatId: string, effects: ArenaEffects): void {
+    this.sendCombatCommand('ARENA_EFEITOS', { combateId: combatId, ...effects });
+  }
+
+  showArenaMap(combatId: string): void {
+    this.sendCombatCommand('ARENA_MOSTRAR_MAPA', { combateId: combatId });
   }
 
   pingArena(combatId: string, x: number, y: number): void {

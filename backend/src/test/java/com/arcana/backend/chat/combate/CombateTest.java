@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Set;
 
@@ -737,5 +738,128 @@ class CombateTest {
 
         assertEquals(new Combate.Vida(4, 7), restaurado.entrada("monstro-1").getVida());
         assertTrue(restaurado.entrada("monstro-1").isVidaVisivel());
+    }
+
+    private BitSet celulas(int... coordenadas) {
+        BitSet celulas = new BitSet();
+        for (int i = 0; i < coordenadas.length; i += 2) {
+            celulas.set(coordenadas[i + 1] * combate.getLarguraDaArena() + coordenadas[i]);
+        }
+        return celulas;
+    }
+
+    private Combate.Entrada goblinEm(int x, int y) {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 0);
+        Combate.Entrada goblin = combate.entrada("monstro-1");
+        combate.moverToken(goblin.getId(), x, y, MESTRE, true);
+        return goblin;
+    }
+
+    @Test
+    void deveEsconderDosJogadoresOMonstroCobertoPelaSombraMasNaoOsJogadores() {
+        Combate.Entrada goblin = goblinEm(10, 5);
+        mestreMove("20", 11, 5);
+
+        combate.aplicarEfeitos(celulas(10, 5, 11, 5), null);
+
+        assertTrue(combate.escondidaDosJogadores(goblin));
+        assertTrue(combate.cobertaPelaSombra(combate.entrada("20")));
+        assertFalse(combate.escondidaDosJogadores(combate.entrada("20")));
+    }
+
+    @Test
+    void deveMostrarOMonstroGrandeQueAindaTemUmaParteForaDaSombra() {
+        Combate.Entrada goblin = goblinEm(10, 5);
+        combate.mudarTamanho(goblin.getId(), Combate.Tamanho.GRANDE);
+
+        combate.aplicarEfeitos(celulas(10, 5, 11, 5, 10, 6), null);
+        assertFalse(combate.escondidaDosJogadores(goblin));
+
+        combate.aplicarEfeitos(celulas(10, 5, 11, 5, 10, 6, 11, 6), null);
+        assertTrue(combate.escondidaDosJogadores(goblin));
+    }
+
+    @Test
+    void deveDeixarOJogadorAndarSobreOMonstroEscondidoNaSombraEAfastarOMonstroAoRevelar() {
+        Combate.Entrada goblin = goblinEm(10, 5);
+        combate.aplicarEfeitos(celulas(10, 5), null);
+        todosRolam(18, 10, 5);
+        combate.registrarIniciativa(goblin.getId(), total(1));
+
+        combate.moverToken("20", 10, 5, 20L, false);
+        assertEquals(new Combate.Posicao(10, 5), posicao("20"));
+
+        combate.aplicarEfeitos(new BitSet(), null);
+
+        assertEquals(new Combate.Posicao(10, 5), posicao("20"));
+        assertNotEquals(new Combate.Posicao(10, 5), goblin.getPosicao());
+        assertFalse(combate.escondidaDosJogadores(goblin));
+    }
+
+    @Test
+    void deveRecusarAreaPintadaForaDaArena() {
+        BitSet fora = new BitSet();
+        fora.set(20 * 15);
+
+        assertThrows(IllegalArgumentException.class, () -> combate.aplicarEfeitos(fora, null));
+    }
+
+    @Test
+    void deveManterANevoaQuandoSoASombraMuda() {
+        combate.aplicarEfeitos(celulas(1, 1), celulas(2, 2));
+
+        combate.aplicarEfeitos(celulas(3, 3), null);
+
+        assertEquals(celulas(3, 3), combate.getSombra());
+        assertEquals(celulas(2, 2), combate.getNevoa());
+    }
+
+    @Test
+    void deveManterAsAreasPintadasNoMesmoQuadradoAoMudarOTamanhoDaArena() {
+        combate.aplicarEfeitos(celulas(4, 2, 19, 14), celulas(0, 0));
+
+        combate.configurarArena(10, 10, 1.5);
+
+        assertEquals(10, combate.getLarguraDaArena());
+        assertEquals(celulas(4, 2), combate.getSombra());
+        assertEquals(celulas(0, 0), combate.getNevoa());
+    }
+
+    @Test
+    void deveManterASombraNoMesmoPontoDoMapaAoCalibrarAGrade() {
+        comFundo();
+        combate.aplicarEfeitos(celulas(4, 6), null);
+
+        combate.calibrarGrade(50, 0, 0, true, 1.5);
+
+        assertEquals(celulas(8, 12, 9, 12, 8, 13, 9, 13), combate.getSombra());
+    }
+
+    @Test
+    void deveEsconderOsMonstrosEnquantoOMapaEstaEmPreparoAteOMestreMostrar() {
+        Combate.Entrada goblin = goblinEm(10, 5);
+
+        combate.definirFundo(2000, 1500, FUNDO_ENVIADO, true);
+        combate.calibrarGrade(50, 0, 0, true, 1.5);
+
+        assertTrue(combate.mapaEmPreparo());
+        assertTrue(combate.escondidaDosJogadores(goblin));
+        assertFalse(combate.escondidaDosJogadores(combate.entrada("20")));
+
+        combate.mostrarMapa();
+
+        assertFalse(combate.mapaEmPreparo());
+        assertFalse(combate.escondidaDosJogadores(goblin));
+        assertThrows(IllegalStateException.class, () -> combate.mostrarMapa());
+    }
+
+    @Test
+    void deveGuardarASombraEANevoaNoRetratoDoCombate() {
+        combate.aplicarEfeitos(celulas(1, 1), celulas(2, 2));
+
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        assertEquals(celulas(1, 1), restaurado.getSombra());
+        assertEquals(celulas(2, 2), restaurado.getNevoa());
     }
 }

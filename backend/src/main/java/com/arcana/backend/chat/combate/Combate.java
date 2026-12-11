@@ -2,6 +2,7 @@ package com.arcana.backend.chat.combate;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 public class Combate {
@@ -73,8 +75,15 @@ public class Combate {
             int quadradoPx,
             int deslocamentoXPx,
             int deslocamentoYPx,
-            boolean linhasVisiveis
+            boolean linhasVisiveis,
+            boolean emPreparo
     ) {
+
+        public Fundo(int larguraPx, int alturaPx, Instant atualizadoEm, int quadradoPx, int deslocamentoXPx,
+                     int deslocamentoYPx, boolean linhasVisiveis) {
+            this(larguraPx, alturaPx, atualizadoEm, quadradoPx, deslocamentoXPx, deslocamentoYPx, linhasVisiveis,
+                    false);
+        }
 
         int colunas() {
             return ladoDaGrade(larguraPx, deslocamentoXPx, quadradoPx);
@@ -278,6 +287,8 @@ public class Combate {
     private int alturaDaArena = ALTURA_PADRAO_DA_ARENA;
     private double metrosPorQuadrado = METROS_PADRAO_POR_QUADRADO;
     private Fundo fundo;
+    private BitSet sombra = new BitSet();
+    private BitSet nevoa = new BitSet();
 
     public Combate(String id, String nome, Long mestreId, Instant criadoEm) {
         this.id = id;
@@ -300,6 +311,8 @@ public class Combate {
         combate.alturaDaArena = retrato.alturaDaArena();
         combate.metrosPorQuadrado = retrato.metrosPorQuadrado();
         combate.fundo = retrato.fundo();
+        combate.sombra = retrato.sombra() == null ? new BitSet() : (BitSet) retrato.sombra().clone();
+        combate.nevoa = retrato.nevoa() == null ? new BitSet() : (BitSet) retrato.nevoa().clone();
         List<RetratoDoCombate.Entrada> naOrdem = new ArrayList<>();
         for (RetratoDoCombate.Entrada salva : retrato.entradas()) {
             Entrada entrada = new Entrada(salva.id(), salva.tipo(), salva.controladorId(), salva.personagemId(),
@@ -344,7 +357,7 @@ public class Combate {
                         entrada.vida, entrada.vidaVisivel))
                 .toList();
         return new RetratoDoCombate(id, nome, mestreId, criadoEm, fase, rodada, indiceDoTurno, monstrosAdicionados,
-                larguraDaArena, alturaDaArena, metrosPorQuadrado, fundo, salvas);
+                larguraDaArena, alturaDaArena, metrosPorQuadrado, fundo, getSombra(), getNevoa(), salvas);
     }
 
     private Integer posicaoNaOrdem(String entradaId) {
@@ -392,6 +405,38 @@ public class Combate {
         return fundo;
     }
 
+    public BitSet getSombra() {
+        return (BitSet) sombra.clone();
+    }
+
+    public BitSet getNevoa() {
+        return (BitSet) nevoa.clone();
+    }
+
+    public boolean escondidaDosJogadores(Entrada entrada) {
+        return entrada.oculto
+                || (entrada.tipo == TipoEntrada.MONSTRO && (mapaEmPreparo() || cobertaPelaSombra(entrada)));
+    }
+
+    public boolean mapaEmPreparo() {
+        return fundo != null && fundo.emPreparo();
+    }
+
+    public boolean cobertaPelaSombra(Entrada entrada) {
+        if (entrada.posicao == null || sombra.isEmpty()) {
+            return false;
+        }
+        int lado = entrada.lado();
+        for (int y = entrada.posicao.y(); y < entrada.posicao.y() + lado; y++) {
+            for (int x = entrada.posicao.x(); x < entrada.posicao.x() + lado; x++) {
+                if (x >= larguraDaArena || y >= alturaDaArena || !sombra.get(y * larguraDaArena + x)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     public boolean emAndamento() {
         return fase == Fase.EM_ANDAMENTO;
     }
@@ -409,7 +454,7 @@ public class Combate {
     }
 
     public boolean turnoOculto() {
-        return emAndamento() && entradas.get(ordem.get(indiceDoTurno)).oculto;
+        return emAndamento() && escondidaDosJogadores(entradas.get(ordem.get(indiceDoTurno)));
     }
 
     public List<Entrada> entradasEmOrdem() {
@@ -656,17 +701,73 @@ public class Combate {
             entradas.values().forEach(entrada -> entrada.posicao = posicoesAnteriores.get(entrada.id));
             throw new IllegalStateException("A Arena ficaria pequena demais para todos os tokens.");
         }
+        remapearEfeitos(larguraAnterior, alturaAnterior, Posicao::new);
         metrosPorQuadrado = metros;
     }
 
+    void aplicarEfeitos(BitSet novaSombra, BitSet novaNevoa) {
+        int celulas = larguraDaArena * alturaDaArena;
+        if ((novaSombra != null && novaSombra.length() > celulas) || (novaNevoa != null && novaNevoa.length() > celulas)) {
+            throw new IllegalArgumentException("As áreas pintadas precisam ficar dentro da Arena.");
+        }
+        List<Entrada> escondidasAntes = entradas.values().stream().filter(this::escondidaDosJogadores).toList();
+        if (novaSombra != null) {
+            sombra = (BitSet) novaSombra.clone();
+        }
+        if (novaNevoa != null) {
+            nevoa = (BitSet) novaNevoa.clone();
+        }
+        escondidasAntes.stream()
+                .filter(entrada -> !escondidaDosJogadores(entrada))
+                .filter(entrada -> !cabe(entrada, entrada.posicao.x(), entrada.posicao.y(), true))
+                .forEach(entrada -> entrada.posicao = espacoLivreMaisProximo(entrada, entrada.posicao.x(),
+                        entrada.posicao.y()));
+    }
+
+    void mostrarMapa() {
+        if (!mapaEmPreparo()) {
+            throw new IllegalStateException("O mapa já está à mostra para os jogadores.");
+        }
+        fundo = new Fundo(fundo.larguraPx(), fundo.alturaPx(), fundo.atualizadoEm(), fundo.quadradoPx(),
+                fundo.deslocamentoXPx(), fundo.deslocamentoYPx(), fundo.linhasVisiveis(), false);
+    }
+
+    private void remapearEfeitos(int larguraAnterior, int alturaAnterior,
+                                 BiFunction<Integer, Integer, Posicao> celulaAnterior) {
+        sombra = remapear(sombra, larguraAnterior, alturaAnterior, celulaAnterior);
+        nevoa = remapear(nevoa, larguraAnterior, alturaAnterior, celulaAnterior);
+    }
+
+    private BitSet remapear(BitSet origem, int larguraAnterior, int alturaAnterior,
+                            BiFunction<Integer, Integer, Posicao> celulaAnterior) {
+        BitSet remapeada = new BitSet();
+        if (origem.isEmpty()) {
+            return remapeada;
+        }
+        for (int y = 0; y < alturaDaArena; y++) {
+            for (int x = 0; x < larguraDaArena; x++) {
+                Posicao antiga = celulaAnterior.apply(x, y);
+                if (antiga.x() >= 0 && antiga.y() >= 0 && antiga.x() < larguraAnterior && antiga.y() < alturaAnterior
+                        && origem.get(antiga.y() * larguraAnterior + antiga.x())) {
+                    remapeada.set(y * larguraDaArena + x);
+                }
+            }
+        }
+        return remapeada;
+    }
+
     void definirFundo(int larguraPx, int alturaPx, Instant atualizadoEm) {
+        definirFundo(larguraPx, alturaPx, atualizadoEm, false);
+    }
+
+    void definirFundo(int larguraPx, int alturaPx, Instant atualizadoEm, boolean emPreparo) {
         if (larguraPx < 1 || alturaPx < 1) {
             throw new IllegalArgumentException("A imagem de fundo precisa ter largura e altura.");
         }
         int quadrado = Math.max(QUADRADO_MINIMO_PX,
                 Math.min(QUADRADO_MAXIMO_PX, Math.round((float) larguraPx / larguraDaArena)));
         boolean linhasVisiveis = fundo == null || fundo.linhasVisiveis();
-        aplicarGrade(new Fundo(larguraPx, alturaPx, atualizadoEm, quadrado, 0, 0, linhasVisiveis), false);
+        aplicarGrade(new Fundo(larguraPx, alturaPx, atualizadoEm, quadrado, 0, 0, linhasVisiveis, emPreparo), false);
     }
 
     void calibrarGrade(int quadradoPx, int deslocamentoXPx, int deslocamentoYPx, boolean linhasVisiveis,
@@ -684,7 +785,7 @@ public class Combate {
         }
         exigirMetrosValidos(metros);
         aplicarGrade(new Fundo(fundo.larguraPx(), fundo.alturaPx(), fundo.atualizadoEm(), quadradoPx,
-                deslocamentoXPx, deslocamentoYPx, linhasVisiveis), true);
+                deslocamentoXPx, deslocamentoYPx, linhasVisiveis, fundo.emPreparo()), true);
         metrosPorQuadrado = metros;
     }
 
@@ -715,6 +816,15 @@ public class Combate {
             alturaDaArena = alturaAnterior;
             entradas.values().forEach(entrada -> entrada.posicao = posicoesAnteriores.get(entrada.id));
             throw new IllegalStateException("A grade ficaria pequena demais para todos os tokens.");
+        }
+        if (mantemPontoDoMapa && anterior != null) {
+            remapearEfeitos(larguraAnterior, alturaAnterior, (x, y) -> new Posicao(
+                    (int) Math.floor((novo.deslocamentoXPx() + (x + 0.5) * novo.quadradoPx() - anterior.deslocamentoXPx())
+                            / anterior.quadradoPx()),
+                    (int) Math.floor((novo.deslocamentoYPx() + (y + 0.5) * novo.quadradoPx() - anterior.deslocamentoYPx())
+                            / anterior.quadradoPx())));
+        } else {
+            remapearEfeitos(larguraAnterior, alturaAnterior, Posicao::new);
         }
     }
 
@@ -793,7 +903,7 @@ public class Combate {
     private boolean cabe(Entrada entrada, int x, int y, boolean consideraOcultos) {
         return entradas.values().stream()
                 .filter(outra -> outra != entrada)
-                .filter(outra -> consideraOcultos || !outra.oculto)
+                .filter(outra -> consideraOcultos || !escondidaDosJogadores(outra))
                 .noneMatch(outra -> outra.sobrepoe(x, y, entrada.lado()));
     }
 

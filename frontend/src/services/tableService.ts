@@ -67,8 +67,9 @@ export const tableService = {
     return apiBlobRequest(`${BASE_PATH}/${tableId}/combates/${encodeURIComponent(combatId)}/arena/fundo`);
   },
 
-  saveArenaBackground(tableId: string, combatId: string, image: Blob): Promise<void> {
-    return apiRequest<void>(`${BASE_PATH}/${tableId}/combates/${encodeURIComponent(combatId)}/arena/fundo`, {
+  saveArenaBackground(tableId: string, combatId: string, image: Blob, prepare: boolean): Promise<void> {
+    const preparation = prepare ? '?preparar=true' : '';
+    return apiRequest<void>(`${BASE_PATH}/${tableId}/combates/${encodeURIComponent(combatId)}/arena/fundo${preparation}`, {
       method: 'PUT',
       body: image,
     });

@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +55,9 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 .addValue("deslocamentoXPx", fundo == null ? null : fundo.deslocamentoXPx())
                 .addValue("deslocamentoYPx", fundo == null ? null : fundo.deslocamentoYPx())
                 .addValue("linhasVisiveis", fundo == null ? null : fundo.linhasVisiveis())
+                .addValue("fundoEmPreparo", fundo != null && fundo.emPreparo())
+                .addValue("sombra", bytesDe(retrato.sombra()))
+                .addValue("nevoa", bytesDe(retrato.nevoa()))
                 .addValue("criadoEm", Timestamp.from(retrato.criadoEm()))
                 .addValue("atualizadoEm", Timestamp.from(Instant.now(clock)));
         jdbc.update("""
@@ -61,12 +65,12 @@ public class CombatesSalvos implements ArmazemDeCombates {
                                            monstros_adicionados, arena_largura, arena_altura, metros_por_quadrado,
                                            fundo_largura_px, fundo_altura_px, fundo_atualizado_em, quadrado_px,
                                            deslocamento_x_px, deslocamento_y_px, linhas_visiveis,
-                                           criado_em, atualizado_em)
+                                           fundo_em_preparo, sombra_celulas, nevoa_celulas, criado_em, atualizado_em)
                 VALUES (:id, :mesaId, :nome, :mestreId, :fase, :rodada, :indiceDoTurno,
                         :monstrosAdicionados, :larguraDaArena, :alturaDaArena, :metrosPorQuadrado,
                         :fundoLarguraPx, :fundoAlturaPx, :fundoAtualizadoEm, :quadradoPx,
                         :deslocamentoXPx, :deslocamentoYPx, :linhasVisiveis,
-                        :criadoEm, :atualizadoEm)
+                        :fundoEmPreparo, :sombra, :nevoa, :criadoEm, :atualizadoEm)
                 ON CONFLICT (id) DO UPDATE SET
                     nome = EXCLUDED.nome,
                     fase = EXCLUDED.fase,
@@ -83,6 +87,9 @@ public class CombatesSalvos implements ArmazemDeCombates {
                     deslocamento_x_px = EXCLUDED.deslocamento_x_px,
                     deslocamento_y_px = EXCLUDED.deslocamento_y_px,
                     linhas_visiveis = EXCLUDED.linhas_visiveis,
+                    fundo_em_preparo = EXCLUDED.fundo_em_preparo,
+                    sombra_celulas = EXCLUDED.sombra_celulas,
+                    nevoa_celulas = EXCLUDED.nevoa_celulas,
                     atualizado_em = EXCLUDED.atualizado_em
                 """, combate);
 
@@ -147,7 +154,18 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 linha.getInt("arena_altura"),
                 linha.getDouble("metros_por_quadrado"),
                 fundoDaLinha(linha),
+                celulasDaLinha(linha, "sombra_celulas"),
+                celulasDaLinha(linha, "nevoa_celulas"),
                 List.copyOf(entradasPorCombate.getOrDefault(linha.getString("id"), List.of()))));
+    }
+
+    private static byte[] bytesDe(BitSet celulas) {
+        return celulas == null || celulas.isEmpty() ? null : celulas.toByteArray();
+    }
+
+    private static BitSet celulasDaLinha(ResultSet linha, String coluna) throws SQLException {
+        byte[] bytes = linha.getBytes(coluna);
+        return bytes == null ? new BitSet() : BitSet.valueOf(bytes);
     }
 
     private static Combate.Fundo fundoDaLinha(ResultSet linha) throws SQLException {
@@ -162,7 +180,8 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 linha.getInt("quadrado_px"),
                 linha.getInt("deslocamento_x_px"),
                 linha.getInt("deslocamento_y_px"),
-                linha.getBoolean("linhas_visiveis"));
+                linha.getBoolean("linhas_visiveis"),
+                linha.getBoolean("fundo_em_preparo"));
     }
 
     private MapSqlParameterSource parametrosDaEntrada(String combateId, int sequencia, RetratoDoCombate.Entrada entrada) {

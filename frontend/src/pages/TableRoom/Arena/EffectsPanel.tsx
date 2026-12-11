@@ -1,0 +1,117 @@
+export type EffectLayer = 'SOMBRA' | 'NEVOA';
+export type EffectMode = 'PINTAR' | 'APAGAR';
+export type BrushSize = 1 | 3 | 5;
+
+export const BRUSH_SIZES: BrushSize[] = [1, 3, 5];
+
+export const EFFECT_LAYER_LABEL: Record<EffectLayer, string> = {
+  SOMBRA: 'Sombra',
+  NEVOA: 'Névoa',
+};
+
+interface EffectsPanelProps {
+  layer: EffectLayer;
+  mode: EffectMode;
+  brush: BrushSize;
+  live: boolean;
+  pending: boolean;
+  disabled: boolean;
+  onLayer: (layer: EffectLayer) => void;
+  onMode: (mode: EffectMode) => void;
+  onBrush: (brush: BrushSize) => void;
+  onLive: (live: boolean) => void;
+  onCoverAll: () => void;
+  onClearAll: () => void;
+  onApply: () => void;
+  onDiscard: () => void;
+}
+
+export default function EffectsPanel({
+  layer,
+  mode,
+  brush,
+  live,
+  pending,
+  disabled,
+  onLayer,
+  onMode,
+  onBrush,
+  onLive,
+  onCoverAll,
+  onClearAll,
+  onApply,
+  onDiscard,
+}: EffectsPanelProps) {
+  return (
+    <div className="arena-effects" role="group" aria-label="Sombra e névoa">
+      <div className="arena-tool-group" role="group" aria-label="Camada">
+        {(['SOMBRA', 'NEVOA'] as EffectLayer[]).map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={`btn btn-ghost ${layer === option ? 'is-active' : ''}`}
+            aria-pressed={layer === option}
+            onClick={() => onLayer(option)}
+          >
+            {option === 'SOMBRA' ? '🌑' : '🌫'} {EFFECT_LAYER_LABEL[option]}
+          </button>
+        ))}
+      </div>
+      <div className="arena-tool-group" role="group" aria-label="Pincel ou borracha">
+        <button
+          type="button"
+          className={`btn btn-ghost ${mode === 'PINTAR' ? 'is-active' : ''}`}
+          aria-pressed={mode === 'PINTAR'}
+          onClick={() => onMode('PINTAR')}
+        >
+          🖌 Pincel
+        </button>
+        <button
+          type="button"
+          className={`btn btn-ghost ${mode === 'APAGAR' ? 'is-active' : ''}`}
+          aria-pressed={mode === 'APAGAR'}
+          onClick={() => onMode('APAGAR')}
+        >
+          🧽 Borracha
+        </button>
+      </div>
+      <div className="arena-tool-group" role="group" aria-label="Tamanho do pincel">
+        {BRUSH_SIZES.map((size) => (
+          <button
+            key={size}
+            type="button"
+            className={`btn btn-ghost ${brush === size ? 'is-active' : ''}`}
+            aria-pressed={brush === size}
+            aria-label={`Pincel de ${size} por ${size} quadrados`}
+            onClick={() => onBrush(size)}
+          >
+            {size}×{size}
+          </button>
+        ))}
+      </div>
+      <div className="arena-tool-group" role="group" aria-label="Arena inteira">
+        <button type="button" className="btn btn-ghost" disabled={disabled} onClick={onCoverAll}>
+          Cobrir tudo
+        </button>
+        <button type="button" className="btn btn-ghost" disabled={disabled} onClick={onClearAll}>
+          Limpar tudo
+        </button>
+      </div>
+      <label className="arena-effects-live">
+        <input type="checkbox" checked={live} onChange={(e) => onLive(e.target.checked)} />
+        Aplicar na hora
+      </label>
+      {!live && (
+        <div className="arena-tool-group arena-effects-draft">
+          <span className="muted">{pending ? 'Rascunho só seu, ainda não aplicado.' : 'Pinte e depois aplique.'}</span>
+          <button type="button" className="btn btn-primary" disabled={disabled || !pending} onClick={onApply}>
+            Aplicar
+          </button>
+          <button type="button" className="btn btn-ghost" disabled={!pending} onClick={onDiscard}>
+            Descartar
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

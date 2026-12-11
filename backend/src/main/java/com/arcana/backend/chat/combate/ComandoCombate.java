@@ -27,12 +27,14 @@ public record ComandoCombate(
         Integer deslocamentoYPx,
         Boolean linhasVisiveis,
         Integer vidaAtual,
-        Boolean vidaVisivel
+        Boolean vidaVisivel,
+        String sombra,
+        String nevoa
 ) {
 
     public static ComandoCombate vazio() {
         return new ComandoCombate(null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
     }
 
     public record GrupoDeMonstros(Long personagemId, Integer quantidade, String nome, Boolean oculto) {

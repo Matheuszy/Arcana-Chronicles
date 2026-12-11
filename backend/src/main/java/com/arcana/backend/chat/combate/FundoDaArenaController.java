@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.InputStream;
@@ -35,10 +36,11 @@ public class FundoDaArenaController {
     public ResponseEntity<Void> salvar(
             @PathVariable Long mesaId,
             @PathVariable String combateId,
+            @RequestParam(defaultValue = "false") boolean preparar,
             InputStream corpo,
             @AuthenticationPrincipal Usuario usuario) {
 
-        fundoDaArenaService.salvar(mesaId, combateId, usuario.getId(), corpo);
+        fundoDaArenaService.salvar(mesaId, combateId, usuario.getId(), corpo, preparar);
         return ResponseEntity.noContent().build();
     }
 

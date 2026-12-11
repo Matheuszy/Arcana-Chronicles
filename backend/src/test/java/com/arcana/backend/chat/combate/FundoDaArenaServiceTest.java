@@ -139,4 +139,21 @@ class FundoDaArenaServiceTest {
         assertTrue(service.buscar(MESA, "c1", JOGADOR).isEmpty());
         verifyNoInteractions(fundos);
     }
+
+    @Test
+    void deveGuardarOMapaEmPreparoSemEntregarAImagemAosJogadores() {
+        service.salvar(MESA, "c1", MESTRE, corpo(DimensoesDaImagemTest.webpVp8x(2000, 1500)), true);
+
+        RetratoDoCombate retrato = mesa.combate().retratoDe("c1").orElseThrow();
+        assertTrue(retrato.fundo().emPreparo());
+        when(combatesVisiveis.exigirVisivel(MESA, "c1", JOGADOR))
+                .thenReturn(new CombatesVisiveis.CombateVisivel(retrato, false));
+        when(combatesVisiveis.exigirVisivel(MESA, "c1", MESTRE))
+                .thenReturn(new CombatesVisiveis.CombateVisivel(retrato, true));
+
+        assertTrue(service.buscar(MESA, "c1", JOGADOR).isEmpty());
+        service.buscar(MESA, "c1", MESTRE);
+
+        verify(fundos, times(1)).buscar("c1");
+    }
 }
