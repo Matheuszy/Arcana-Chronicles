@@ -4,6 +4,7 @@ import com.arcana.backend.character.GastoDeDadosDeVidaRequestDto;
 import com.arcana.backend.character.RolagemDeFichaPublicadaEvent;
 import com.arcana.backend.character.RolagemDeMoedasRequestDto;
 import com.arcana.backend.character.RolagemDeVidaRequestDto;
+import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.character.model.Atributos;
 import com.arcana.backend.character.model.ClassePersonagem;
 import com.arcana.backend.character.model.Moeda;
@@ -276,7 +277,7 @@ class RolagemDeFichaServiceTest {
         verify(rolagemRepository).manterApenasAsMaisRecentes(10L, 50);
         assertEquals(7, salva.getValue().getTotal());
         assertEquals(List.of(new RolagemDeFichaPublicadaEvent(5L, 1L, "alice", "1d10+3", 10, List.of(4), 7,
-                "Lyra: Vida máxima +7")), eventos);
+                "Lyra: Vida máxima +7")), rolagensPublicadas());
     }
 
     @Test
@@ -287,6 +288,23 @@ class RolagemDeFichaServiceTest {
 
         service.rolarVida(10L, 1L, new RolagemDeVidaRequestDto(6, 1, 0));
 
-        assertTrue(eventos.isEmpty());
+        assertTrue(rolagensPublicadas().isEmpty());
+    }
+
+    @Test
+    void deveAvisarAArenaDaNovaVidaAoRolarEAoGastarDadosDeVida() {
+        prepararFicha(fichaDeAlice());
+        when(mesaRepository.findByParticipantsCharacterId(10L)).thenReturn(List.of());
+        faces.addAll(List.of(5, 4));
+
+        service.rolarVida(10L, 1L, new RolagemDeVidaRequestDto(10, 1, 0));
+        service.gastarDadosDeVida(10L, 1L, new GastoDeDadosDeVidaRequestDto(0, 1, 0));
+
+        assertEquals(List.of(new VidaDaFichaAlteradaEvent(10L, 17, 25), new VidaDaFichaAlteradaEvent(10L, 21, 25)),
+                eventos.stream().filter(VidaDaFichaAlteradaEvent.class::isInstance).toList());
+    }
+
+    private List<Object> rolagensPublicadas() {
+        return eventos.stream().filter(RolagemDeFichaPublicadaEvent.class::isInstance).toList();
     }
 }

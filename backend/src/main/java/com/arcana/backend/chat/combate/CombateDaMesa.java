@@ -1,6 +1,7 @@
 package com.arcana.backend.chat.combate;
 
-import java.util.ArrayList;
+import com.arcana.backend.character.model.NivelDeCarga;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,7 +59,7 @@ public class CombateDaMesa {
     }
 
     public synchronized Optional<CombateDto> estadoDoJogador(Long jogadorId) {
-        return doJogador(jogadorId).map(CombateDto::paraJogador);
+        return doJogador(jogadorId).map(combate -> CombateDto.paraJogador(combate, jogadorId));
     }
 
     public synchronized <T> T consultar(String combateId, Function<Combate, T> consulta) {
@@ -69,6 +70,22 @@ public class CombateDaMesa {
         Combate combate = doJogador(jogadorId)
                 .orElseThrow(() -> new IllegalStateException("Este jogador não participa do combate."));
         return consulta.apply(combate);
+    }
+
+    public synchronized boolean atualizarVidaDaFicha(Long personagemId, Combate.Vida vida) {
+        boolean alterou = false;
+        for (Combate combate : combates.values()) {
+            alterou |= combate.atualizarVidaDaFicha(personagemId, vida);
+        }
+        return alterou;
+    }
+
+    public synchronized boolean atualizarCargaDaFicha(Long personagemId, NivelDeCarga nivel) {
+        boolean alterou = false;
+        for (Combate combate : combates.values()) {
+            alterou |= combate.atualizarCargaDaFicha(personagemId, nivel);
+        }
+        return alterou;
     }
 
     public synchronized void usarReacaoParaAjudar(Long jogadorId) {
@@ -87,18 +104,29 @@ public class CombateDaMesa {
     }
 
     public synchronized CombatesDaMesaDto visaoDo(Long userId, boolean ehMestre) {
-        List<CombateDto> completos = new ArrayList<>();
-        List<ResumoCombateDto> resumos = new ArrayList<>();
+        return CombatesDaMesaDto.visaoDo(estados(), userId, ehMestre);
+    }
+
+    public synchronized void restaurar(List<Combate> salvos) {
+        for (Combate salvo : salvos) {
+            combates.putIfAbsent(salvo.getId(), salvo);
+        }
+        combatesCriados = Math.max(combatesCriados, combates.size());
+    }
+
+    public synchronized void persistirAlteracoes(Long mesaId, List<CombateDto> antes, ArmazemDeCombates armazem) {
+        Map<String, CombateDto> anteriores = new LinkedHashMap<>();
+        antes.forEach(combate -> anteriores.put(combate.id(), combate));
         for (Combate combate : combates.values()) {
-            if (ehMestre) {
-                completos.add(CombateDto.de(combate));
-            } else if (combate.temJogador(userId)) {
-                completos.add(CombateDto.paraJogador(combate));
-            } else {
-                resumos.add(ResumoCombateDto.de(combate));
+            if (!CombateDto.de(combate).equals(anteriores.remove(combate.getId()))) {
+                armazem.salvar(mesaId, combate.retrato());
             }
         }
-        return new CombatesDaMesaDto(completos, resumos);
+        anteriores.keySet().forEach(armazem::apagar);
+    }
+
+    public synchronized Optional<RetratoDoCombate> retratoDe(String combateId) {
+        return Optional.ofNullable(combates.get(combateId)).map(Combate::retrato);
     }
 
     public synchronized Set<String> ids() {

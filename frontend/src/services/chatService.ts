@@ -2,7 +2,7 @@ import { WS_BASE_URL } from './apiConfig';
 import { ChatMessage, ChatMessageType, OutgoingChatMessage, RollMode, RollRequest } from '../types/chat';
 import { RoomCommand } from '../types/room';
 import { ChallengeChoice, ChallengeCommand, ChallengeMessageTarget, HelpKind } from '../types/challenge';
-import { CombatCommand, MonsterGroup, ReactionKind } from '../types/combat';
+import { ArenaConfig, ArenaEffects, CombatCommand, GridCalibration, MonsterGroup, ReactionKind, TokenSize } from '../types/combat';
 import { UserChannelMessage } from '../types/userChannel';
 
 const AUTH_PROTOCOL = 'arcana.jwt';
@@ -244,6 +244,42 @@ class ChatService {
 
   endCombat(combatId: string): void {
     this.sendCombatCommand('COMBATE_ENCERRAR', { combateId: combatId });
+  }
+
+  moveToken(combatId: string, entryId: string, x: number, y: number): void {
+    this.sendCombatCommand('ARENA_MOVER', { combateId: combatId, entradaId: entryId, x, y });
+  }
+
+  configureArena(combatId: string, arena: ArenaConfig): void {
+    this.sendCombatCommand('ARENA_CONFIGURAR', { combateId: combatId, ...arena });
+  }
+
+  calibrateArena(combatId: string, calibration: GridCalibration): void {
+    this.sendCombatCommand('ARENA_CONFIGURAR', { combateId: combatId, ...calibration });
+  }
+
+  resizeToken(combatId: string, entryId: string, size: TokenSize): void {
+    this.sendCombatCommand('ARENA_TAMANHO', { combateId: combatId, entradaId: entryId, tamanho: size });
+  }
+
+  setTokenHealth(combatId: string, entryId: string, current: number): void {
+    this.sendCombatCommand('ARENA_VIDA', { combateId: combatId, entradaId: entryId, vidaAtual: current });
+  }
+
+  showTokenHealth(combatId: string, entryId: string, visible: boolean): void {
+    this.sendCombatCommand('ARENA_VIDA', { combateId: combatId, entradaId: entryId, vidaVisivel: visible });
+  }
+
+  paintArena(combatId: string, effects: ArenaEffects): void {
+    this.sendCombatCommand('ARENA_EFEITOS', { combateId: combatId, ...effects });
+  }
+
+  showArenaMap(combatId: string): void {
+    this.sendCombatCommand('ARENA_MOSTRAR_MAPA', { combateId: combatId });
+  }
+
+  pingArena(combatId: string, x: number, y: number): void {
+    this.sendCombatCommand('ARENA_MARCAR', { combateId: combatId, x, y });
   }
 
   saveNote(text: string): void {

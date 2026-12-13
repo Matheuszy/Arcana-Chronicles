@@ -20,6 +20,7 @@ import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
@@ -223,6 +224,22 @@ abstract class IntegracaoTest {
                 if (mensagem != null && tipo.equals(mensagem.path("type").asText())) {
                     return mensagem;
                 }
+            }
+            throw new AssertionError("Mensagem do tipo " + tipo + " não chegou em " + ESPERA_MENSAGEM.toSeconds() + "s.");
+        }
+
+        public List<String> tiposRecebidosAte(String tipo) throws InterruptedException {
+            List<String> tipos = new ArrayList<>();
+            long limite = System.nanoTime() + ESPERA_MENSAGEM.toNanos();
+            while (System.nanoTime() < limite) {
+                JsonNode mensagem = recebidas.poll(limite - System.nanoTime(), TimeUnit.NANOSECONDS);
+                if (mensagem == null) {
+                    continue;
+                }
+                if (tipo.equals(mensagem.path("type").asText())) {
+                    return tipos;
+                }
+                tipos.add(mensagem.path("type").asText());
             }
             throw new AssertionError("Mensagem do tipo " + tipo + " não chegou em " + ESPERA_MENSAGEM.toSeconds() + "s.");
         }

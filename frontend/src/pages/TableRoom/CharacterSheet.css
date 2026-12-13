@@ -181,6 +181,19 @@
 }
 .paper-equipment-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.5rem; }
 .paper-equipment-head strong { margin-right: auto; font-family: var(--font-display); }
+.paper-load-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.35rem 0 0;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.paper-load-flag--sobrecarga { background: rgba(224, 167, 58, 0.18); border: 1px solid #b8791a; color: #7a4b07; }
+.paper-load-flag--sobrecarga_pesada { background: rgba(208, 73, 60, 0.16); border: 1px solid #a3352a; color: #7d2219; }
+
 .paper-tag {
   padding: 0.05em 0.6em;
   border: 1px solid var(--leather);

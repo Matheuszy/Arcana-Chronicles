@@ -1,5 +1,5 @@
 import type { Challenge, ChallengeCommand } from './challenge';
-import type { CombatArrival, CombatCommand, CombatsView } from './combat';
+import type { ArenaPing, CombatArrival, CombatCommand, CombatsView } from './combat';
 import type { RoomCommand, SharedItem, StatusSnapshot } from './room';
 
 export type ChatMessageType =
@@ -15,6 +15,14 @@ export type ChatMessageType =
   | 'STATUS_MESA'
   | 'PARTICIPANTES'
   | 'REMOVIDO_DA_MESA'
+  | 'ARENA_MOVER'
+  | 'ARENA_CONFIGURAR'
+  | 'ARENA_TAMANHO'
+  | 'ARENA_MARCAR'
+  | 'ARENA_MARCADOR'
+  | 'ARENA_VIDA'
+  | 'ARENA_EFEITOS'
+  | 'ARENA_MOSTRAR_MAPA'
   | 'DESAFIO'
   | 'DESAFIOS'
   | 'DESAFIO_FINALIZADO'
@@ -133,6 +141,7 @@ export interface ChatMessage {
   combates?: CombatsView | null;
   entradaNoCombate?: CombatArrival | null;
   reacao?: string | null;
+  marcador?: ArenaPing | null;
   comandoCombate?: CombatCommand | null;
 }
 

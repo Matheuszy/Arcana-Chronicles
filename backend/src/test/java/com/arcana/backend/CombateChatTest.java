@@ -1,6 +1,10 @@
 package com.arcana.backend;
 
+import com.arcana.backend.character.CargaDaFichaAlteradaEvent;
+import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.character.model.Atributo;
+import com.arcana.backend.character.model.NivelDeCarga;
+import com.arcana.backend.character.model.TipoJogador;
 import com.arcana.backend.chat.AutenticacaoHandshakeInterceptor;
 import com.arcana.backend.chat.CombateChat;
 import com.arcana.backend.chat.DesafioChat;
@@ -15,6 +19,7 @@ import com.arcana.backend.chat.sessao.GerenciadorMesasAtivas;
 import com.arcana.backend.config.JacksonConfig;
 import com.arcana.backend.table.AcessoMesaDto;
 import com.arcana.backend.table.FichaDeParticipante;
+import com.arcana.backend.table.MesaStatusAlteradoEvent;
 import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.service.MesaService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -113,7 +118,7 @@ class CombateChatTest {
         }
         valores.put(Atributo.DESTREZA, destreza);
         return new FichaDeParticipante(jogador.userId(), jogador.displayName(), 100L + jogador.userId(), personagem,
-                valores, Map.of(), Map.of(), bonusIniciativa);
+                valores, Map.of(), Map.of(), bonusIniciativa, null, 20, 30);
     }
 
     private static FichaDeParticipante fichaDeMonstro() {
@@ -123,7 +128,7 @@ class CombateChatTest {
         }
         valores.put(Atributo.DESTREZA, 14);
         return new FichaDeParticipante(MESTRE.userId(), MESTRE.displayName(), 500L, "Goblin", valores, Map.of(),
-                Map.of(), 1);
+                Map.of(), 1, null, 2, 7);
     }
 
     private WebSocketSession sessao(String id, AcessoMesaDto acesso) {
@@ -1051,5 +1056,435 @@ class CombateChatTest {
 
         assertEquals("Tipo de mensagem não permitido.", ultimoAviso(sessaoAria));
         assertTrue(recebidas(sessaoMestre, "REACAO").isEmpty());
+    }
+
+    @Test
+    void deveAvisarSoOMestreQuandoMudaApenasUmMonstroOculto() throws Exception {
+        iniciarComGoblinOculto();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_LIBERAR_REROLL","comandoCombate":{"entradas":["monstro-1"]}}
+                """);
+
+        assertTrue(participante(ultimoCombate(sessaoMestre), "monstro-1").get("rerolagemLiberada").asBoolean());
+        for (WebSocketSession jogador : List.of(sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(jogador, "COMBATE").isEmpty());
+        }
+    }
+
+    @Test
+    void deveAvisarSoQuemTeveAVisaoAlteradaQuandoOCombateMuda() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        enviar(sessaoBrom, "{\"type\":\"COMBATE_PASSAR_TURNO\"}");
+
+        for (WebSocketSession participante : List.of(sessaoMestre, sessaoAria, sessaoBrom)) {
+            assertEquals(1, recebidas(participante, "COMBATE").size());
+        }
+        assertTrue(recebidas(sessaoCael, "COMBATE").isEmpty());
+    }
+
+    private void mover(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_MOVER\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveMoverOProprioTokenNoTurnoEAvisarOsOutrosDaMesa() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        mover(sessaoBrom, "{\"x\":6,\"y\":4}");
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom)) {
+            JsonNode thorn = participante(ultimoCombate(sessao), "30");
+            assertEquals(6, thorn.get("x").asInt());
+            assertEquals(4, thorn.get("y").asInt());
+        }
+        assertEquals(20, ultimoCombate(sessaoAria).get("arena").get("largura").asInt());
+        assertTrue(recebidas(sessaoCael, "COMBATE").isEmpty());
+    }
+
+    @Test
+    void deveAvisarSoQuemTentouMoverForaDoTurno() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        mover(sessaoAria, "{\"x\":6,\"y\":4}");
+        mover(sessaoAria, "{\"entradaId\":\"30\",\"x\":6,\"y\":4}");
+
+        List<JsonNode> avisos = recebidas(sessaoAria, "SISTEMA");
+        assertEquals("Você só pode mover o seu token no seu turno.", avisos.get(0).get("content").asText());
+        assertEquals("Você só pode mover o seu próprio token.", avisos.get(1).get("content").asText());
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(sessao, "COMBATE").isEmpty());
+        }
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(sessao, "SISTEMA").isEmpty());
+        }
+    }
+
+    @Test
+    void deveMoverOMonstroOcultoSemNadaChegarAosJogadores() throws Exception {
+        iniciarComGoblinOculto();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        mover(sessaoMestre, "{\"entradaId\":\"monstro-1\",\"x\":10,\"y\":7}");
+
+        assertEquals(10, participante(ultimoCombate(sessaoMestre), "monstro-1").get("x").asInt());
+        for (WebSocketSession jogador : List.of(sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(payloads(jogador).isEmpty());
+        }
+    }
+
+    @Test
+    void deveDeixarSoOMestreConfigurarAArenaEMudarOTamanhoDosTokens() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+
+        enviar(sessaoBrom, """
+                {"type":"ARENA_TAMANHO","comandoCombate":{"entradaId":"30","tamanho":"GRANDE"}}
+                """);
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoBrom));
+        enviar(sessaoBrom, """
+                {"type":"ARENA_CONFIGURAR","comandoCombate":{"largura":30,"altura":30}}
+                """);
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoBrom));
+
+        enviar(sessaoMestre, """
+                {"type":"ARENA_TAMANHO","comandoCombate":{"entradaId":"30","tamanho":"GRANDE"}}
+                """);
+        enviar(sessaoMestre, """
+                {"type":"ARENA_CONFIGURAR","comandoCombate":{"largura":30,"altura":25,"metrosPorQuadrado":3}}
+                """);
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        assertEquals("GRANDE", participante(combate, "30").get("tamanho").asText());
+        assertEquals(30, combate.get("arena").get("largura").asInt());
+        assertEquals(25, combate.get("arena").get("altura").asInt());
+        assertEquals(3.0, combate.get("arena").get("metrosPorQuadrado").asDouble());
+    }
+
+    @Test
+    void deveCongelarAArenaEnquantoAMesaEstaPausada() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        handler.aoAlterarStatusDaMesa(new MesaStatusAlteradoEvent(1L, StatusMesa.PAUSADA));
+
+        mover(sessaoBrom, "{\"x\":6,\"y\":4}");
+        mover(sessaoMestre, "{\"entradaId\":\"20\",\"x\":6,\"y\":4}");
+
+        assertEquals("A mesa está pausada. O combate fica congelado até a mesa voltar.", ultimoAviso(sessaoBrom));
+        assertEquals("A mesa está pausada. O combate fica congelado até a mesa voltar.", ultimoAviso(sessaoMestre));
+        assertNotEquals(6, participante(ultimoCombate(sessaoMestre), "30").get("x").asInt());
+    }
+
+    @Test
+    void deveLigarOTokenDoJogadorAFichaQueEleUsaNaMesa() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        assertEquals(120L, participante(combate, "20").get("personagemId").asLong());
+        assertEquals(130L, participante(combate, "30").get("personagemId").asLong());
+        assertTrue(participante(combate, "20").get("fotoAtualizadaEm").isNull());
+    }
+
+    private void marcar(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_MARCAR\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveMandarOMarcadorSoAoMestreEAosJogadoresDoCombateSemMudarOEstado() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        marcar(sessaoAria, "{\"x\":3,\"y\":2}");
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom)) {
+            JsonNode marcador = recebidas(sessao, "ARENA_MARCADOR").get(0).get("marcador");
+            assertEquals(3, marcador.get("x").asInt());
+            assertEquals(2, marcador.get("y").asInt());
+            assertEquals("Lyra", marcador.get("autor").asText());
+            assertTrue(recebidas(sessao, "COMBATE").isEmpty());
+        }
+        assertTrue(payloads(sessaoCael).isEmpty());
+    }
+
+    @Test
+    void deveMandarOMarcadorDoMestreSoParaOCombateEscolhido() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_INICIAR","comandoCombate":{"nome":"Emboscada","jogadores":[40]}}
+                """);
+        String emboscada = combatesDoMestre().get(1).get("id").asText();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        marcar(sessaoMestre, "{\"combateId\":\"" + emboscada + "\",\"x\":5,\"y\":5}");
+
+        JsonNode marcador = recebidas(sessaoCael, "ARENA_MARCADOR").get(0).get("marcador");
+        assertEquals(emboscada, marcador.get("combateId").asText());
+        assertEquals("Mestre", marcador.get("autor").asText());
+        assertEquals(1, recebidas(sessaoMestre, "ARENA_MARCADOR").size());
+        assertTrue(payloads(sessaoAria).isEmpty());
+        assertTrue(payloads(sessaoBrom).isEmpty());
+    }
+
+    @Test
+    void deveRecusarOMarcadorForaDaArenaDeOutroCombateOuComAMesaPausada() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_INICIAR","comandoCombate":{"nome":"Emboscada","jogadores":[40]}}
+                """);
+        String emboscada = combatesDoMestre().get(1).get("id").asText();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        marcar(sessaoAria, "{\"x\":20,\"y\":0}");
+        assertEquals("O marcador precisa ficar dentro da Arena.", ultimoAviso(sessaoAria));
+        marcar(sessaoAria, "{\"combateId\":\"" + emboscada + "\",\"x\":1,\"y\":1}");
+        assertEquals("Você só pode marcar a Arena do seu combate.", ultimoAviso(sessaoAria));
+        marcar(sessaoCael, "{\"y\":1}");
+        assertEquals("Escolha o quadrado que vai ser marcado.", ultimoAviso(sessaoCael));
+        handler.aoAlterarStatusDaMesa(new MesaStatusAlteradoEvent(1L, StatusMesa.PAUSADA));
+        marcar(sessaoBrom, "{\"x\":1,\"y\":1}");
+        assertEquals("A mesa está pausada. O combate fica congelado até a mesa voltar.", ultimoAviso(sessaoBrom));
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(sessao, "ARENA_MARCADOR").isEmpty());
+        }
+    }
+
+    @Test
+    void deveIgnorarOMarcadorEnviadoPeloClienteComoEventoPronto() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        enviar(sessaoAria, """
+                {"type":"ARENA_MARCADOR","marcador":{"combateId":"x","x":1,"y":1,"autor":"Mestre"}}
+                """);
+
+        assertEquals("Tipo de mensagem não permitido.", ultimoAviso(sessaoAria));
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoBrom, sessaoCael)) {
+            assertTrue(payloads(sessao).isEmpty());
+        }
+    }
+
+    @Test
+    void deveMarcarACategoriaDoTokenPeloTipoDaFichaDoNpc() throws Exception {
+        FichaDeParticipante base = fichaDeMonstro();
+        when(mesaService.buscarFichaDeNpcDaMesa(1L, 600L, MESTRE.userId())).thenReturn(new FichaDeParticipante(
+                MESTRE.userId(), MESTRE.displayName(), 600L, "Dragão", base.valores(), Map.of(), Map.of(), 0,
+                TipoJogador.BOSS));
+        when(mesaService.buscarFichaDeNpcDaMesa(1L, 700L, MESTRE.userId())).thenReturn(new FichaDeParticipante(
+                MESTRE.userId(), MESTRE.displayName(), 700L, "Guarda", base.valores(), Map.of(), Map.of(), 0,
+                TipoJogador.NPC_FRIENDLY));
+
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_INICIAR","comandoCombate":{"jogadores":[20],"monstros":[{"personagemId":500,"quantidade":1},{"personagemId":600,"quantidade":1},{"personagemId":700,"quantidade":1}]}}
+                """);
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        assertEquals("JOGADOR", participante(combate, "20").get("categoria").asText());
+        assertEquals("MONSTRO", participante(combate, "monstro-1").get("categoria").asText());
+        assertEquals("CHEFE", participante(combate, "monstro-2").get("categoria").asText());
+        assertEquals("ALIADO", participante(combate, "monstro-3").get("categoria").asText());
+    }
+
+    private void ajustarVida(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_VIDA\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveMostrarOsNumerosDaVidaSoAoDonoEAoMestreEABarraAosOutrosJogadores() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        JsonNode vistaPeloMestre = participante(ultimoCombate(sessaoMestre), "20").get("vida");
+        assertEquals(20, vistaPeloMestre.get("atual").asInt());
+        assertEquals(30, vistaPeloMestre.get("maxima").asInt());
+        assertEquals(70, vistaPeloMestre.get("percentual").asInt());
+
+        JsonNode vistaPelaDona = participante(ultimoCombate(sessaoAria), "20").get("vida");
+        assertEquals(20, vistaPelaDona.get("atual").asInt());
+        assertEquals(30, vistaPelaDona.get("maxima").asInt());
+
+        JsonNode vistaPorBrom = participante(ultimoCombate(sessaoBrom), "20").get("vida");
+        assertTrue(vistaPorBrom.get("atual").isNull());
+        assertTrue(vistaPorBrom.get("maxima").isNull());
+        assertEquals(70, vistaPorBrom.get("percentual").asInt());
+    }
+
+    @Test
+    void deveEsconderAVidaDoMonstroDosJogadoresAteOMestreMostrarESemNumeros() throws Exception {
+        iniciarComAriaETresGoblins();
+        assertTrue(participante(ultimoCombate(sessaoAria), "monstro-1").get("vida").isNull());
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        ajustarVida(sessaoMestre, "{\"entradaId\":\"monstro-1\",\"vidaAtual\":3}");
+
+        JsonNode goblin = participante(ultimoCombate(sessaoMestre), "monstro-1").get("vida");
+        assertEquals(3, goblin.get("atual").asInt());
+        assertEquals(7, goblin.get("maxima").asInt());
+        assertEquals(7, participante(ultimoCombate(sessaoMestre), "monstro-2").get("vida").get("atual").asInt());
+        assertTrue(recebidas(sessaoAria, "COMBATE").isEmpty());
+
+        ajustarVida(sessaoMestre, "{\"entradaId\":\"monstro-1\",\"vidaVisivel\":true}");
+
+        JsonNode vistoPelaAria = participante(ultimoCombate(sessaoAria), "monstro-1").get("vida");
+        assertTrue(vistoPelaAria.get("atual").isNull());
+        assertTrue(vistoPelaAria.get("maxima").isNull());
+        assertEquals(45, vistoPelaAria.get("percentual").asInt());
+        assertTrue(participante(ultimoCombate(sessaoAria), "monstro-2").get("vida").isNull());
+    }
+
+    @Test
+    void deveNegarAoJogadorAjustarOuMostrarAVidaDeUmToken() throws Exception {
+        iniciarComAriaETresGoblins();
+
+        ajustarVida(sessaoAria, "{\"entradaId\":\"monstro-1\",\"vidaAtual\":0}");
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+
+        ajustarVida(sessaoAria, "{\"entradaId\":\"monstro-1\",\"vidaVisivel\":true}");
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+
+        JsonNode goblin = participante(ultimoCombate(sessaoMestre), "monstro-1");
+        assertEquals(7, goblin.get("vida").get("atual").asInt());
+        assertFalse(goblin.get("vidaVisivel").asBoolean());
+    }
+
+    @Test
+    void deveRecusarAoMestreMudarNaArenaAVidaDeUmJogador() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        ajustarVida(sessaoMestre, "{\"entradaId\":\"20\",\"vidaAtual\":1}");
+
+        assertEquals("A vida de Lyra vem da ficha do jogador.", ultimoAviso(sessaoMestre));
+        assertEquals(20, participante(ultimoCombate(sessaoMestre), "20").get("vida").get("atual").asInt());
+    }
+
+    @Test
+    void deveAtualizarABarraDoJogadorQuandoAVidaDaFichaMuda() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        handler.aoAlterarVidaDaFicha(new VidaDaFichaAlteradaEvent(120L, 5, 30));
+
+        assertEquals(5, participante(ultimoCombate(sessaoMestre), "20").get("vida").get("atual").asInt());
+        assertEquals(5, participante(ultimoCombate(sessaoAria), "20").get("vida").get("atual").asInt());
+        assertEquals(20, participante(ultimoCombate(sessaoBrom), "20").get("vida").get("percentual").asInt());
+        assertTrue(recebidas(sessaoCael, "COMBATE").isEmpty());
+    }
+
+    private static String sombraEm(int... indices) {
+        java.util.BitSet celulas = new java.util.BitSet();
+        for (int indice : indices) {
+            celulas.set(indice);
+        }
+        return java.util.Base64.getEncoder().encodeToString(celulas.toByteArray());
+    }
+
+    private void pintar(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_EFEITOS\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveEsconderDosJogadoresOMonstroNaSombraEOTurnoDele() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        adicionarAoCombate("{\"monstros\":[{\"personagemId\":500,\"quantidade\":1}]}");
+        mover(sessaoMestre, "{\"entradaId\":\"monstro-1\",\"x\":10,\"y\":5}");
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        pintar(sessaoMestre, "{\"sombra\":\"" + sombraEm(5 * 20 + 10) + "\"}");
+
+        JsonNode doMestre = ultimoCombate(sessaoMestre);
+        assertTrue(participante(doMestre, "monstro-1").get("naSombra").asBoolean());
+        assertEquals(sombraEm(5 * 20 + 10), doMestre.get("arena").get("sombra").asText());
+        JsonNode daAria = ultimoCombate(sessaoAria);
+        assertEquals(sombraEm(5 * 20 + 10), daAria.get("arena").get("sombra").asText());
+        for (JsonNode participante : daAria.get("participantes")) {
+            assertNotEquals("monstro-1", participante.get("id").asText());
+        }
+        for (String payload : payloads(sessaoAria)) {
+            assertFalse(payload.contains("Goblin"), payload);
+        }
+
+        pintar(sessaoMestre, "{\"sombra\":\"\"}");
+
+        assertEquals("Goblin", participante(ultimoCombate(sessaoAria), "monstro-1").get("nomePersonagem").asText());
+    }
+
+    @Test
+    void deveDeixarSoOMestrePintarSombraENevoa() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        pintar(sessaoAria, "{\"sombra\":\"" + sombraEm(0) + "\"}");
+
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+        assertEquals("", ultimoCombate(sessaoMestre).get("arena").get("sombra").asText());
+    }
+
+    @Test
+    void deveRecusarAreaPintadaQueNaoDaParaLer() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        pintar(sessaoMestre, "{\"nevoa\":\"***\"}");
+
+        assertEquals("Não foi possível ler as áreas pintadas.", ultimoAviso(sessaoMestre));
+    }
+
+    @Test
+    void deveDeixarSoOMestreMostrarOMapaEmPreparo() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        enviar(sessaoAria, "{\"type\":\"ARENA_MOSTRAR_MAPA\"}");
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+
+        enviar(sessaoMestre, "{\"type\":\"ARENA_MOSTRAR_MAPA\"}");
+        assertEquals("O mapa já está à mostra para os jogadores.", ultimoAviso(sessaoMestre));
+    }
+
+    @Test
+    void deveMostrarOsClimasPintadosPeloMestreATodosDoCombate() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        pintar(sessaoMestre, "{\"chuva\":\"" + sombraEm(3) + "\",\"brasas\":\"" + sombraEm(4) + "\"}");
+
+        JsonNode arena = ultimoCombate(sessaoAria).get("arena");
+        assertEquals(sombraEm(3), arena.get("chuva").asText());
+        assertEquals(sombraEm(4), arena.get("brasas").asText());
+        assertEquals("", arena.get("neve").asText());
+
+        pintar(sessaoBrom, "{\"neve\":\"" + sombraEm(5) + "\"}");
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoBrom));
+        assertEquals("", ultimoCombate(sessaoMestre).get("arena").get("neve").asText());
+    }
+
+    @Test
+    void deveMarcarOTokenEAvisarAMesaQuandoOPersonagemFicaComSobrecarga() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        handler.aoAlterarCargaDaFicha(new CargaDaFichaAlteradaEvent(120L, "Lyra", NivelDeCarga.SOBRECARGA, List.of(1L)));
+
+        assertEquals("SOBRECARGA", participante(ultimoCombate(sessaoBrom), "20").get("carga").asText());
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael)) {
+            assertEquals("Lyra está com sobrecarga: carrega mais peso do que pode.", ultimoAviso(sessao));
+        }
+
+        handler.aoAlterarCargaDaFicha(new CargaDaFichaAlteradaEvent(120L, "Lyra", NivelDeCarga.NORMAL, List.of(1L)));
+
+        assertEquals("NORMAL", participante(ultimoCombate(sessaoMestre), "20").get("carga").asText());
+        assertEquals("Lyra voltou a carregar um peso normal.", ultimoAviso(sessaoAria));
+    }
+
+    @Test
+    void deveMarcarOMonstroSemAvisarNoChatQuandoAFichaDoMestreFicaComSobrecarga() throws Exception {
+        iniciarComAriaETresGoblins();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        handler.aoAlterarCargaDaFicha(new CargaDaFichaAlteradaEvent(500L, "Goblin", NivelDeCarga.SOBRECARGA_PESADA,
+                List.of()));
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        assertEquals("SOBRECARGA_PESADA", participante(combate, "monstro-1").get("carga").asText());
+        assertEquals("SOBRECARGA_PESADA", participante(combate, "monstro-3").get("carga").asText());
+        assertTrue(recebidas(sessaoAria, "SISTEMA").isEmpty());
     }
 }

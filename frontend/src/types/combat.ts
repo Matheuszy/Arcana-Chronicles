@@ -1,4 +1,5 @@
 import type { RollMode } from './chat';
+import type { LoadLevel } from './character';
 
 export type CombatPhase = 'INICIATIVA' | 'EM_ANDAMENTO';
 
@@ -32,6 +33,108 @@ export function reactionLabel(reaction: Reaction): string {
   return reaction.tipo === 'OUTRA' ? reaction.descricao : `${REACTION_KIND_LABEL[reaction.tipo]}: ${reaction.descricao}`;
 }
 
+export type TokenSize = 'MINUSCULO' | 'PEQUENO' | 'MEDIO' | 'GRANDE' | 'ENORME' | 'IMENSO';
+
+export const TOKEN_SIZES: TokenSize[] = ['MINUSCULO', 'PEQUENO', 'MEDIO', 'GRANDE', 'ENORME', 'IMENSO'];
+
+export const TOKEN_SIZE_LABEL: Record<TokenSize, string> = {
+  MINUSCULO: 'Minúsculo',
+  PEQUENO: 'Pequeno',
+  MEDIO: 'Médio',
+  GRANDE: 'Grande',
+  ENORME: 'Enorme',
+  IMENSO: 'Imenso',
+};
+
+export const TOKEN_SIDE: Record<TokenSize, number> = {
+  MINUSCULO: 1,
+  PEQUENO: 1,
+  MEDIO: 1,
+  GRANDE: 2,
+  ENORME: 3,
+  IMENSO: 4,
+};
+
+export type TokenCategory = 'JOGADOR' | 'ALIADO' | 'MONSTRO' | 'CHEFE';
+
+export const TOKEN_CATEGORY_LABEL: Record<TokenCategory, string> = {
+  JOGADOR: 'jogador',
+  ALIADO: 'NPC aliado',
+  MONSTRO: 'monstro',
+  CHEFE: 'chefe',
+};
+
+export interface ArenaConfig {
+  largura: number;
+  altura: number;
+  metrosPorQuadrado: number;
+}
+
+export interface ArenaBackground {
+  larguraPx: number;
+  alturaPx: number;
+  atualizadoEm: string;
+  quadradoPx: number;
+  deslocamentoXPx: number;
+  deslocamentoYPx: number;
+  linhasVisiveis: boolean;
+  emPreparo?: boolean;
+}
+
+export interface ArenaState extends ArenaConfig {
+  fundo: ArenaBackground | null;
+  sombra?: string;
+  nevoa?: string;
+  chuva?: string;
+  neve?: string;
+  brasas?: string;
+  mapaEmPreparo?: boolean;
+}
+
+export interface ArenaEffects {
+  sombra?: string;
+  nevoa?: string;
+  chuva?: string;
+  neve?: string;
+  brasas?: string;
+}
+
+export interface GridCalibration {
+  quadradoPx: number;
+  deslocamentoXPx: number;
+  deslocamentoYPx: number;
+  linhasVisiveis: boolean;
+  metrosPorQuadrado: number;
+}
+
+export const ARENA_MIN_SIDE = 5;
+export const ARENA_MAX_SIDE = 50;
+export const GRID_MIN_CELL_PX = 10;
+export const GRID_MAX_CELL_PX = 400;
+export const ARENA_BACKGROUND_MAX_SIDE = 2048;
+export const ARENA_BACKGROUND_MAX_BYTES = 800 * 1024;
+
+export interface TokenHealth {
+  atual: number | null;
+  maxima: number | null;
+  percentual: number;
+}
+
+export type HealthTone = 'cheia' | 'media' | 'baixa' | 'caida';
+
+export function healthTone(health: TokenHealth): HealthTone {
+  if (health.percentual <= 0) return 'caida';
+  if (health.percentual > 50) return 'cheia';
+  if (health.percentual > 25) return 'media';
+  return 'baixa';
+}
+
+export function describeHealth(health: TokenHealth): string {
+  if (health.atual !== null && health.maxima !== null) return `vida ${health.atual} de ${health.maxima}`;
+  if (health.percentual <= 0) return 'caído';
+  return `vida em ${health.percentual}%`;
+}
+
 export interface CombatEntry {
   id: string;
   tipo: CombatEntryKind;
@@ -47,6 +150,15 @@ export interface CombatEntry {
   reacaoUsada: boolean;
   reacaoAberta: Reaction | null;
   iniciativa: Initiative | null;
+  x: number | null;
+  y: number | null;
+  tamanho: TokenSize;
+  categoria: TokenCategory;
+  vida?: TokenHealth | null;
+  vidaVisivel?: boolean;
+  naSombra?: boolean;
+  carga?: LoadLevel;
+  fotoAtualizadaEm?: string | null;
 }
 
 export interface Combat {
@@ -57,6 +169,7 @@ export interface Combat {
   turnoDe: string | null;
   controladorDoTurno: number | null;
   turnoOculto: boolean;
+  arena: ArenaState;
   participantes: CombatEntry[];
 }
 
@@ -81,6 +194,13 @@ export interface CombatArrival {
   nomes: string[];
 }
 
+export interface ArenaPing {
+  combateId: string;
+  x: number;
+  y: number;
+  autor: string;
+}
+
 export interface CombatsView {
   completos: Combat[];
   resumos: CombatSummary[];
@@ -96,6 +216,23 @@ export interface CombatCommand {
   entradaId?: string;
   tipoReacao?: ReactionKind;
   descricao?: string;
+  x?: number;
+  y?: number;
+  largura?: number;
+  altura?: number;
+  metrosPorQuadrado?: number;
+  tamanho?: TokenSize;
+  quadradoPx?: number;
+  deslocamentoXPx?: number;
+  deslocamentoYPx?: number;
+  linhasVisiveis?: boolean;
+  vidaAtual?: number;
+  vidaVisivel?: boolean;
+  sombra?: string;
+  nevoa?: string;
+  chuva?: string;
+  neve?: string;
+  brasas?: string;
 }
 
 export const MAX_MONSTERS_PER_GROUP = 20;

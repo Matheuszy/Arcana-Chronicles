@@ -1,6 +1,9 @@
 package com.arcana.backend.chat;
 
+import com.arcana.backend.character.CargaDaFichaAlteradaEvent;
 import com.arcana.backend.character.RolagemDeFichaPublicadaEvent;
+import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.chat.dice.ModoRolagem;
 import com.arcana.backend.chat.dice.RolagemDadosService;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
@@ -132,6 +135,9 @@ public class MesaChatHandler extends TextWebSocketHandler {
 
         GerenciadorMesasAtivas.Entrada entrada = gerenciadorMesas.entrar(acesso, session.getId(), sessaoSegura);
         MesaAtiva mesa = entrada.mesa();
+        if (entrada.mesaNova()) {
+            combateChat.retomar(mesa);
+        }
         boolean mestreVoltou = ehMestre(acesso) && mesa.cancelarEncerramento();
 
         if (entrada.primeiraConexaoDoUsuario() && mestreVoltou) {
@@ -184,6 +190,7 @@ public class MesaChatHandler extends TextWebSocketHandler {
     @TransactionalEventListener(fallbackExecution = true)
     public void aoAlterarStatusDaMesa(MesaStatusAlteradoEvent evento) {
         if (evento.status() == StatusMesa.ENCERRADA) {
+            combateChat.esquecerCombatesDaMesa(evento.mesaId());
             gerenciadorMesas.encerrar(evento.mesaId())
                     .ifPresent(mesa -> finalizarSessao(mesa, "O mestre encerrou a mesa."));
             return;
@@ -231,6 +238,34 @@ public class MesaChatHandler extends TextWebSocketHandler {
     }
 
     @TransactionalEventListener(fallbackExecution = true)
+    public void aoAlterarVidaDaFicha(VidaDaFichaAlteradaEvent evento) {
+        for (MesaAtiva mesa : gerenciadorMesas.ativas()) {
+            combateChat.atualizarVidaDaFicha(mesa, evento.personagemId(), evento.atual(), evento.maxima());
+        }
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void aoAlterarCargaDaFicha(CargaDaFichaAlteradaEvent evento) {
+        for (MesaAtiva mesa : gerenciadorMesas.ativas()) {
+            combateChat.atualizarCargaDaFicha(mesa, evento.personagemId(), evento.nivel());
+            if (evento.mesasDoPersonagem().contains(mesa.getMesaId())) {
+                ChatMessage aviso = systemMessage(String.valueOf(mesa.getMesaId()),
+                        avisoDeCarga(evento.nomePersonagem(), evento.nivel()));
+                mesa.registrar(aviso);
+                broadcast(mesa, aviso, null);
+            }
+        }
+    }
+
+    private static String avisoDeCarga(String nomePersonagem, NivelDeCarga nivel) {
+        return switch (nivel) {
+            case NORMAL -> nomePersonagem + " voltou a carregar um peso normal.";
+            case SOBRECARGA -> nomePersonagem + " está com sobrecarga: carrega mais peso do que pode.";
+            case SOBRECARGA_PESADA -> nomePersonagem + " está com sobrecarga pesada: mal consegue se mover com tanto peso.";
+        };
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
     public void aoAlterarParticipantes(ParticipantesAlteradosEvent evento) {
         gerenciadorMesas.buscar(evento.mesaId()).ifPresent(mesa ->
                 broadcast(mesa, eventoDaMesa(String.valueOf(evento.mesaId()), ChatMessage.Type.PARTICIPANTES), null));
@@ -260,14 +295,14 @@ public class MesaChatHandler extends TextWebSocketHandler {
             } catch (IOException | IllegalStateException ignored) {}
         }
 
-        gerenciadorMesas.buscar(evento.mesaId()).ifPresent(mesa -> {
+        gerenciadorMesas.buscar(evento.mesaId()).ifPresentOrElse(mesa -> {
             desafioChat.aoJogadorSair(mesa, evento.userId());
             salaChat.aoJogadorSair(mesa, evento.userId());
             combateChat.aoJogadorSair(mesa, evento.userId());
             cancelarDesafiosSeCombateAcabou(mesa);
             broadcast(mesa, eventoDaMesa(tableId, ChatMessage.Type.PARTICIPANTES), null);
             broadcast(mesa, presenca(mesa, tableId), null);
-        });
+        }, () -> combateChat.aoJogadorSairSemSessao(evento.mesaId(), evento.userId()));
     }
 
     private void agendarEncerramentoPorAusenciaDoMestre(MesaAtiva mesa) {
@@ -337,6 +372,7 @@ public class MesaChatHandler extends TextWebSocketHandler {
         message.setCombates(null);
         message.setEntradaNoCombate(null);
         message.setReacao(null);
+        message.setMarcador(null);
 
         if (message.getType() == ChatMessage.Type.SESSAO_ENCERRAR) {
             encerrarSessaoPeloMestre(session, acesso);

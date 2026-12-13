@@ -11,7 +11,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class FotoDoPersonagemService {
@@ -38,6 +41,17 @@ public class FotoDoPersonagemService {
     @Transactional(readOnly = true)
     public Optional<FotoDoPersonagemDto> buscarDePersonagem(Long personagemId) {
         return fotoRepository.findById(personagemId).map(FotoDoPersonagemDto::from);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, LocalDateTime> atualizacoes(Collection<Long> personagemIds) {
+        if (personagemIds.isEmpty()) {
+            return Map.of();
+        }
+        return fotoRepository.buscarAtualizacoes(personagemIds).stream()
+                .collect(Collectors.toMap(
+                        FotoDoPersonagemRepository.AtualizacaoDeFoto::getPersonagemId,
+                        FotoDoPersonagemRepository.AtualizacaoDeFoto::getAtualizadaEm));
     }
 
     @Transactional

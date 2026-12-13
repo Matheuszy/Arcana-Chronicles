@@ -53,6 +53,7 @@ import ParticipantsPanel from './ParticipantsPanel';
 import InviteFriendsPanel from './InviteFriendsPanel';
 import PrivateSheetsPanel from './PrivateSheetsPanel';
 import CombatAlert, { CombatAlertKind } from './CombatAlert';
+import Arena, { ArenaNotice } from './Arena/Arena';
 import './TableRoom.css';
 import './Challenge.css';
 import './Combat.css';
@@ -114,6 +115,17 @@ const TAB_LABEL: Record<RoomTab, string> = {
 
 const isChannel = (tab: RoomTab): tab is Channel => (CHANNELS as string[]).includes(tab);
 
+function isFirstArenaAlert(combatId: string): boolean {
+  const key = `arcana:aviso-da-arena:${combatId}`;
+  try {
+    if (window.sessionStorage.getItem(key)) return false;
+    window.sessionStorage.setItem(key, '1');
+  } catch {
+    return true;
+  }
+  return true;
+}
+
 type MessagesByChannel = Record<Channel, ChatMessage[]>;
 type UnreadByChannel = Record<Channel, number>;
 
@@ -165,6 +177,11 @@ export default function TableRoom() {
   const [editingSheet, setEditingSheet] = useState<{ id?: string; character?: Character } | null>(null);
   const [draft, setDraft] = useState('');
   const [composerError, setComposerError] = useState<string | null>(null);
+  const [arenaOpen, setArenaOpen] = useState(false);
+  const [arenaChatOpen, setArenaChatOpen] = useState(false);
+  const [arenaUnread, setArenaUnread] = useState(0);
+  const [arenaNotice, setArenaNotice] = useState<ArenaNotice | null>(null);
+  const chatHiddenRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const me = table?.participants.find((p) => String(p.userId) === String(userId));
@@ -202,6 +219,7 @@ export default function TableRoom() {
     combats,
     summaries: combatSummaries,
     arrival: combatArrival,
+    ping: arenaPing,
     handleMessage: handleCombatMessage,
     reset: resetCombat,
   } = useCombat();
@@ -218,6 +236,35 @@ export default function TableRoom() {
     ? 'Você tem um teste em andamento. A única rolagem permitida é a do teste.'
     : BLOCKED_ROLL_DURING_COMBAT;
   const sideTabs = isMaster ? SIDE_TABS : SIDE_TABS.filter((tab) => tab !== 'COMBATE');
+  const arenaCombats = isMaster ? combats : myCombat ? [myCombat] : [];
+  const arenaAvailable = arenaCombats.length > 0;
+  useEffect(() => {
+    chatHiddenRef.current = arenaOpen && !arenaChatOpen;
+  }, [arenaOpen, arenaChatOpen]);
+
+  useEffect(() => {
+    if (arenaOpen && !arenaAvailable) {
+      setArenaOpen(false);
+      setArenaChatOpen(false);
+    }
+  }, [arenaOpen, arenaAvailable]);
+
+  const openArena = () => {
+    setArenaOpen(true);
+    setArenaChatOpen(false);
+    setArenaUnread(0);
+  };
+
+  const closeArena = () => {
+    setArenaOpen(false);
+    setArenaChatOpen(false);
+    setArenaUnread(0);
+  };
+
+  const toggleArenaChat = () => {
+    setArenaChatOpen((open) => !open);
+    setArenaUnread(0);
+  };
   const turnKey = turnCombat ? `${turnCombat.id}-${turnCombat.rodada}` : null;
 
   const activeChallengeCount = challenges.filter(
@@ -243,7 +290,7 @@ export default function TableRoom() {
     turnCombat?.participantes.find((entry) => entry.id === turnCombat.turnoDe)?.nomePersonagem ?? '';
   const turnRound = turnCombat?.rodada ?? 0;
   const [combatAlerts, setCombatAlerts] = useState<
-    { key: string; kind: CombatAlertKind; title: string; detail: string }[]
+    { key: string; kind: CombatAlertKind; title: string; detail: string; arena?: boolean }[]
   >([]);
   const dismissCombatAlert = useCallback(() => setCombatAlerts((current) => current.slice(1)), []);
   const lastAnnouncedTurn = useRef<string | null>(null);
@@ -277,6 +324,17 @@ export default function TableRoom() {
           ],
     );
   }, [combatArrival]);
+
+  const myCombatId = myCombat?.id ?? null;
+  const myCombatName = myCombat?.nome ?? '';
+
+  useEffect(() => {
+    if (!myCombatId || !isFirstArenaAlert(myCombatId)) return;
+    setCombatAlerts((current) => [
+      ...current,
+      { key: `inicio-${myCombatId}`, kind: 'start', title: 'Combate!', detail: myCombatName, arena: true },
+    ]);
+  }, [myCombatId, myCombatName]);
 
   const loadTable = useCallback(() => {
     if (!id) return;
@@ -352,6 +410,10 @@ export default function TableRoom() {
         setMessages((prev) => ({ ...prev, [channel]: [...prev[channel], msg] }));
         if (channel !== activeChannelRef.current) {
           setUnread((prev) => ({ ...prev, [channel]: prev[channel] + 1 }));
+        }
+        if (chatHiddenRef.current) {
+          setArenaUnread((count) => count + 1);
+          if (msg.type === 'SISTEMA') setArenaNotice({ key: Date.now(), text: msg.content });
         }
       }
     });
@@ -632,7 +694,7 @@ export default function TableRoom() {
     myCombat !== null && !isMyTurn(myCombat, viewerId) ? 'Durante o combate, você só pode pedir um teste no seu turno.' : undefined;
 
   return (
-    <section className="room">
+    <section className={`room ${arenaOpen ? 'room--arena' : ''} ${arenaOpen && arenaChatOpen ? 'room--chat-open' : ''}`}>
       <aside className="room-side card">
         <header className="room-side-head">
           <h2>{table.name}</h2>
@@ -879,7 +941,67 @@ export default function TableRoom() {
         </div>
       </aside>
 
+      {arenaOpen && (
+        <Arena
+          tableId={id}
+          combats={arenaCombats}
+          viewerId={viewerId}
+          isMaster={isMaster}
+          canSend={canSend}
+          paused={Boolean(isPaused)}
+          chatOpen={arenaChatOpen}
+          chatUnread={arenaUnread}
+          notice={arenaNotice}
+          onToggleChat={toggleArenaChat}
+          onClose={closeArena}
+          onMove={chatService.moveToken.bind(chatService)}
+          onConfigure={chatService.configureArena.bind(chatService)}
+          onCalibrate={chatService.calibrateArena.bind(chatService)}
+          onResize={chatService.resizeToken.bind(chatService)}
+          ping={arenaPing}
+          onPing={chatService.pingArena.bind(chatService)}
+          onSetHealth={chatService.setTokenHealth.bind(chatService)}
+          onShowHealth={chatService.showTokenHealth.bind(chatService)}
+          onPaint={chatService.paintArena.bind(chatService)}
+          onShowMap={chatService.showArenaMap.bind(chatService)}
+          renderActions={(combat) => (
+            <CombatBoard
+              combats={[combat]}
+              summaries={[]}
+              viewerId={viewerId}
+              isMaster={isMaster}
+              canSend={canSend}
+              onRollInitiative={chatService.rollInitiative.bind(chatService)}
+              onRollMonsters={chatService.rollMonsterInitiative.bind(chatService)}
+              onPassTurn={chatService.passTurn.bind(chatService)}
+              onReveal={chatService.revealInCombat.bind(chatService)}
+              onReact={chatService.react.bind(chatService)}
+              onEndReaction={chatService.endReaction.bind(chatService)}
+              onAllowReroll={chatService.allowInitiativeReroll.bind(chatService)}
+              onEnd={chatService.endCombat.bind(chatService)}
+            />
+          )}
+        />
+      )}
+
+      {arenaOpen && (
+        <div className="arena-drawer-head">
+          <h2>Chat da mesa</h2>
+          <button type="button" className="btn btn-ghost" onClick={() => setArenaChatOpen(false)}>
+            Fechar
+          </button>
+        </div>
+      )}
+
       <div className="room-chat card">
+        {!arenaOpen && arenaAvailable && (
+          <div className="arena-launch">
+            <span>{isMaster ? 'Veja e mova os tokens no mapa do combate.' : 'Seu combate tem um mapa.'}</span>
+            <button type="button" className="btn btn-primary" onClick={openArena}>
+              🗺 Abrir Arena
+            </button>
+          </div>
+        )}
         {sessionEndedReason && (
           <div className="session-ended">
             <span>{sessionEndedReason} O histórico do chat foi apagado.</span>
@@ -911,7 +1033,7 @@ export default function TableRoom() {
             A mesa está pausada pelo mestre. Mensagens e rolagens ficam bloqueadas até ela ser retomada.
           </div>
         )}
-        <CombatBoard
+        {!arenaOpen && <CombatBoard
           combats={combats}
           summaries={combatSummaries}
           viewerId={viewerId}
@@ -925,7 +1047,7 @@ export default function TableRoom() {
           onEndReaction={chatService.endReaction.bind(chatService)}
           onAllowReroll={chatService.allowInitiativeReroll.bind(chatService)}
           onEnd={chatService.endCombat.bind(chatService)}
-        />
+        />}
         <Tabs
           label="Canais da mesa"
           idPrefix={TABS_ID}
@@ -1096,6 +1218,17 @@ export default function TableRoom() {
           kind={combatAlerts[0].kind}
           title={combatAlerts[0].title}
           detail={combatAlerts[0].detail}
+          action={
+            combatAlerts[0].arena && !arenaOpen
+              ? {
+                  label: '🗺 Abrir Arena',
+                  onClick: () => {
+                    openArena();
+                    dismissCombatAlert();
+                  },
+                }
+              : undefined
+          }
           onClose={dismissCombatAlert}
         />
       )}

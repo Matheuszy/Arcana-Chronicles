@@ -42,6 +42,7 @@ public class RolagemDeFichaService {
     private final MesaRepository mesaRepository;
     private final RolagemDadosService rolagemDadosService;
     private final ApplicationEventPublisher eventos;
+    private final AvisosDaFicha avisos;
     private final Clock clock;
     private final SessoesAtivasDeMesa sessoesAtivas;
 
@@ -57,6 +58,7 @@ public class RolagemDeFichaService {
         this.mesaRepository = mesaRepository;
         this.rolagemDadosService = rolagemDadosService;
         this.eventos = eventos;
+        this.avisos = new AvisosDaFicha(eventos, mesaRepository);
         this.clock = clock;
         this.sessoesAtivas = sessoesAtivas;
     }
@@ -64,6 +66,7 @@ public class RolagemDeFichaService {
     @Transactional
     public ResultadoRolagemDeFichaDto rolarVida(Long personagemId, Long donoId, RolagemDeVidaRequestDto pedido) {
         Personagem personagem = buscarDoDono(personagemId, donoId);
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         int lados = pedido.lados();
         if (!PersonagemService.DADOS_DE_VIDA.contains(lados)) {
             throw new IllegalArgumentException("O dado de vida deve ser d6, d8, d10 ou d12.");
@@ -75,7 +78,7 @@ public class RolagemDeFichaService {
         personagem.setHpMax(personagem.getHpMax() + total);
         personagem.setHpCurrent(personagem.getHpCurrent() + total);
 
-        return registrar(personagem, donoId, TipoRolagemFicha.VIDA, "Vida máxima +" + total,
+        return registrar(personagem, antes, donoId, TipoRolagemFicha.VIDA, "Vida máxima +" + total,
                 expressao(pedido.quantidade(), lados, modificador), lados, dados, total);
     }
 
@@ -83,6 +86,7 @@ public class RolagemDeFichaService {
     public ResultadoRolagemDeFichaDto gastarDadosDeVida(Long personagemId, Long donoId,
                                                         GastoDeDadosDeVidaRequestDto pedido) {
         Personagem personagem = buscarDoDono(personagemId, donoId);
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         if (pedido.classe() >= personagem.getClasses().size()) {
             throw new IllegalArgumentException("Essa classe não existe na ficha.");
         }
@@ -105,13 +109,14 @@ public class RolagemDeFichaService {
         classe.setDadosVidaDisponiveis(classe.getDadosVidaDisponiveis() - quantidade);
 
         String descricao = "Recuperou " + recuperado + " de vida com dados de vida de " + classe.getClasse();
-        return registrar(personagem, donoId, TipoRolagemFicha.DADOS_DE_VIDA, descricao,
+        return registrar(personagem, antes, donoId, TipoRolagemFicha.DADOS_DE_VIDA, descricao,
                 expressao(quantidade, classe.getDadoVida(), modificador), classe.getDadoVida(), dados, total);
     }
 
     @Transactional
     public ResultadoRolagemDeFichaDto rolarMoedas(Long personagemId, Long donoId, RolagemDeMoedasRequestDto pedido) {
         Personagem personagem = buscarDoDono(personagemId, donoId);
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         if (personagem.isMoedasRoladas()) {
             throw new RegraDeNegocioException(
                     "As moedas desta ficha já foram roladas. Acrescente moedas conforme a história.");
@@ -131,7 +136,7 @@ public class RolagemDeFichaService {
         personagem.setMoedasRoladas(true);
 
         String expressao = expressaoDeMoedas(pedido.quantidade(), pedido.lados(), modificador, multiplicador);
-        return registrar(personagem, donoId, TipoRolagemFicha.MOEDAS, moeda.getNome() + " +" + total,
+        return registrar(personagem, antes, donoId, TipoRolagemFicha.MOEDAS, moeda.getNome() + " +" + total,
                 expressao, pedido.lados(), dados, total);
     }
 
@@ -148,7 +153,7 @@ public class RolagemDeFichaService {
                 .toList();
     }
 
-    private ResultadoRolagemDeFichaDto registrar(Personagem personagem, Long donoId, TipoRolagemFicha tipo,
+    private ResultadoRolagemDeFichaDto registrar(Personagem personagem, AvisosDaFicha.Estado antes, Long donoId, TipoRolagemFicha tipo,
                                                  String descricao, String expressao, int lados,
                                                  List<Integer> dados, int total) {
         String resultados = dados.stream().map(String::valueOf).collect(Collectors.joining(","));
@@ -156,6 +161,7 @@ public class RolagemDeFichaService {
                 resultados, total, LocalDateTime.now(clock)));
         rolagemRepository.manterApenasAsMaisRecentes(personagem.getId(), LIMITE_DO_HISTORICO);
         Personagem salvo = personagemRepository.save(personagem);
+        avisos.avisarMudancas(salvo, antes);
         publicarNasMesas(salvo, donoId, expressao, lados, dados, total, descricao);
         return new ResultadoRolagemDeFichaDto(RolagemDeFichaDto.from(rolagem), PersonagemResponseDto.from(salvo));
     }

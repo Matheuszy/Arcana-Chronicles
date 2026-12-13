@@ -309,6 +309,21 @@ public class MesaService {
         return personagem;
     }
 
+    @Transactional(readOnly = true)
+    public Long mestreDaMesa(Long mesaId) {
+        return findOrThrow(mesaId).getMasterId();
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> jogadoresDaMesa(Long mesaId) {
+        return mesaRepository.findById(mesaId)
+                .map(mesa -> mesa.getParticipants().stream()
+                        .filter(p -> "JOGADOR".equals(p.getRole()))
+                        .map(Participante::getUserId)
+                        .collect(Collectors.toSet()))
+                .orElse(Set.of());
+    }
+
     @Transactional
     public FichaDeParticipante buscarFichaDoJogadorNaMesa(Long mesaId, Long jogadorId) {
         Mesa mesa = findOrThrow(mesaId);

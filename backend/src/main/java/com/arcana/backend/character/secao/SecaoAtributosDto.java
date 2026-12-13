@@ -23,7 +23,8 @@ public record SecaoAtributosDto(
         PersonagemResponseDto.AtributosDto attributes,
         Map<String, Integer> savingThrows,
         Map<String, Integer> skills,
-        int percepcaoPassiva
+        int percepcaoPassiva,
+        PersonagemResponseDto.CargaDto carga
 ) {
     public static SecaoAtributosDto from(Personagem p) {
         return new SecaoAtributosDto(
@@ -43,6 +44,7 @@ public record SecaoAtributosDto(
                 PersonagemResponseDto.atributos(p),
                 PersonagemResponseDto.salvaguardasEmOrdem(p),
                 PersonagemResponseDto.periciasEmOrdem(p),
-                p.calcularPercepcaoPassiva());
+                p.calcularPercepcaoPassiva(),
+                PersonagemResponseDto.carga(p));
     }
 }

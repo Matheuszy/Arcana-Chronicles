@@ -43,6 +43,7 @@ import com.arcana.backend.user.repository.UsuarioRepositorie;
 import com.arcana.backend.user.service.RegrasDePapel;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,6 +73,7 @@ public class PersonagemService {
     private final Clock clock;
     private final RegrasDePapel regrasDePapel;
     private final MesaRepository mesaRepository;
+    private final AvisosDaFicha avisos;
 
     public PersonagemService(PersonagemRepository personagemRepository,
                              UsuarioRepositorie usuarioRepositorie,
@@ -83,7 +85,8 @@ public class PersonagemService {
                              RolagemDeFichaRepository rolagemDeFichaRepository,
                              Clock clock,
                              RegrasDePapel regrasDePapel,
-                             MesaRepository mesaRepository) {
+                             MesaRepository mesaRepository,
+                             ApplicationEventPublisher eventos) {
         this.personagemRepository = personagemRepository;
         this.usuarioRepositorie = usuarioRepositorie;
         this.objectMapper = objectMapper;
@@ -95,6 +98,7 @@ public class PersonagemService {
         this.clock = clock;
         this.regrasDePapel = regrasDePapel;
         this.mesaRepository = mesaRepository;
+        this.avisos = new AvisosDaFicha(eventos, mesaRepository);
     }
 
     /** Lista todos os personagens de um usuário, opcionalmente filtrados por tipo */
@@ -151,8 +155,11 @@ public class PersonagemService {
         if (dto.kind() != personagem.getKind()) {
             exigirFichaForaDeMesaParaTrocarDeTipo(personagem);
         }
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         mapDtoToEntity(dto, personagem);
-        return PersonagemResponseDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        avisos.avisarMudancas(salvo, antes);
+        return PersonagemResponseDto.from(salvo);
     }
 
     @Transactional
@@ -165,8 +172,11 @@ public class PersonagemService {
     @Transactional
     public PersonagemResponseDto acrescentarMoedas(Long id, Long ownerId, Moeda moeda, int quantidade) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         personagem.acrescentarMoedas(moeda, quantidade);
-        return PersonagemResponseDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        avisos.avisarMudancas(salvo, antes);
+        return PersonagemResponseDto.from(salvo);
     }
 
     @Transactional
@@ -224,8 +234,11 @@ public class PersonagemService {
     @Transactional
     public SecaoAtributosDto atualizarSecaoAtributos(Long id, SecaoAtributosRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         aplicarAtributos(dto, personagem);
-        return SecaoAtributosDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        avisos.avisarMudancas(salvo, antes);
+        return SecaoAtributosDto.from(salvo);
     }
 
     @Transactional
@@ -238,8 +251,11 @@ public class PersonagemService {
     @Transactional
     public SecaoEquipamentoDto atualizarSecaoEquipamento(Long id, SecaoEquipamentoRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         aplicarEquipamento(dto, personagem);
-        return SecaoEquipamentoDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        avisos.avisarMudancas(salvo, antes);
+        return SecaoEquipamentoDto.from(salvo);
     }
 
     @Transactional

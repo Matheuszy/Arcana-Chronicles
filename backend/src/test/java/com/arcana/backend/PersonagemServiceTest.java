@@ -82,7 +82,8 @@ class PersonagemServiceTest {
         sessoesAtivas = mock(SessoesAtivasDeMesa.class);
         service = new PersonagemService(personagemRepository, usuarioRepositorie, new ObjectMapper(), sessoesAtivas,
                 pacoteRepository, magiaCatalogoRepository, equipamentoCatalogoRepository, rolagemDeFichaRepository,
-                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel(), mesaRepository);
+                Clock.fixed(Instant.parse("2026-11-30T12:00:00Z"), ZoneOffset.UTC), new RegrasDePapel(), mesaRepository,
+                evento -> {});
     }
 
     private Personagem personagemDeAlice() {

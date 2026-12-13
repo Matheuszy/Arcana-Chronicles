@@ -1,6 +1,7 @@
 package com.arcana.backend.chat.combate;
 
 import com.arcana.backend.character.model.Atributo;
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.chat.combate.ComandoCombate.GrupoDeMonstros;
 import com.arcana.backend.chat.dice.ModoRolagem;
 import com.arcana.backend.chat.dice.PedidoRolagem;
@@ -15,6 +16,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.BitSet;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +33,7 @@ public class CombateService {
     static final int MAXIMO_MONSTROS_POR_GRUPO = 20;
     static final int MAXIMO_CARACTERES_DO_NOME = 60;
     static final int MAXIMO_CARACTERES_DA_REACAO = 80;
+    static final int MAXIMO_CARACTERES_DAS_CELULAS = 4 * ((Combate.LADO_MAXIMO_DA_ARENA * Combate.LADO_MAXIMO_DA_ARENA / 8 + 3) / 3);
 
     private final MesaService mesaService;
     private final RolagemDadosService rolagemDados;
@@ -54,7 +59,9 @@ public class CombateService {
         for (Long jogadorId : escolhidos) {
             FichaDeParticipante ficha = mesaService.buscarFichaDoJogadorNaMesa(mesa.getMesaId(), jogadorId);
             combate.adicionarJogador(ficha.jogadorId(), ficha.nomeJogador(), ficha.nomePersonagem(),
-                    ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa());
+                    ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa(), ficha.personagemId(),
+                    vidaDaFicha(ficha));
+            combate.atualizarCargaDaFicha(ficha.personagemId(), ficha.carga());
         }
         for (GrupoDeMonstros grupo : gruposEscolhidos) {
             adicionarGrupo(combate, grupo, fichaDoGrupo(mesa, mestre, grupo));
@@ -85,7 +92,9 @@ public class CombateService {
             Set<String> anteriores = new HashSet<>(alvo.entradasEmOrdem().stream().map(Combate.Entrada::getId).toList());
             for (FichaDeParticipante ficha : fichasDosJogadores) {
                 alvo.adicionarJogador(ficha.jogadorId(), ficha.nomeJogador(), ficha.nomePersonagem(),
-                        ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa());
+                        ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa(), ficha.personagemId(),
+                    vidaDaFicha(ficha));
+                alvo.atualizarCargaDaFicha(ficha.personagemId(), ficha.carga());
             }
             fichasDosGrupos.forEach((grupo, ficha) -> adicionarGrupo(alvo, grupo, ficha));
             alvo.entradasEmOrdem().stream()
@@ -187,6 +196,141 @@ public class CombateService {
                 combate -> combate.encerrarReacao(Combate.idDoJogador(acesso.userId())));
     }
 
+    public CombateDto moverToken(MesaAtiva mesa, AcessoMesaDto acesso, String combateId, String entradaId,
+                                 Integer x, Integer y) {
+        exigirMesaEmAndamento(mesa);
+        if (x == null || y == null) {
+            throw new IllegalArgumentException("Escolha para onde mover o token.");
+        }
+        if (ehMestre(acesso)) {
+            if (entradaId == null || entradaId.isBlank()) {
+                throw new IllegalArgumentException("Escolha o token que vai se mover.");
+            }
+            return mesa.combate().alterar(combateId,
+                    combate -> combate.moverToken(entradaId, x, y, acesso.userId(), true));
+        }
+        String proprioId = Combate.idDoJogador(acesso.userId());
+        if (entradaId != null && !entradaId.equals(proprioId)) {
+            throw new AccessDeniedException("Você só pode mover o seu próprio token.");
+        }
+        return mesa.combate().alterarDoJogador(acesso.userId(),
+                combate -> combate.moverToken(proprioId, x, y, acesso.userId(), false));
+    }
+
+    public CombateDto configurarArena(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, Integer largura,
+                                      Integer altura, Double metrosPorQuadrado) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (largura == null || altura == null) {
+            throw new IllegalArgumentException("Informe a largura e a altura da Arena.");
+        }
+        double metros = metrosPorQuadrado == null ? Combate.METROS_PADRAO_POR_QUADRADO : metrosPorQuadrado;
+        return mesa.combate().alterar(combateId, combate -> combate.configurarArena(largura, altura, metros));
+    }
+
+    public CombateDto calibrarGrade(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, Integer quadradoPx,
+                                    Integer deslocamentoXPx, Integer deslocamentoYPx, Boolean linhasVisiveis,
+                                    Double metrosPorQuadrado) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (quadradoPx == null) {
+            throw new IllegalArgumentException("Informe o tamanho do quadrado na imagem.");
+        }
+        int deslocamentoX = deslocamentoXPx == null ? 0 : deslocamentoXPx;
+        int deslocamentoY = deslocamentoYPx == null ? 0 : deslocamentoYPx;
+        boolean linhas = !Boolean.FALSE.equals(linhasVisiveis);
+        return mesa.combate().alterar(combateId, combate -> combate.calibrarGrade(quadradoPx, deslocamentoX,
+                deslocamentoY, linhas, metrosPorQuadrado == null ? combate.getMetrosPorQuadrado() : metrosPorQuadrado));
+    }
+
+    public CombateDto mudarTamanho(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, String entradaId,
+                                   Combate.Tamanho tamanho) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (entradaId == null || entradaId.isBlank()) {
+            throw new IllegalArgumentException("Escolha o token que vai mudar de tamanho.");
+        }
+        return mesa.combate().alterar(combateId, combate -> combate.mudarTamanho(entradaId, tamanho));
+    }
+
+    public CombateDto ajustarVida(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, String entradaId,
+                                  Integer vidaAtual, Boolean vidaVisivel) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (entradaId == null || entradaId.isBlank()) {
+            throw new IllegalArgumentException("Escolha o token que vai mudar de vida.");
+        }
+        if (vidaAtual == null && vidaVisivel == null) {
+            throw new IllegalArgumentException("Informe a vida do token ou se ela fica visível.");
+        }
+        return mesa.combate().alterar(combateId, combate -> {
+            if (vidaAtual != null) {
+                combate.ajustarVida(entradaId, vidaAtual);
+            }
+            if (vidaVisivel != null) {
+                combate.mostrarVida(entradaId, vidaVisivel);
+            }
+        });
+    }
+
+    public CombateDto aplicarEfeitos(MesaAtiva mesa, AcessoMesaDto mestre, String combateId,
+                                     Map<Combate.Camada, String> pintados) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (pintados == null || pintados.isEmpty()) {
+            throw new IllegalArgumentException("Pinte uma área antes de aplicar.");
+        }
+        Map<Combate.Camada, BitSet> novos = new EnumMap<>(Combate.Camada.class);
+        pintados.forEach((camada, codificadas) -> novos.put(camada, celulasPintadas(codificadas)));
+        return mesa.combate().alterar(combateId, combate -> combate.aplicarEfeitos(novos));
+    }
+
+    public CombateDto mostrarMapa(MesaAtiva mesa, AcessoMesaDto mestre, String combateId) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        return mesa.combate().alterar(combateId, Combate::mostrarMapa);
+    }
+
+    private static BitSet celulasPintadas(String codificadas) {
+        if (codificadas == null) {
+            return null;
+        }
+        if (codificadas.length() > MAXIMO_CARACTERES_DAS_CELULAS) {
+            throw new IllegalArgumentException("As áreas pintadas precisam ficar dentro da Arena.");
+        }
+        try {
+            return BitSet.valueOf(Base64.getDecoder().decode(codificadas));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Não foi possível ler as áreas pintadas.");
+        }
+    }
+
+    public boolean atualizarVidaDaFicha(MesaAtiva mesa, Long personagemId, int atual, int maxima) {
+        return mesa.combate().atualizarVidaDaFicha(personagemId, Combate.Vida.daFicha(atual, maxima));
+    }
+
+    public boolean atualizarCargaDaFicha(MesaAtiva mesa, Long personagemId, NivelDeCarga nivel) {
+        return mesa.combate().atualizarCargaDaFicha(personagemId, nivel);
+    }
+
+    public MarcacaoNaArena marcar(MesaAtiva mesa, AcessoMesaDto acesso, String combateId, Integer x, Integer y) {
+        exigirMesaEmAndamento(mesa);
+        if (x == null || y == null) {
+            throw new IllegalArgumentException("Escolha o quadrado que vai ser marcado.");
+        }
+        if (ehMestre(acesso)) {
+            return mesa.combate().consultar(combateId,
+                    combate -> new MarcacaoNaArena(combate.marcar(x, y, "Mestre"), combate.jogadores()));
+        }
+        return mesa.combate().consultarDoJogador(acesso.userId(), combate -> {
+            if (combateId != null && !combateId.isBlank() && !combateId.equals(combate.getId())) {
+                throw new AccessDeniedException("Você só pode marcar a Arena do seu combate.");
+            }
+            String autor = combate.entrada(Combate.idDoJogador(acesso.userId())).getNomePersonagem();
+            return new MarcacaoNaArena(combate.marcar(x, y, autor), combate.jogadores());
+        });
+    }
+
     public Optional<ReacaoDeclarada> reacaoAbertaDe(MesaAtiva mesa, Long userId) {
         return mesa.combate().reacaoAbertaDe(userId);
     }
@@ -212,8 +356,64 @@ public class CombateService {
         mesa.combate().removerJogador(jogadorId);
     }
 
+    public List<Combate> combatesParaRetomar(Long mesaId, List<RetratoDoCombate> salvos) {
+        if (salvos.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> jogadoresDaMesa = mesaService.jogadoresDaMesa(mesaId);
+        List<Combate> retomados = new ArrayList<>();
+        for (RetratoDoCombate retrato : salvos) {
+            Combate combate = Combate.restaurar(retrato);
+            combate.entradasEmOrdem().stream()
+                    .filter(entrada -> entrada.getTipo() == Combate.TipoEntrada.JOGADOR)
+                    .map(Combate.Entrada::getControladorId)
+                    .filter(jogadorId -> !jogadoresDaMesa.contains(jogadorId))
+                    .forEach(combate::removerJogador);
+            if (!combate.semJogadores()) {
+                atualizarFichasDoCombate(mesaId, combate);
+                retomados.add(combate);
+            }
+        }
+        return retomados;
+    }
+
     public boolean podeRolarLivremente(MesaAtiva mesa, Long userId) {
         return mesa.combate().podeRolarLivremente(userId);
+    }
+
+    private void atualizarFichasDoCombate(Long mesaId, Combate combate) {
+        Set<Long> fichasDoMestre = new HashSet<>();
+        for (Combate.Entrada entrada : combate.entradasEmOrdem()) {
+            if (entrada.getPersonagemId() == null) {
+                continue;
+            }
+            if (entrada.getTipo() == Combate.TipoEntrada.MONSTRO) {
+                fichasDoMestre.add(entrada.getPersonagemId());
+                continue;
+            }
+            try {
+                FichaDeParticipante ficha = mesaService.buscarFichaDoJogadorNaMesa(mesaId, entrada.getControladorId());
+                if (ficha != null && entrada.getPersonagemId().equals(ficha.personagemId())) {
+                    combate.atualizarVidaDaFicha(ficha.personagemId(), vidaDaFicha(ficha));
+                    combate.atualizarCargaDaFicha(ficha.personagemId(), ficha.carga());
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+        for (Long personagemId : fichasDoMestre) {
+            try {
+                FichaDeParticipante ficha = mesaService.buscarFichaDeNpcDaMesa(mesaId, personagemId,
+                        combate.getMestreId());
+                if (ficha != null) {
+                    combate.atualizarCargaDaFicha(personagemId, ficha.carga());
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private static Combate.Vida vidaDaFicha(FichaDeParticipante ficha) {
+        return Combate.Vida.daFicha(ficha.vidaAtual(), ficha.vidaMaxima());
     }
 
     private FichaDeParticipante fichaDoGrupo(MesaAtiva mesa, AcessoMesaDto mestre, GrupoDeMonstros grupo) {
@@ -228,8 +428,22 @@ public class CombateService {
             boolean unico = existentes == 0 && grupo.quantidade() == 1;
             String nome = unico ? nomeBase : nomeBase + " " + (existentes + numero);
             combate.adicionarMonstro(ficha.personagemId(), nomeBase, nome, ficha.nomeJogador(),
-                    destreza, ficha.bonusIniciativa(), grupo.ehOculto());
+                    destreza, ficha.bonusIniciativa(), grupo.ehOculto(), categoriaDaFicha(ficha),
+                    Combate.Vida.cheia(ficha.vidaMaxima()));
         }
+        combate.atualizarCargaDaFicha(ficha.personagemId(), ficha.carga());
+    }
+
+    private static Combate.Categoria categoriaDaFicha(FichaDeParticipante ficha) {
+        if (ficha.tipo() == null) {
+            return Combate.Categoria.MONSTRO;
+        }
+        return switch (ficha.tipo()) {
+            case NPC_FRIENDLY -> Combate.Categoria.ALIADO;
+            case BOSS -> Combate.Categoria.CHEFE;
+            case PLAYER -> Combate.Categoria.JOGADOR;
+            case MONSTER -> Combate.Categoria.MONSTRO;
+        };
     }
 
     private List<Combate.Entrada> monstrosParaRolar(Combate combate, List<String> entradaIds) {
