@@ -13,6 +13,7 @@ import Select from '../../../components/ui/Select';
 import { useConfirm } from '../../../components/ui/Confirm';
 import { tableService } from '../../../services/tableService';
 import { shrinkImage } from '../../../utils/shrinkImage';
+import { LOAD_LEVEL_LABEL } from '../../../types/character';
 import {
   ARENA_BACKGROUND_MAX_BYTES,
   ARENA_BACKGROUND_MAX_SIDE,
@@ -169,7 +170,23 @@ function describeToken(entry: CombatEntry, combat: Combat, viewerId: string | nu
   if (isMine(entry, viewerId)) parts.push('seu token');
   if (entry.oculto) parts.push('oculto para os jogadores');
   if (entry.naSombra && entry.tipo === 'MONSTRO') parts.push('escondido na sombra');
+  if (overloaded(entry)) parts.push(LOAD_LEVEL_LABEL[entry.carga ?? 'NORMAL'].toLowerCase());
   return parts.join(', ');
+}
+
+const overloaded = (entry: CombatEntry) => entry.carga !== undefined && entry.carga !== 'NORMAL';
+
+function LoadMark({ entry, className }: { entry: CombatEntry; className: string }) {
+  if (!overloaded(entry) || !entry.carga) return null;
+  return (
+    <span
+      className={`${className} ${className}--${entry.carga.toLowerCase()}`}
+      title={LOAD_LEVEL_LABEL[entry.carga]}
+      aria-hidden="true"
+    >
+      🎒
+    </span>
+  );
 }
 
 function TokenFace({ name, photo }: { name: string; photo: string | null }) {
@@ -884,6 +901,7 @@ export default function Arena({
                   <TokenFace name={entry.nomePersonagem} photo={photoOf(entry)} />
                 </span>
                 <span className="arena-strip-name">{entry.nomePersonagem}</span>
+                <LoadMark entry={entry} className="arena-strip-load" />
                 <span className="arena-strip-init">{entry.iniciativa ? entry.iniciativa.total : '—'}</span>
               </li>
             ))}
@@ -1158,6 +1176,7 @@ export default function Arena({
                   </span>
                 )}
                 {entry.vida && <HealthBar health={entry.vida} />}
+                <LoadMark entry={entry} className="arena-token-load" />
               </button>
             );
           })}

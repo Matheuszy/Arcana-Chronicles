@@ -2,7 +2,6 @@ package com.arcana.backend.character.service;
 
 import com.arcana.backend.character.PersonagemRequestDto;
 import com.arcana.backend.character.PersonagemResponseDto;
-import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.Atributos;
 import com.arcana.backend.character.model.ClassePersonagem;
@@ -55,7 +54,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -75,7 +73,7 @@ public class PersonagemService {
     private final Clock clock;
     private final RegrasDePapel regrasDePapel;
     private final MesaRepository mesaRepository;
-    private final ApplicationEventPublisher eventos;
+    private final AvisosDaFicha avisos;
 
     public PersonagemService(PersonagemRepository personagemRepository,
                              UsuarioRepositorie usuarioRepositorie,
@@ -100,7 +98,7 @@ public class PersonagemService {
         this.clock = clock;
         this.regrasDePapel = regrasDePapel;
         this.mesaRepository = mesaRepository;
-        this.eventos = eventos;
+        this.avisos = new AvisosDaFicha(eventos, mesaRepository);
     }
 
     /** Lista todos os personagens de um usuário, opcionalmente filtrados por tipo */
@@ -157,11 +155,10 @@ public class PersonagemService {
         if (dto.kind() != personagem.getKind()) {
             exigirFichaForaDeMesaParaTrocarDeTipo(personagem);
         }
-        Integer vidaAntes = personagem.getHpCurrent();
-        Integer maximaAntes = personagem.getHpMax();
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         mapDtoToEntity(dto, personagem);
         Personagem salvo = personagemRepository.save(personagem);
-        avisarSeVidaMudou(salvo, vidaAntes, maximaAntes);
+        avisos.avisarMudancas(salvo, antes);
         return PersonagemResponseDto.from(salvo);
     }
 
@@ -175,8 +172,11 @@ public class PersonagemService {
     @Transactional
     public PersonagemResponseDto acrescentarMoedas(Long id, Long ownerId, Moeda moeda, int quantidade) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         personagem.acrescentarMoedas(moeda, quantidade);
-        return PersonagemResponseDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        avisos.avisarMudancas(salvo, antes);
+        return PersonagemResponseDto.from(salvo);
     }
 
     @Transactional
@@ -234,11 +234,10 @@ public class PersonagemService {
     @Transactional
     public SecaoAtributosDto atualizarSecaoAtributos(Long id, SecaoAtributosRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
-        Integer vidaAntes = personagem.getHpCurrent();
-        Integer maximaAntes = personagem.getHpMax();
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         aplicarAtributos(dto, personagem);
         Personagem salvo = personagemRepository.save(personagem);
-        avisarSeVidaMudou(salvo, vidaAntes, maximaAntes);
+        avisos.avisarMudancas(salvo, antes);
         return SecaoAtributosDto.from(salvo);
     }
 
@@ -252,8 +251,11 @@ public class PersonagemService {
     @Transactional
     public SecaoEquipamentoDto atualizarSecaoEquipamento(Long id, SecaoEquipamentoRequestDto dto, Long ownerId) {
         Personagem personagem = findAndValidateOwner(id, ownerId);
+        AvisosDaFicha.Estado antes = AvisosDaFicha.Estado.de(personagem);
         aplicarEquipamento(dto, personagem);
-        return SecaoEquipamentoDto.from(personagemRepository.save(personagem));
+        Personagem salvo = personagemRepository.save(personagem);
+        avisos.avisarMudancas(salvo, antes);
+        return SecaoEquipamentoDto.from(salvo);
     }
 
     @Transactional
@@ -328,16 +330,6 @@ public class PersonagemService {
         personagem.setBackstory(dto.backstory());
         personagem.setPersonalityPrompt(dto.personalityPrompt());
         personagem.setAvatarUrl(dto.avatarUrl());
-    }
-
-    private void avisarSeVidaMudou(Personagem personagem, Integer vidaAntes, Integer maximaAntes) {
-        if (personagem.getHpCurrent() == null || personagem.getHpMax() == null) {
-            return;
-        }
-        if (!Objects.equals(vidaAntes, personagem.getHpCurrent()) || !Objects.equals(maximaAntes, personagem.getHpMax())) {
-            eventos.publishEvent(new VidaDaFichaAlteradaEvent(personagem.getId(), personagem.getHpCurrent(),
-                    personagem.getHpMax()));
-        }
     }
 
     private void aplicarAtributos(SecaoAtributosRequestDto dto, Personagem personagem) {

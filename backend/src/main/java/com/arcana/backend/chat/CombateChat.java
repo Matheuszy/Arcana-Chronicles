@@ -1,5 +1,6 @@
 package com.arcana.backend.chat;
 
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.chat.combate.AdicaoAoCombate;
 import com.arcana.backend.chat.combate.ArmazemDeCombates;
 import com.arcana.backend.chat.combate.ComandoCombate;
@@ -189,6 +190,10 @@ public class CombateChat {
 
     public void atualizarVidaDaFicha(MesaAtiva mesa, Long personagemId, int atual, int maxima) {
         publicandoMudancas(mesa, () -> combateService.atualizarVidaDaFicha(mesa, personagemId, atual, maxima));
+    }
+
+    public void atualizarCargaDaFicha(MesaAtiva mesa, Long personagemId, NivelDeCarga nivel) {
+        publicandoMudancas(mesa, () -> combateService.atualizarCargaDaFicha(mesa, personagemId, nivel));
     }
 
     public void esquecerCombatesDaMesa(Long mesaId) {

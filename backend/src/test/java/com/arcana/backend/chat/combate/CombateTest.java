@@ -1,5 +1,6 @@
 package com.arcana.backend.chat.combate;
 
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.chat.dice.ModoRolagem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -897,5 +898,22 @@ class CombateTest {
                 Combate.Camada.BRASAS, celulas(10, 5)));
 
         assertFalse(combate.escondidaDosJogadores(goblin));
+    }
+
+    @Test
+    void deveMarcarACargaEmTodosOsTokensDaMesmaFicha() {
+        Combate outro = new Combate("c2", "Combate 2", MESTRE, Instant.parse("2026-10-30T12:00:00Z"));
+        outro.adicionarJogador(20L, "Aria", "Lyra", 2, 2, 120L, new Combate.Vida(20, 20));
+        outro.adicionarMonstro(500L, "Goblin", "Goblin 1", "Mestre", 2, 0);
+        outro.adicionarMonstro(500L, "Goblin", "Goblin 2", "Mestre", 2, 0);
+
+        assertTrue(outro.atualizarCargaDaFicha(500L, NivelDeCarga.SOBRECARGA_PESADA));
+        assertFalse(outro.atualizarCargaDaFicha(500L, NivelDeCarga.SOBRECARGA_PESADA));
+
+        assertEquals(NivelDeCarga.SOBRECARGA_PESADA, outro.entrada("monstro-1").getCarga());
+        assertEquals(NivelDeCarga.SOBRECARGA_PESADA, outro.entrada("monstro-2").getCarga());
+        assertEquals(NivelDeCarga.NORMAL, outro.entrada("20").getCarga());
+        assertEquals(NivelDeCarga.SOBRECARGA_PESADA,
+                Combate.restaurar(outro.retrato()).entrada("monstro-2").getCarga());
     }
 }

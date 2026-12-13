@@ -1,6 +1,7 @@
 package com.arcana.backend.chat.combate;
 
 import com.arcana.backend.character.model.Atributo;
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.chat.combate.ComandoCombate.GrupoDeMonstros;
 import com.arcana.backend.chat.dice.ModoRolagem;
 import com.arcana.backend.chat.dice.PedidoRolagem;
@@ -60,6 +61,7 @@ public class CombateService {
             combate.adicionarJogador(ficha.jogadorId(), ficha.nomeJogador(), ficha.nomePersonagem(),
                     ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa(), ficha.personagemId(),
                     vidaDaFicha(ficha));
+            combate.atualizarCargaDaFicha(ficha.personagemId(), ficha.carga());
         }
         for (GrupoDeMonstros grupo : gruposEscolhidos) {
             adicionarGrupo(combate, grupo, fichaDoGrupo(mesa, mestre, grupo));
@@ -92,6 +94,7 @@ public class CombateService {
                 alvo.adicionarJogador(ficha.jogadorId(), ficha.nomeJogador(), ficha.nomePersonagem(),
                         ficha.modificadorBaseDeAtributo(Atributo.DESTREZA), ficha.bonusIniciativa(), ficha.personagemId(),
                     vidaDaFicha(ficha));
+                alvo.atualizarCargaDaFicha(ficha.personagemId(), ficha.carga());
             }
             fichasDosGrupos.forEach((grupo, ficha) -> adicionarGrupo(alvo, grupo, ficha));
             alvo.entradasEmOrdem().stream()
@@ -306,6 +309,10 @@ public class CombateService {
         return mesa.combate().atualizarVidaDaFicha(personagemId, Combate.Vida.daFicha(atual, maxima));
     }
 
+    public boolean atualizarCargaDaFicha(MesaAtiva mesa, Long personagemId, NivelDeCarga nivel) {
+        return mesa.combate().atualizarCargaDaFicha(personagemId, nivel);
+    }
+
     public MarcacaoNaArena marcar(MesaAtiva mesa, AcessoMesaDto acesso, String combateId, Integer x, Integer y) {
         exigirMesaEmAndamento(mesa);
         if (x == null || y == null) {
@@ -363,7 +370,7 @@ public class CombateService {
                     .filter(jogadorId -> !jogadoresDaMesa.contains(jogadorId))
                     .forEach(combate::removerJogador);
             if (!combate.semJogadores()) {
-                atualizarVidaDosJogadores(mesaId, combate);
+                atualizarFichasDoCombate(mesaId, combate);
                 retomados.add(combate);
             }
         }
@@ -374,15 +381,31 @@ public class CombateService {
         return mesa.combate().podeRolarLivremente(userId);
     }
 
-    private void atualizarVidaDosJogadores(Long mesaId, Combate combate) {
+    private void atualizarFichasDoCombate(Long mesaId, Combate combate) {
+        Set<Long> fichasDoMestre = new HashSet<>();
         for (Combate.Entrada entrada : combate.entradasEmOrdem()) {
-            if (entrada.getTipo() != Combate.TipoEntrada.JOGADOR || entrada.getPersonagemId() == null) {
+            if (entrada.getPersonagemId() == null) {
+                continue;
+            }
+            if (entrada.getTipo() == Combate.TipoEntrada.MONSTRO) {
+                fichasDoMestre.add(entrada.getPersonagemId());
                 continue;
             }
             try {
                 FichaDeParticipante ficha = mesaService.buscarFichaDoJogadorNaMesa(mesaId, entrada.getControladorId());
                 if (ficha != null && entrada.getPersonagemId().equals(ficha.personagemId())) {
                     combate.atualizarVidaDaFicha(ficha.personagemId(), vidaDaFicha(ficha));
+                    combate.atualizarCargaDaFicha(ficha.personagemId(), ficha.carga());
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+        for (Long personagemId : fichasDoMestre) {
+            try {
+                FichaDeParticipante ficha = mesaService.buscarFichaDeNpcDaMesa(mesaId, personagemId,
+                        combate.getMestreId());
+                if (ficha != null) {
+                    combate.atualizarCargaDaFicha(personagemId, ficha.carga());
                 }
             } catch (RuntimeException ignored) {
             }
@@ -408,6 +431,7 @@ public class CombateService {
                     destreza, ficha.bonusIniciativa(), grupo.ehOculto(), categoriaDaFicha(ficha),
                     Combate.Vida.cheia(ficha.vidaMaxima()));
         }
+        combate.atualizarCargaDaFicha(ficha.personagemId(), ficha.carga());
     }
 
     private static Combate.Categoria categoriaDaFicha(FichaDeParticipante ficha) {

@@ -1,5 +1,6 @@
 package com.arcana.backend;
 
+import com.arcana.backend.character.CargaDaFichaAlteradaEvent;
 import com.arcana.backend.character.PersonagemRequestDto;
 import com.arcana.backend.character.PersonagemResponseDto;
 import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
@@ -9,6 +10,7 @@ import com.arcana.backend.character.model.EquipamentoCatalogo;
 import com.arcana.backend.character.model.ClassePersonagem;
 import com.arcana.backend.character.model.Equipamento;
 import com.arcana.backend.character.model.ItemDaFicha;
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.character.model.Magia;
 import com.arcana.backend.character.model.MagiaCatalogo;
 import com.arcana.backend.character.model.Personagem;
@@ -28,6 +30,7 @@ import com.arcana.backend.character.secao.SecaoMagiasRequestDto;
 import com.arcana.backend.character.secao.SecaoPersonagemRequestDto;
 import com.arcana.backend.character.service.PersonagemService;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
+import com.arcana.backend.table.model.Mesa;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.user.model.Usuario;
 import com.arcana.backend.user.service.RegrasDePapel;
@@ -642,5 +645,54 @@ class PersonagemSecoesServiceTest {
         assertEquals(15, resposta.hpCurrent());
         assertEquals(12, resposta.attributes().constituicao());
         assertEquals(8, resposta.classes().get(0).dadoVida());
+    }
+
+    private Mesa mesaDeLyra() {
+        Mesa mesa = new Mesa();
+        mesa.setId(5L);
+        return mesa;
+    }
+
+    @Test
+    void deveAvisarAsMesasQuandoAFichaPassaACarregarMaisDoQuePode() {
+        Personagem personagem = fichaCompletaDeAlice();
+        prepararFicha(personagem);
+        salvarDevolvendoAFicha();
+        when(mesaRepository.findByParticipantsCharacterId(10L)).thenReturn(List.of(mesaDeLyra()));
+
+        var resposta = service.atualizarSecaoEquipamento(10L, new SecaoEquipamentoRequestDto(
+                List.of(), List.of(), 0, 0, 0, 8000, 0), 1L);
+
+        assertEquals(NivelDeCarga.SOBRECARGA, resposta.carga().nivel());
+        assertEquals(List.of(new CargaDaFichaAlteradaEvent(10L, "Lyra", NivelDeCarga.SOBRECARGA, List.of(5L))),
+                eventos);
+    }
+
+    @Test
+    void deveAvisarQuandoAForcaMenorDeixaAFichaComSobrecargaPesada() {
+        Personagem personagem = fichaCompletaDeAlice();
+        personagem.setMoedasOuro(9000);
+        prepararFicha(personagem);
+        salvarDevolvendoAFicha();
+
+        service.atualizarSecaoAtributos(10L, new SecaoAtributosRequestDto(
+                20, 15, null, 16, 2, 5, 9, null, true, 0, 0, 2,
+                new PersonagemRequestDto.AtributosDto(5, 14, 12, 10, 18, 8),
+                Map.of(), Map.of()), 1L);
+
+        assertEquals(List.of(new CargaDaFichaAlteradaEvent(10L, "Lyra", NivelDeCarga.SOBRECARGA_PESADA, List.of())),
+                eventos);
+    }
+
+    @Test
+    void naoDeveAvisarQuandoONivelDeCargaContinuaOMesmo() {
+        Personagem personagem = fichaCompletaDeAlice();
+        prepararFicha(personagem);
+        salvarDevolvendoAFicha();
+
+        service.atualizarSecaoEquipamento(10L, new SecaoEquipamentoRequestDto(
+                List.of(), List.of(), 0, 0, 0, 100, 0), 1L);
+
+        assertTrue(eventos.isEmpty());
     }
 }

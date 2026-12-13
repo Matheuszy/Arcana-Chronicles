@@ -365,6 +365,32 @@ export interface CarriedLoad {
   limiteParaEmpurrarKg: number;
   semPeso: number;
   acimaDaCapacidade: boolean;
+  nivel?: LoadLevel;
+}
+
+export type LoadLevel = 'NORMAL' | 'SOBRECARGA' | 'SOBRECARGA_PESADA';
+
+export const LOAD_LEVEL_LABEL: Record<LoadLevel, string> = {
+  NORMAL: 'Carga normal',
+  SOBRECARGA: 'Sobrecarga',
+  SOBRECARGA_PESADA: 'Sobrecarga pesada',
+};
+
+export function loadLevel(load: CarriedLoad): LoadLevel {
+  if (load.totalKg > load.limiteParaEmpurrarKg) return 'SOBRECARGA_PESADA';
+  return load.totalKg > load.capacidadeKg ? 'SOBRECARGA' : 'NORMAL';
+}
+
+export function loadChangeMessage(name: string, load: CarriedLoad): string {
+  const level = loadLevel(load);
+  const excess = (limit: number) => formatWeight(Math.round((load.totalKg - limit) * 100) / 100);
+  if (level === 'SOBRECARGA_PESADA') {
+    return `${name} está com sobrecarga pesada: ${excess(load.limiteParaEmpurrarKg)} acima do limite para empurrar ou arrastar.`;
+  }
+  if (level === 'SOBRECARGA') {
+    return `${name} está com sobrecarga: ${excess(load.capacidadeKg)} acima da capacidade de carga.`;
+  }
+  return `${name} voltou a carregar um peso normal.`;
 }
 
 const WEIGHT_PER_COIN_KG = 0.01;

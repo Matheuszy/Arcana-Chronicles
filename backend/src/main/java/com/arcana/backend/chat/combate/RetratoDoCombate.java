@@ -1,5 +1,7 @@
 package com.arcana.backend.chat.combate;
 
+import com.arcana.backend.character.model.NivelDeCarga;
+
 import java.time.Instant;
 import java.util.BitSet;
 import java.util.List;
@@ -43,6 +45,7 @@ public record RetratoDoCombate(
             Combate.Tamanho tamanho,
             Combate.Categoria categoria,
             Combate.Vida vida,
-            boolean vidaVisivel
+            boolean vidaVisivel,
+            NivelDeCarga carga
     ) {}
 }

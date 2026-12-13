@@ -1,5 +1,7 @@
 package com.arcana.backend.chat.combate;
 
+import com.arcana.backend.character.model.NivelDeCarga;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -163,6 +165,7 @@ public class Combate {
         private Categoria categoria;
         private Vida vida;
         private boolean vidaVisivel;
+        private NivelDeCarga carga = NivelDeCarga.NORMAL;
 
         Entrada(String id, TipoEntrada tipo, Long controladorId, Long personagemId, String grupo,
                 String nomeJogador, String nomePersonagem, int modificadorDestreza, int bonusIniciativa) {
@@ -253,6 +256,10 @@ public class Combate {
             return vidaVisivel;
         }
 
+        public NivelDeCarga getCarga() {
+            return carga;
+        }
+
         public Categoria getCategoria() {
             return categoria != null ? categoria : tipo == TipoEntrada.JOGADOR ? Categoria.JOGADOR : Categoria.MONSTRO;
         }
@@ -338,6 +345,7 @@ public class Combate {
             entrada.categoria = salva.categoria();
             entrada.vida = salva.vida();
             entrada.vidaVisivel = salva.vidaVisivel();
+            entrada.carga = salva.carga() == null ? NivelDeCarga.NORMAL : salva.carga();
             combate.entradas.put(entrada.id, entrada);
             if (salva.posicaoNaOrdem() != null) {
                 naOrdem.add(salva);
@@ -363,7 +371,7 @@ public class Combate {
                         entrada.nomePersonagem, entrada.modificadorDestreza, entrada.bonusIniciativa,
                         entrada.iniciativa, entrada.rerolagemLiberada, entrada.aguardandoFimDoTurno, entrada.oculto,
                         entrada.reacaoUsada, entrada.reacaoAberta, entrada.posicao, entrada.tamanho, entrada.getCategoria(),
-                        entrada.vida, entrada.vidaVisivel))
+                        entrada.vida, entrada.vidaVisivel, entrada.carga))
                 .toList();
         return new RetratoDoCombate(id, nome, mestreId, criadoEm, fase, rodada, indiceDoTurno, monstrosAdicionados,
                 larguraDaArena, alturaDaArena, metrosPorQuadrado, fundo, getEfeitos(), salvas);
@@ -626,6 +634,20 @@ public class Combate {
             if (entrada.tipo == TipoEntrada.JOGADOR && personagemId.equals(entrada.personagemId)
                     && !Objects.equals(entrada.vida, vida)) {
                 entrada.vida = vida;
+                alterou = true;
+            }
+        }
+        return alterou;
+    }
+
+    boolean atualizarCargaDaFicha(Long personagemId, NivelDeCarga nivel) {
+        if (personagemId == null || nivel == null) {
+            return false;
+        }
+        boolean alterou = false;
+        for (Entrada entrada : entradas.values()) {
+            if (personagemId.equals(entrada.personagemId) && entrada.carga != nivel) {
+                entrada.carga = nivel;
                 alterou = true;
             }
         }

@@ -1,5 +1,7 @@
 package com.arcana.backend.chat.combate;
 
+import com.arcana.backend.character.model.NivelDeCarga;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +76,14 @@ public class CombateDaMesa {
         boolean alterou = false;
         for (Combate combate : combates.values()) {
             alterou |= combate.atualizarVidaDaFicha(personagemId, vida);
+        }
+        return alterou;
+    }
+
+    public synchronized boolean atualizarCargaDaFicha(Long personagemId, NivelDeCarga nivel) {
+        boolean alterou = false;
+        for (Combate combate : combates.values()) {
+            alterou |= combate.atualizarCargaDaFicha(personagemId, nivel);
         }
         return alterou;
     }

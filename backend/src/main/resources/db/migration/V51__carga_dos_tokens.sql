@@ -1,0 +1,2 @@
+ALTER TABLE mesa_combate_entradas
+    ADD COLUMN carga VARCHAR(30) NOT NULL DEFAULT 'NORMAL';
