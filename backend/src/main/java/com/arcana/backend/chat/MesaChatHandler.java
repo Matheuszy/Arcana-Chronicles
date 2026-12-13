@@ -1,7 +1,9 @@
 package com.arcana.backend.chat;
 
+import com.arcana.backend.character.CargaDaFichaAlteradaEvent;
 import com.arcana.backend.character.RolagemDeFichaPublicadaEvent;
 import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.chat.dice.ModoRolagem;
 import com.arcana.backend.chat.dice.RolagemDadosService;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
@@ -240,6 +242,27 @@ public class MesaChatHandler extends TextWebSocketHandler {
         for (MesaAtiva mesa : gerenciadorMesas.ativas()) {
             combateChat.atualizarVidaDaFicha(mesa, evento.personagemId(), evento.atual(), evento.maxima());
         }
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void aoAlterarCargaDaFicha(CargaDaFichaAlteradaEvent evento) {
+        for (MesaAtiva mesa : gerenciadorMesas.ativas()) {
+            combateChat.atualizarCargaDaFicha(mesa, evento.personagemId(), evento.nivel());
+            if (evento.mesasDoPersonagem().contains(mesa.getMesaId())) {
+                ChatMessage aviso = systemMessage(String.valueOf(mesa.getMesaId()),
+                        avisoDeCarga(evento.nomePersonagem(), evento.nivel()));
+                mesa.registrar(aviso);
+                broadcast(mesa, aviso, null);
+            }
+        }
+    }
+
+    private static String avisoDeCarga(String nomePersonagem, NivelDeCarga nivel) {
+        return switch (nivel) {
+            case NORMAL -> nomePersonagem + " voltou a carregar um peso normal.";
+            case SOBRECARGA -> nomePersonagem + " está com sobrecarga: carrega mais peso do que pode.";
+            case SOBRECARGA_PESADA -> nomePersonagem + " está com sobrecarga pesada: mal consegue se mover com tanto peso.";
+        };
     }
 
     @TransactionalEventListener(fallbackExecution = true)

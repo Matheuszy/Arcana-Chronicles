@@ -4,6 +4,7 @@ import com.arcana.backend.character.model.Atributo;
 import com.arcana.backend.character.model.Carga;
 import com.arcana.backend.character.model.Habilidade;
 import com.arcana.backend.character.model.ItemDaFicha;
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.character.model.Pericia;
 import com.arcana.backend.character.model.Personagem;
 import com.arcana.backend.character.model.TipoDeslocamento;
@@ -99,7 +100,8 @@ public record PersonagemResponseDto(
             BigDecimal capacidadeKg,
             BigDecimal limiteParaEmpurrarKg,
             int semPeso,
-            boolean acimaDaCapacidade
+            boolean acimaDaCapacidade,
+            NivelDeCarga nivel
     ) {}
 
     public record ClasseDto(
@@ -291,7 +293,8 @@ public record PersonagemResponseDto(
         Carga carga = p.calcularCarga();
         return new CargaDto(semZerosAMais(carga.equipamentosKg()), semZerosAMais(carga.itensKg()),
                 semZerosAMais(carga.moedasKg()), semZerosAMais(carga.totalKg()), semZerosAMais(carga.capacidadeKg()),
-                semZerosAMais(carga.limiteParaEmpurrarKg()), carga.semPeso(), carga.acimaDaCapacidade());
+                semZerosAMais(carga.limiteParaEmpurrarKg()), carga.semPeso(), carga.acimaDaCapacidade(),
+                carga.nivel());
     }
 
     private static BigDecimal semZerosAMais(BigDecimal valor) {

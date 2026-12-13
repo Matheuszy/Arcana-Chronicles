@@ -28,4 +28,11 @@ public record Carga(
     public boolean acimaDaCapacidade() {
         return totalKg().compareTo(capacidadeKg()) > 0;
     }
+
+    public NivelDeCarga nivel() {
+        if (totalKg().compareTo(limiteParaEmpurrarKg()) > 0) {
+            return NivelDeCarga.SOBRECARGA_PESADA;
+        }
+        return acimaDaCapacidade() ? NivelDeCarga.SOBRECARGA : NivelDeCarga.NORMAL;
+    }
 }

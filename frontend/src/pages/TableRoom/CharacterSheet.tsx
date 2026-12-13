@@ -11,6 +11,8 @@ import {
   DEFAULT_HIT_DIE,
   equipmentPackName,
   carriedLoad,
+  LOAD_LEVEL_LABEL,
+  loadLevel,
   EMPTY_APPEARANCE,
   itemLabel,
   itemTotalWeight,
@@ -136,6 +138,11 @@ export default function CharacterSheet({
               {classLine && ` · ${classLine}`}
             </p>
             {origin && <p className="paper-sheet-origin">{origin}</p>}
+            {loadLevel(load) !== 'NORMAL' && (
+              <p className={`paper-load-flag paper-load-flag--${loadLevel(load).toLowerCase()}`} role="status">
+                <span aria-hidden="true">🎒</span> {LOAD_LEVEL_LABEL[loadLevel(load)]}
+              </p>
+            )}
           </div>
         </header>
 

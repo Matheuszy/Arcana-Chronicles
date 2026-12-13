@@ -1,7 +1,9 @@
 package com.arcana.backend;
 
+import com.arcana.backend.character.CargaDaFichaAlteradaEvent;
 import com.arcana.backend.character.VidaDaFichaAlteradaEvent;
 import com.arcana.backend.character.model.Atributo;
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.character.model.TipoJogador;
 import com.arcana.backend.chat.AutenticacaoHandshakeInterceptor;
 import com.arcana.backend.chat.CombateChat;
@@ -1452,5 +1454,37 @@ class CombateChatTest {
         pintar(sessaoBrom, "{\"neve\":\"" + sombraEm(5) + "\"}");
         assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoBrom));
         assertEquals("", ultimoCombate(sessaoMestre).get("arena").get("neve").asText());
+    }
+
+    @Test
+    void deveMarcarOTokenEAvisarAMesaQuandoOPersonagemFicaComSobrecarga() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        handler.aoAlterarCargaDaFicha(new CargaDaFichaAlteradaEvent(120L, "Lyra", NivelDeCarga.SOBRECARGA, List.of(1L)));
+
+        assertEquals("SOBRECARGA", participante(ultimoCombate(sessaoBrom), "20").get("carga").asText());
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael)) {
+            assertEquals("Lyra está com sobrecarga: carrega mais peso do que pode.", ultimoAviso(sessao));
+        }
+
+        handler.aoAlterarCargaDaFicha(new CargaDaFichaAlteradaEvent(120L, "Lyra", NivelDeCarga.NORMAL, List.of(1L)));
+
+        assertEquals("NORMAL", participante(ultimoCombate(sessaoMestre), "20").get("carga").asText());
+        assertEquals("Lyra voltou a carregar um peso normal.", ultimoAviso(sessaoAria));
+    }
+
+    @Test
+    void deveMarcarOMonstroSemAvisarNoChatQuandoAFichaDoMestreFicaComSobrecarga() throws Exception {
+        iniciarComAriaETresGoblins();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        handler.aoAlterarCargaDaFicha(new CargaDaFichaAlteradaEvent(500L, "Goblin", NivelDeCarga.SOBRECARGA_PESADA,
+                List.of()));
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        assertEquals("SOBRECARGA_PESADA", participante(combate, "monstro-1").get("carga").asText());
+        assertEquals("SOBRECARGA_PESADA", participante(combate, "monstro-3").get("carga").asText());
+        assertTrue(recebidas(sessaoAria, "SISTEMA").isEmpty());
     }
 }

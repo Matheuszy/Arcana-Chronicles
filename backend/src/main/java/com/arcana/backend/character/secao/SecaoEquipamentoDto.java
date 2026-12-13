@@ -15,7 +15,8 @@ public record SecaoEquipamentoDto(
         Integer moedasElectro,
         Integer moedasOuro,
         Integer moedasPlatina,
-        boolean moedasRoladas
+        boolean moedasRoladas,
+        PersonagemResponseDto.CargaDto carga
 ) {
     public static SecaoEquipamentoDto from(Personagem p) {
         return new SecaoEquipamentoDto(
@@ -28,6 +29,7 @@ public record SecaoEquipamentoDto(
                 p.getMoedasElectro(),
                 p.getMoedasOuro(),
                 p.getMoedasPlatina(),
-                p.isMoedasRoladas());
+                p.isMoedasRoladas(),
+                PersonagemResponseDto.carga(p));
     }
 }

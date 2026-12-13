@@ -347,6 +347,25 @@
 }
 .arena-token-mark { top: -2px; right: -2px; background: var(--ember-bright); color: var(--ink-900); }
 .arena-token-eye { bottom: -2px; right: -2px; background: var(--ink-900); border: 1px solid var(--arcane-bright); }
+.arena-token-load {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  font-size: 0.62rem;
+  line-height: 1;
+  background: var(--ink-900);
+  pointer-events: none;
+}
+.arena-token-load--sobrecarga { border: 2px solid #e0a73a; }
+.arena-token-load--sobrecarga_pesada { border: 2px solid #d0493c; box-shadow: 0 0 6px rgba(208, 73, 60, 0.8); }
+.arena-strip-load { font-size: 0.75rem; line-height: 1; }
+.arena-strip-load--sobrecarga { filter: drop-shadow(0 0 2px #e0a73a); }
+.arena-strip-load--sobrecarga_pesada { filter: drop-shadow(0 0 3px #d0493c); }
 
 @keyframes arena-turn-glow {
   0%, 100% { box-shadow: 0 0 0 3px rgba(246, 217, 138, 0.9), 0 0 10px rgba(246, 217, 138, 0.5); }

@@ -1,5 +1,7 @@
 package com.arcana.backend.chat.combate;
 
+import com.arcana.backend.character.model.NivelDeCarga;
+
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.BitSet;
@@ -76,6 +78,7 @@ public record CombateDto(
             VidaDto vida,
             boolean vidaVisivel,
             boolean naSombra,
+            NivelDeCarga carga,
             LocalDateTime fotoAtualizadaEm
     ) {
 
@@ -83,13 +86,13 @@ public record CombateDto(
             LocalDateTime foto = personagemId == null ? null : fotos.get(personagemId);
             return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
                     aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
-                    iniciativa, x, y, tamanho, categoria, vida, vidaVisivel, naSombra, foto);
+                    iniciativa, x, y, tamanho, categoria, vida, vidaVisivel, naSombra, carga, foto);
         }
 
         EntradaDto comVida(VidaDto vidaVista) {
             return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
                     aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
-                    iniciativa, x, y, tamanho, categoria, vidaVista, vidaVisivel, naSombra, fotoAtualizadaEm);
+                    iniciativa, x, y, tamanho, categoria, vidaVista, vidaVisivel, naSombra, carga, fotoAtualizadaEm);
         }
 
         EntradaDto vistaPor(Long jogadorId) {
@@ -115,7 +118,7 @@ public record CombateDto(
                     entrada.getPosicao() == null ? null : entrada.getPosicao().x(),
                     entrada.getPosicao() == null ? null : entrada.getPosicao().y(),
                     entrada.getTamanho(), entrada.getCategoria(), VidaDto.completa(entrada.getVida()),
-                    entrada.isVidaVisivel(), combate.cobertaPelaSombra(entrada), null);
+                    entrada.isVidaVisivel(), combate.cobertaPelaSombra(entrada), entrada.getCarga(), null);
         }
     }
 

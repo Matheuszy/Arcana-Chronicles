@@ -1,4 +1,5 @@
 import type { RollMode } from './chat';
+import type { LoadLevel } from './character';
 
 export type CombatPhase = 'INICIATIVA' | 'EM_ANDAMENTO';
 
@@ -156,6 +157,7 @@ export interface CombatEntry {
   vida?: TokenHealth | null;
   vidaVisivel?: boolean;
   naSombra?: boolean;
+  carga?: LoadLevel;
   fotoAtualizadaEm?: string | null;
 }
 

@@ -78,6 +78,9 @@ import {
   MAX_ITEM_QUANTITY,
   Appearance,
   carriedLoad,
+  LoadLevel,
+  loadChangeMessage,
+  loadLevel,
   EMPTY_APPEARANCE,
   MAX_AGE_LENGTH,
   MAX_APPEARANCE_DESCRIPTION_LENGTH,
@@ -838,8 +841,13 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
     }
     setSaving(true);
     setSaveError(null);
+    const levelBefore: LoadLevel = id ? loadLevel(carriedLoad(baseline)) : 'NORMAL';
     try {
       const saved = id ? await saveSections(id) : await characterService.create({ ...form, rolagensDeAtributos: attributeRolls });
+      const loadAfter = carriedLoad(saved);
+      if (loadLevel(loadAfter) !== levelBefore) {
+        notify(loadChangeMessage(saved.name, loadAfter), loadLevel(loadAfter) === 'NORMAL' ? 'success' : 'info');
+      }
       const savedId = id ?? saved.id;
       if (!id && pendingPhoto && savedId) {
         try {

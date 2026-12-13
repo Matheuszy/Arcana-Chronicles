@@ -1,5 +1,6 @@
 package com.arcana.backend.chat.combate;
 
+import com.arcana.backend.character.model.NivelDeCarga;
 import com.arcana.backend.chat.dice.ModoRolagem;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -115,12 +116,12 @@ public class CombatesSalvos implements ArmazemDeCombates {
                     controlador_id, personagem_id, grupo, nome_jogador, nome_personagem, modificador_destreza,
                     bonus_iniciativa, iniciativa_dados, iniciativa_mantido, iniciativa_total, iniciativa_modo,
                     rerolagem_liberada, aguardando_fim_do_turno, oculto, reacao_usada, reacao_tipo, reacao_descricao,
-                    token_x, token_y, tamanho, categoria, vida_atual, vida_maxima, vida_visivel)
+                    token_x, token_y, tamanho, categoria, vida_atual, vida_maxima, vida_visivel, carga)
                 VALUES (:combateId, :entradaId, :sequencia, :posicaoNaOrdem, :tipo,
                     :controladorId, :personagemId, :grupo, :nomeJogador, :nomePersonagem, :modificadorDestreza,
                     :bonusIniciativa, :iniciativaDados, :iniciativaMantido, :iniciativaTotal, :iniciativaModo,
                     :rerolagemLiberada, :aguardandoFimDoTurno, :oculto, :reacaoUsada, :reacaoTipo, :reacaoDescricao,
-                    :tokenX, :tokenY, :tamanho, :categoria, :vidaAtual, :vidaMaxima, :vidaVisivel)
+                    :tokenX, :tokenY, :tamanho, :categoria, :vidaAtual, :vidaMaxima, :vidaVisivel, :carga)
                 """, linhas);
     }
 
@@ -240,7 +241,8 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 .addValue("categoria", entrada.categoria() == null ? null : entrada.categoria().name())
                 .addValue("vidaAtual", entrada.vida() == null ? null : entrada.vida().atual())
                 .addValue("vidaMaxima", entrada.vida() == null ? null : entrada.vida().maxima())
-                .addValue("vidaVisivel", entrada.vidaVisivel());
+                .addValue("vidaVisivel", entrada.vidaVisivel())
+                .addValue("carga", entrada.carga() == null ? null : entrada.carga().name());
     }
 
     private RetratoDoCombate.Entrada entradaDaLinha(ResultSet linha) throws SQLException {
@@ -283,7 +285,12 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 Combate.Tamanho.valueOf(linha.getString("tamanho")),
                 categoria == null ? null : Combate.Categoria.valueOf(categoria),
                 vidaAtual == null || vidaMaxima == null ? null : new Combate.Vida(vidaAtual, vidaMaxima),
-                linha.getBoolean("vida_visivel"));
+                linha.getBoolean("vida_visivel"),
+                cargaDaLinha(linha.getString("carga")));
+    }
+
+    private static NivelDeCarga cargaDaLinha(String carga) {
+        return carga == null ? NivelDeCarga.NORMAL : NivelDeCarga.valueOf(carga);
     }
 
     private static String juntarDados(List<Integer> dados) {
