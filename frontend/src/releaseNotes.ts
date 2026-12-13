@@ -15,6 +15,86 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '1.5.0',
+    capa: 'Atlas dos Campos de Batalha',
+    title: 'A Arena',
+    date: '2026-12-13',
+    prologue: [
+      'Até hoje, as batalhas da guilda existiam só na voz do mestre e na imaginação de quem ouvia. Cada um via o seu próprio campo, e ninguém sabia ao certo onde estava o goblin.',
+      'Os cartógrafos decidiram que era hora de desenhar o chão. Este atlas conta como nasceu a Arena.',
+    ],
+    chapters: [
+      {
+        title: 'A batalha que não se perde',
+        paragraphs: [
+          'O combate agora fica guardado. Se todos saírem da mesa, se o mestre deixar a sessão ou se a guilda fechar as portas por um instante, ele espera exatamente onde parou: a rodada, o turno, as iniciativas, as reações e as posições de cada um.',
+          'Basta reabrir a sala, e a luta continua de onde ficou.',
+        ],
+      },
+      {
+        title: 'O chão desenhado',
+        paragraphs: [
+          'Quem está num combate ganha o botão Arena. Ele troca o centro da sala por um tabuleiro quadriculado, com um token para cada combatente, e o chat passa para uma gaveta ao lado. No celular, ele sobe de baixo.',
+          'Os tokens são medalhões com borda pela natureza de quem representam: dourada para jogadores, verde para aliados, vermelha para monstros e roxa para chefes. Criaturas grandes ocupam mais quadrados, do Médio ao Imenso.',
+          'No topo, a faixa de iniciativa mostra quem age e quem vem depois. O token da vez brilha, e o seu ganha uma estrela.',
+        ],
+      },
+      {
+        title: 'Cada um no seu passo',
+        paragraphs: [
+          'No seu turno, arraste o seu token ou toque nele e depois no quadrado de destino. A Arena mostra a distância em metros enquanto você anda. O mestre move qualquer token, a qualquer momento.',
+          'Ninguém sai do tabuleiro nem para em cima de outro combatente. Quando a mesa é pausada, a Arena congela até o mestre voltar.',
+        ],
+      },
+      {
+        title: 'Rostos no tabuleiro',
+        paragraphs: [
+          'O retrato da ficha agora aparece no token. Quem não tem retrato continua com as iniciais.',
+          'As criaturas que o mestre esconde ficam só aos olhos dele: para os jogadores, elas simplesmente não estão lá.',
+        ],
+      },
+      {
+        title: 'Apontar, medir e guiar',
+        paragraphs: [
+          'Segure o dedo num quadrado, use Alt + clique ou escolha a ferramenta Marcar, e um sinal pulsa por alguns segundos para todos do combate, com o seu nome.',
+          'A régua mede qualquer distância sem mover nada, e só você a vê. Os botões Vez atual e Meu token levam direto até quem importa.',
+          'Quando um combate começa, quem está nele recebe o aviso "Combate!" com o atalho Abrir Arena. E quem prefere o teclado move o token com as setas e confirma com Enter.',
+        ],
+      },
+      {
+        title: 'Mapas de verdade',
+        paragraphs: [
+          'O mestre pode estender um mapa sob a Arena: uma imagem por combate, de masmorra, floresta ou taverna.',
+          'A grade se ajusta ao desenho. O tamanho do quadrado e a posição da grade podem ser calibrados até coincidir com o quadriculado do mapa, e as linhas podem até sumir. Os tokens continuam no mesmo ponto do mapa.',
+        ],
+      },
+      {
+        title: 'O sangue na barra',
+        paragraphs: [
+          'Cada token ganhou uma barra de vida. A dos personagens segue a ficha e muda na hora, seja com dano anotado, rolagem de vida ou dados de vida gastos.',
+          'Cada monstro tem a sua própria vida, então quatro goblins da mesma ficha caem um de cada vez. O mestre aplica dano e cura direto na Arena e decide, token a token, se os jogadores veem a barra dos inimigos.',
+          'Os números ficam com o mestre e com o dono de cada personagem. Os outros veem só a barra, que passa do verde ao amarelo e ao vermelho. Quem chega a zero cai, cinzento, no chão da Arena.',
+        ],
+      },
+      {
+        title: 'O que a sombra esconde',
+        paragraphs: [
+          'Com pincel e borracha, o mestre cobre partes do mapa com sombra. Os jogadores veem só escuridão ali, e o monstro que espreita dentro dela não aparece, nem na faixa de iniciativa.',
+          'A névoa é mais gentil: deixa ver o caminho, mas embaça quem está nela.',
+          'Ao enviar um mapa novo, o mestre pode prepará-lo em segredo. Os jogadores esperam no escuro enquanto ele escolhe o que fica coberto, e o mapa só aparece quando ele decide mostrar. Durante a batalha, a borracha revela o caminho aos poucos.',
+        ],
+      },
+      {
+        title: 'Céus revoltos',
+        paragraphs: [
+          'Chuva, neve e brasas podem cair sobre a Arena inteira ou só sobre um canto dela, pintadas e apagadas do mesmo jeito que a sombra.',
+          'São só para os olhos: não escondem ninguém. Quem pede menos movimento ao sistema vê o clima parado.',
+        ],
+      },
+    ],
+    epilogue: 'Este é o quinto volume da estante. Dobre o mapa com cuidado: a próxima batalha já está sendo desenhada.',
+  },
+  {
     version: '1.4.0',
     capa: 'Códice das Duas Faces',
     title: 'Uma só jornada',
