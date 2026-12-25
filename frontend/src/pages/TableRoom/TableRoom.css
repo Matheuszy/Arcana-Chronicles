@@ -337,9 +337,11 @@
 .roll-expr { color: var(--parchment-dim); font-size: 0.8rem; }
 .roll-total { color: var(--ember-bright); font-weight: 700; font-size: 1.1rem; }
 
-.die-button--active {
-  border-color: var(--ember);
+.die-button.die-button--active {
+  border-color: var(--ember-bright);
   color: var(--ember-bright);
+  background: rgba(201, 150, 47, 0.16);
+  box-shadow: 0 0 0 1px var(--ember-bright) inset;
 }
 
 .roll-hint { font-size: 0.78rem; margin: 0.25rem 0 0; }
@@ -371,9 +373,11 @@
 .roll-panel-row input { width: 100%; }
 .roll-modes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .roll-mode { padding: 0.35em 0.6em; font-size: 0.78rem; }
-.roll-mode--active {
+.roll-mode.roll-mode--active {
   border-color: var(--arcane-bright);
   color: var(--arcane-bright);
+  background: rgba(91, 75, 158, 0.22);
+  box-shadow: 0 0 0 1px var(--arcane-bright) inset;
 }
 .roll-panel-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .roll-error { color: var(--on-surface-danger); font-size: 0.82rem; margin: 0; }
