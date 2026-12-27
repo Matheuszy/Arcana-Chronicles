@@ -122,6 +122,7 @@ public record PersonagemResponseDto(
             Integer classeArmadura,
             String propriedades,
             String tipoDano,
+            String maestria,
             BigDecimal pesoKg,
             String catalogKey,
             boolean editada
@@ -277,7 +278,7 @@ public record PersonagemResponseDto(
         return p.getEquipamentos().stream()
                 .map(e -> new EquipamentoDto(e.getTipo(), e.getNome(), e.getDano(),
                         e.getAtributo() != null ? e.getAtributo().getChave() : null,
-                        e.getClasseArmadura(), e.getPropriedades(), e.getTipoDano(),
+                        e.getClasseArmadura(), e.getPropriedades(), e.getTipoDano(), e.getMaestria(),
                         e.getPesoKg() != null ? e.getPesoKg().stripTrailingZeros() : null,
                         e.getCatalogo() != null ? e.getCatalogo().getChave() : null,
                         e.editadaEmRelacaoAoCatalogo()))

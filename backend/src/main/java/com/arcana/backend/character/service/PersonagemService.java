@@ -469,6 +469,7 @@ public class PersonagemService {
                 arma ? null : dto.classeArmadura(),
                 textoOuNulo(dto.propriedades()));
         equipamento.setTipoDano(arma ? textoOuNulo(dto.tipoDano()) : null);
+        equipamento.setMaestria(arma ? textoOuNulo(dto.maestria()) : null);
         equipamento.setPesoKg(dto.pesoKg());
         String chave = textoOuNulo(dto.catalogKey());
         if (chave != null) {

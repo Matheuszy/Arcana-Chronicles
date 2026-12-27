@@ -154,6 +154,14 @@ class MensagensDeValidacaoTest {
     }
 
     @Test
+    void deveRecusarMaestriaComMaisDeVinteCaracteres() {
+        var arma = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Espada longa", "1d8", "forca", null,
+                null, null, "m".repeat(21), null, null);
+
+        assertEquals(List.of("A maestria não pode ter mais de 20 caracteres"), mensagens(validador.validate(arma)));
+    }
+
+    @Test
     void deveAceitarArmaComDadoDeDanoValido() {
         var arma = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Machado grande", "1d12", "forca", null, null);
         var espadas = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Montante", "20d6", null, null, null);

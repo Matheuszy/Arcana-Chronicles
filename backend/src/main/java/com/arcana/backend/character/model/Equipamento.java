@@ -43,6 +43,9 @@ public class Equipamento {
     @Column(name = "peso_kg", precision = 7, scale = 3)
     private BigDecimal pesoKg;
 
+    @Column(length = 20)
+    private String maestria;
+
     @ManyToOne
     @JoinColumn(name = "catalogo_chave")
     private EquipamentoCatalogo catalogo;
@@ -68,6 +71,7 @@ public class Equipamento {
                 && tipo == catalogo.tipoNaFicha()
                 && Objects.equals(dano, arma ? catalogo.danoNaFicha() : null)
                 && Objects.equals(tipoDano, arma ? catalogo.getTipoDano() : null)
+                && Objects.equals(maestria, arma ? catalogo.getMaestria() : null)
                 && Objects.equals(classeArmadura, arma ? null : catalogo.getClasseArmadura())
                 && Objects.equals(propriedades, catalogo.propriedadesNaFicha())
                 && pesoKg != null && pesoKg.compareTo(catalogo.getPesoKg()) == 0);

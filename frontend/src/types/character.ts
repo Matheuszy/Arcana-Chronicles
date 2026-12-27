@@ -185,10 +185,24 @@ export interface Equipment {
   classeArmadura?: number | null;
   propriedades?: string | null;
   tipoDano?: string | null;
+  maestria?: WeaponMastery | null;
   pesoKg?: number | null;
   catalogKey?: string | null;
   editada?: boolean;
 }
+
+export const WEAPON_MASTERIES = [
+  'Trespassar',
+  'Raspão',
+  'Ágil',
+  'Empurrar',
+  'Enfraquecer',
+  'Lentidão',
+  'Derrubar',
+  'Atormentar',
+] as const;
+
+export type WeaponMastery = (typeof WEAPON_MASTERIES)[number];
 
 export type EquipmentCategory = 'ARMA' | 'ARMADURA' | 'EQUIPAMENTO_DE_AVENTURA' | 'FERRAMENTA';
 
@@ -211,6 +225,7 @@ export interface CatalogEquipment {
   regraDeClasseArmadura: string | null;
   forcaMinima: number | null;
   desvantagemFurtividade: boolean;
+  maestria: WeaponMastery | null;
   tipoNaFicha: EquipmentType | null;
   danoNaFicha: string | null;
   propriedadesNaFicha: string | null;
@@ -239,6 +254,7 @@ export function equipmentFromCatalog(
     classeArmadura: weapon ? null : catalog.classeArmadura,
     propriedades: catalog.propriedadesNaFicha,
     tipoDano: weapon ? catalog.tipoDano : null,
+    maestria: weapon ? catalog.maestria : null,
     pesoKg: catalog.pesoKg,
     catalogKey: catalog.chave,
     editada: false,
@@ -740,6 +756,7 @@ export function equipmentDetails(equipment: Equipment): string[] {
     equipment.atributo ? `Base: ${ATTRIBUTE_LABEL[equipment.atributo]}` : null,
     equipment.classeArmadura != null ? `CA ${equipment.classeArmadura}` : null,
     equipment.propriedades || null,
+    equipment.maestria ? `Maestria: ${equipment.maestria}` : null,
     equipment.pesoKg != null ? formatWeight(equipment.pesoKg) : null,
   ].filter((detail): detail is string => detail !== null);
 }

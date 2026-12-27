@@ -90,6 +90,7 @@ export default function SheetWeapon({ weapon, character, onRoll, rollDisabled = 
             {weapon.tipoDano ? ` ${weapon.tipoDano.toLowerCase()}` : ''}
           </span>
         )}
+        {weapon.maestria && <span className="paper-tag">Maestria: {weapon.maestria}</span>}
         {weapon.pesoKg != null && <span className="paper-tag">{formatWeight(weapon.pesoKg)}</span>}
         {attribute && (
           <span className="paper-tag">

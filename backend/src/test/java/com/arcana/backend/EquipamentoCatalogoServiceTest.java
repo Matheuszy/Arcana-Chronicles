@@ -44,20 +44,20 @@ class EquipamentoCatalogoServiceTest {
     private static EquipamentoCatalogo arma(String chave, String nome, String nomeBusca, int precoEmPc) {
         return new EquipamentoCatalogo(chave, nome, nomeBusca, "SRD 5.1", CategoriaEquipamento.ARMA,
                 "Arma marcial corpo a corpo", 1, precoEmPc, new BigDecimal("1.500"), "1d8", "Cortante",
-                "Versátil (1d10)", null, null, null, null, false);
+                "Versátil (1d10)", null, null, null, null, false, "Enfraquecer");
     }
 
     private static EquipamentoCatalogo armadura(String subcategoria, int classeArmadura, Boolean somaDestreza,
                                                 Integer destrezaMaxima) {
         return new EquipamentoCatalogo("armadura", "Armadura", "armadura", "SRD 5.1", CategoriaEquipamento.ARMADURA,
                 subcategoria, 1, 7500, new BigDecimal("27.500"), null, null, null, classeArmadura, somaDestreza,
-                destrezaMaxima, 13, true);
+                destrezaMaxima, 13, true, null);
     }
 
     private static EquipamentoCatalogo itemComPreco(int precoEmPc) {
         return new EquipamentoCatalogo("item", "Item", "item", "SRD 5.1", CategoriaEquipamento.EQUIPAMENTO_DE_AVENTURA,
                 "Equipamento de aventura", 1, precoEmPc, BigDecimal.ZERO, null, null, null, null, null, null, null,
-                false);
+                false, null);
     }
 
     private List<String> nomes(List<EquipamentoCatalogoDto> sugestoes) {
@@ -125,6 +125,7 @@ class EquipamentoCatalogoServiceTest {
         assertEquals("1d8", detalhe.dano());
         assertEquals("Cortante", detalhe.tipoDano());
         assertEquals(new BigDecimal("1.5"), detalhe.pesoKg());
+        assertEquals("Enfraquecer", detalhe.maestria());
         assertEquals("SRD 5.1", detalhe.versaoRegras());
     }
 
@@ -167,10 +168,10 @@ class EquipamentoCatalogoServiceTest {
     void devePrepararOsCamposQueAFichaCopiaDeArmasEArmaduras() {
         EquipamentoCatalogo zarabatana = new EquipamentoCatalogo("blowgun", "Zarabatana", "zarabatana", "SRD 5.1",
                 CategoriaEquipamento.ARMA, "Arma marcial à distância", 1, 1000, new BigDecimal("0.500"), "1",
-                "Perfurante", "Munição (7,5/30 m), recarga", null, null, null, null, false);
+                "Perfurante", "Munição (7,5/30 m), recarga", null, null, null, null, false, "Atormentar");
         EquipamentoCatalogo cotaDeMalha = new EquipamentoCatalogo("chain-mail", "Cota de malha", "cota de malha",
                 "SRD 5.1", CategoriaEquipamento.ARMADURA, "Armadura pesada", 1, 7500, new BigDecimal("27.500"), null,
-                null, null, 16, false, null, 13, true);
+                null, null, 16, false, null, 13, true, null);
         when(repository.findById("blowgun")).thenReturn(Optional.of(zarabatana));
         when(repository.findById("chain-mail")).thenReturn(Optional.of(cotaDeMalha));
         when(repository.findById("longsword")).thenReturn(Optional.of(ESPADA_LONGA));
