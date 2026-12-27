@@ -16,6 +16,7 @@ import AbilityListEditor from './AbilityListEditor';
 import AdditionalMovementsEditor from './AdditionalMovementsEditor';
 import EquipmentPackPicker from './EquipmentPackPicker';
 import SpellEditor from './SpellEditor';
+import SrdAttribution from './SrdAttribution';
 import EquipmentNameField from './EquipmentNameField';
 import HitPointRolls from '../../components/sheet/HitPointRolls';
 import CoinRolls from '../../components/sheet/CoinRolls';
@@ -1389,6 +1390,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
 
   const renderEquipamento = () => (
     <>
+      <SrdAttribution conteudo="armas, armaduras e itens" />
       <h3 className="section-title">Moedas</h3>
       <div className="row coins-row">
         {COINS.map(({ field, label, short }) => (
@@ -1800,17 +1802,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
 
   const renderMagias = () => (
     <>
-      <p className="muted-hint spell-attribution">
-        Ao digitar o nome, o app sugere magias e truques do{' '}
-        <a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noreferrer">
-          SRD 5.1
-        </a>
-        , da Wizards of the Coast LLC, licenciado sob a{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noreferrer">
-          CC-BY-4.0
-        </a>
-        . Os textos estão em inglês, com ajustes de formatação, e todos os campos podem ser editados na ficha.
-      </p>
+      <SrdAttribution conteudo="magias e truques" />
       {spellError && <p className="text-list-warning">{spellError}</p>}
 
       <h3 className="section-title">Truques</h3>

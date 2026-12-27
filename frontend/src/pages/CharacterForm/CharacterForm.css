@@ -547,7 +547,9 @@
   .class-row { padding-bottom: 0; border-bottom: 0; }
 }
 
-.spell-attribution a { color: var(--ember-bright); }
+.srd-attribution { display: flex; flex-direction: column; gap: 0.4rem; overflow-wrap: anywhere; }
+.srd-attribution p { margin: 0; }
+.srd-attribution a { color: var(--ember-bright); }
 .spell-card--editing { display: flex; flex-direction: column; gap: 0.5rem; }
 .spell-card--editing > .btn { align-self: flex-start; }
 .spell-action { padding: 0.2em 0.7em; font-size: 0.78rem; }
