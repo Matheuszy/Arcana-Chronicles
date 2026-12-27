@@ -22,19 +22,19 @@ class MagiaCatalogoIT extends IntegracaoTest {
         Integer truques = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM catalogo_magias WHERE nivel = 0",
                 Integer.class);
 
-        assertEquals(330, total);
+        assertEquals(333, total);
         assertEquals(27, truques);
     }
 
     @Test
-    void deveTerOsTruquesEAsMagiasDeNivel1NaVersaoDoSrd52() throws Exception {
+    void deveTerOsTruquesEAsMagiasAteONivel3NaVersaoDoSrd52() throws Exception {
         Integer foraDaVersao = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM catalogo_magias WHERE nivel <= 1 AND versao_regras <> 'SRD 5.2'", Integer.class);
-        Integer doLote = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM catalogo_magias WHERE nivel <= 1", Integer.class);
+                "SELECT COUNT(*) FROM catalogo_magias WHERE nivel <= 3 AND versao_regras <> 'SRD 5.2'", Integer.class);
+        Integer migradas = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM catalogo_magias WHERE nivel <= 3", Integer.class);
 
         assertEquals(0, foraDaVersao);
-        assertEquals(84, doLote);
+        assertEquals(183, migradas);
         getComo(registrar("JOGADOR").token(), URL + "/divine-smite")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Destruição Divina"))
@@ -42,6 +42,10 @@ class MagiaCatalogoIT extends IntegracaoTest {
                 .andExpect(jsonPath("$.tempoConjuracao").value("1 ação bônus"))
                 .andExpect(jsonPath("$.classes", contains("Paladino")))
                 .andExpect(jsonPath("$.versaoRegras").value("SRD 5.2"));
+        getComo(registrar("JOGADOR").token(), URL + "/branding-smite")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Destruição Radiante"))
+                .andExpect(jsonPath("$.nomeIngles").value("Shining Smite"));
     }
 
     @Test
@@ -75,12 +79,12 @@ class MagiaCatalogoIT extends IntegracaoTest {
                 .andExpect(jsonPath("$.tempoConjuracao").value("1 ação"))
                 .andExpect(jsonPath("$.alcance").value("45 m"))
                 .andExpect(jsonPath("$.componentes").value("V, S, M"))
-                .andExpect(jsonPath("$.material").value("Uma pequena bola de guano de morcego e enxofre."))
+                .andExpect(jsonPath("$.material").value("Uma bola de guano de morcego e enxofre."))
                 .andExpect(jsonPath("$.duracao").value("Instantânea"))
                 .andExpect(jsonPath("$.classes", contains("Feiticeiro", "Mago")))
                 .andExpect(jsonPath("$.concentracao").value(false))
                 .andExpect(jsonPath("$.ritual").value(false))
-                .andExpect(jsonPath("$.versaoRegras").value("SRD 5.1"));
+                .andExpect(jsonPath("$.versaoRegras").value("SRD 5.2"));
         getComo(mestre.token(), URL + "/detect-magic")
                 .andExpect(jsonPath("$.concentracao").value(true))
                 .andExpect(jsonPath("$.ritual").value(true));
