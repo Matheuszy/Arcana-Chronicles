@@ -22,8 +22,26 @@ class MagiaCatalogoIT extends IntegracaoTest {
         Integer truques = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM catalogo_magias WHERE nivel = 0",
                 Integer.class);
 
-        assertEquals(319, total);
-        assertEquals(24, truques);
+        assertEquals(330, total);
+        assertEquals(27, truques);
+    }
+
+    @Test
+    void deveTerOsTruquesEAsMagiasDeNivel1NaVersaoDoSrd52() throws Exception {
+        Integer foraDaVersao = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM catalogo_magias WHERE nivel <= 1 AND versao_regras <> 'SRD 5.2'", Integer.class);
+        Integer doLote = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM catalogo_magias WHERE nivel <= 1", Integer.class);
+
+        assertEquals(0, foraDaVersao);
+        assertEquals(84, doLote);
+        getComo(registrar("JOGADOR").token(), URL + "/divine-smite")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Destruição Divina"))
+                .andExpect(jsonPath("$.nomeIngles").value("Divine Smite"))
+                .andExpect(jsonPath("$.tempoConjuracao").value("1 ação bônus"))
+                .andExpect(jsonPath("$.classes", contains("Paladino")))
+                .andExpect(jsonPath("$.versaoRegras").value("SRD 5.2"));
     }
 
     @Test
