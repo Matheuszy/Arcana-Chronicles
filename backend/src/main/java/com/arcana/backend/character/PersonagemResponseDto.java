@@ -122,6 +122,7 @@ public record PersonagemResponseDto(
             Integer classeArmadura,
             String propriedades,
             String tipoDano,
+            String maestria,
             BigDecimal pesoKg,
             String catalogKey,
             boolean editada
@@ -167,6 +168,8 @@ public record PersonagemResponseDto(
             String higherLevels,
             String classes,
             String catalogKey,
+            String versaoRegras,
+            boolean desatualizada,
             boolean editada
     ) {}
 
@@ -255,7 +258,8 @@ public record PersonagemResponseDto(
                         m.getCastingTime(), m.getRange(), m.getComponents(), m.getMaterial(), m.getDuration(),
                         m.isConcentration(), m.isRitual(), m.getHigherLevels(), m.getClasses(),
                         m.getCatalogo() == null ? null : m.getCatalogo().getChave(),
-                        m.editadaEmRelacaoAoCatalogo()))
+                        m.getCatalogo() == null ? null : m.getVersaoRegras(),
+                        m.desatualizadaEmRelacaoAoCatalogo(), m.editadaEmRelacaoAoCatalogo()))
                 .toList();
     }
 
@@ -277,7 +281,7 @@ public record PersonagemResponseDto(
         return p.getEquipamentos().stream()
                 .map(e -> new EquipamentoDto(e.getTipo(), e.getNome(), e.getDano(),
                         e.getAtributo() != null ? e.getAtributo().getChave() : null,
-                        e.getClasseArmadura(), e.getPropriedades(), e.getTipoDano(),
+                        e.getClasseArmadura(), e.getPropriedades(), e.getTipoDano(), e.getMaestria(),
                         e.getPesoKg() != null ? e.getPesoKg().stripTrailingZeros() : null,
                         e.getCatalogo() != null ? e.getCatalogo().getChave() : null,
                         e.editadaEmRelacaoAoCatalogo()))

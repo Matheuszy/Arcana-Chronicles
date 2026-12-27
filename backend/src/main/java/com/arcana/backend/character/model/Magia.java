@@ -55,6 +55,9 @@ public class Magia {
     @Column(length = 200)
     private String classes;
 
+    @Column(name = "versao_regras", length = 20)
+    private String versaoRegras;
+
     @ManyToOne
     @JoinColumn(name = "catalog_key")
     private MagiaCatalogo catalogo;
@@ -67,8 +70,12 @@ public class Magia {
         this.description = description;
     }
 
+    public boolean desatualizadaEmRelacaoAoCatalogo() {
+        return catalogo != null && versaoRegras != null && !versaoRegras.equals(catalogo.getVersaoRegras());
+    }
+
     public boolean editadaEmRelacaoAoCatalogo() {
-        if (catalogo == null) {
+        if (catalogo == null || desatualizadaEmRelacaoAoCatalogo()) {
             return false;
         }
         return !(Objects.equals(name, catalogo.getNome())

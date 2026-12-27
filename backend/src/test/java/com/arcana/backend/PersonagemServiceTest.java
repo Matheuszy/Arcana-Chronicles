@@ -651,9 +651,9 @@ class PersonagemServiceTest {
 
         assertEquals(List.of(
                 new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMA, "Espada longa", "1d8", "forca", null,
-                        "Versátil", null, null, null, false),
+                        "Versátil", null, null, null, null, false),
                 new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMADURA, "Cota de malha", null, null, 16, null,
-                        null, null, null, false)),
+                        null, null, null, null, false)),
                 resposta.equipamentos());
         assertEquals(Atributo.FORCA, personagem.getEquipamentos().get(0).getAtributo());
     }
@@ -669,7 +669,7 @@ class PersonagemServiceTest {
         var resposta = service.atualizar(10L, dto, 1L);
 
         assertEquals(List.of(new PersonagemResponseDto.EquipamentoDto(TipoEquipamento.ARMA, "Adaga", null, null, null, null,
-                        null, null, null, false)),
+                        null, null, null, null, false)),
                 resposta.equipamentos());
     }
 

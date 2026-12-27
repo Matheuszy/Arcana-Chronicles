@@ -296,6 +296,9 @@ public record PersonagemRequestDto(
             @Size(max = 20, message = "O tipo de dano não pode ter mais de 20 caracteres")
             String tipoDano,
 
+            @Size(max = 20, message = "A maestria não pode ter mais de 20 caracteres")
+            String maestria,
+
             @DecimalMin(value = "0", message = "O peso não pode ser negativo")
             @Digits(integer = 4, fraction = 3, message = "O peso deve ter no máximo 4 dígitos inteiros e 3 decimais")
             BigDecimal pesoKg,
@@ -305,7 +308,7 @@ public record PersonagemRequestDto(
     ) {
         public EquipamentoDto(TipoEquipamento tipo, String nome, String dano, String atributo,
                               Integer classeArmadura, String propriedades) {
-            this(tipo, nome, dano, atributo, classeArmadura, propriedades, null, null, null);
+            this(tipo, nome, dano, atributo, classeArmadura, propriedades, null, null, null, null);
         }
     }
 
@@ -369,10 +372,11 @@ public record PersonagemRequestDto(
             Boolean ritual,
             @Size(max = 5000, message = "O texto de níveis superiores não pode ter mais de 5000 caracteres") String higherLevels,
             @Size(max = 200, message = "As classes da magia não podem ter mais de 200 caracteres") String classes,
-            @Size(max = 60, message = "Magia do catálogo inválida") String catalogKey
+            @Size(max = 60, message = "Magia do catálogo inválida") String catalogKey,
+            @Size(max = 20, message = "A versão das regras da magia não pode ter mais de 20 caracteres") String versaoRegras
     ) {
         public SpellDto(String name, Integer level, String description) {
-            this(name, level, description, null, null, null, null, null, null, null, null, null, null, null);
+            this(name, level, description, null, null, null, null, null, null, null, null, null, null, null, null);
         }
     }
 }

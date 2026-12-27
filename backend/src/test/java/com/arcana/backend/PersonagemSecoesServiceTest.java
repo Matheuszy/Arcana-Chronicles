@@ -154,10 +154,20 @@ class PersonagemSecoesServiceTest {
             false, false, "A bright streak flashes.", "The damage increases by 1d6.",
             new ArrayList<>(List.of("Sorcerer", "Wizard")), null, null);
 
+    private static final MagiaCatalogo BOLA_DE_FOGO_2024 = new MagiaCatalogo("fireball", "Fireball", "fireball",
+            "SRD 5.2", 3, "Evocation", "Action", "150 feet", "V, S, M", "A ball of bat guano and sulfur.",
+            "Instantaneous", false, false, "A bright streak flashes from you.",
+            "The damage increases by 1d6 for each spell slot level above 3.",
+            new ArrayList<>(List.of("Sorcerer", "Wizard")), null, null);
+
     private PersonagemRequestDto.SpellDto copiaDaBolaDeFogo(String descricao) {
+        return copiaDaBolaDeFogo(descricao, null);
+    }
+
+    private PersonagemRequestDto.SpellDto copiaDaBolaDeFogo(String descricao, String versaoRegras) {
         return new PersonagemRequestDto.SpellDto("Fireball", 3, descricao, "Evocation", "1 action", "150 feet",
                 "V, S, M", "A tiny ball of bat guano and sulfur.", "Instantaneous", false, false,
-                "The damage increases by 1d6.", "Sorcerer, Wizard", "fireball");
+                "The damage increases by 1d6.", "Sorcerer, Wizard", "fireball", versaoRegras);
     }
 
     private SecaoMagiasRequestDto magiasComEspacosDoTerceiroCirculo(List<PersonagemRequestDto.SpellDto> magias) {
@@ -197,6 +207,67 @@ class PersonagemSecoesServiceTest {
         assertTrue(magia.editada());
         assertEquals("Minha versão da bola de fogo.", magia.description());
         assertEquals("A bright streak flashes.", BOLA_DE_FOGO.getDescricao());
+    }
+
+    @Test
+    void deveMarcarComoDesatualizadaACopiaDeOutraVersaoSemConsiderarEditada() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        when(magiaCatalogoRepository.findById("fireball")).thenReturn(Optional.of(BOLA_DE_FOGO_2024));
+
+        var magia = service.atualizarSecaoMagias(10L,
+                magiasComEspacosDoTerceiroCirculo(List.of(copiaDaBolaDeFogo("A bright streak flashes.", "SRD 5.1"))),
+                1L).spells().get(0);
+
+        assertEquals("SRD 5.1", magia.versaoRegras());
+        assertTrue(magia.desatualizada());
+        assertFalse(magia.editada());
+        assertEquals("A bright streak flashes.", magia.description());
+    }
+
+    @Test
+    void deveCompararCampoACampoACopiaDaMesmaVersaoDoCatalogo() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        when(magiaCatalogoRepository.findById("fireball")).thenReturn(Optional.of(BOLA_DE_FOGO));
+
+        var magias = service.atualizarSecaoMagias(10L, magiasComEspacosDoTerceiroCirculo(List.of(
+                copiaDaBolaDeFogo("A bright streak flashes.", "SRD 5.1"))), 1L).spells();
+        var editada = service.atualizarSecaoMagias(10L, magiasComEspacosDoTerceiroCirculo(List.of(
+                copiaDaBolaDeFogo("Minha versão.", "SRD 5.1"))), 1L).spells().get(0);
+
+        assertFalse(magias.get(0).desatualizada());
+        assertFalse(magias.get(0).editada());
+        assertFalse(editada.desatualizada());
+        assertTrue(editada.editada());
+    }
+
+    @Test
+    void deveTratarCopiaSemVersaoComoEditadaQuandoDifereDoCatalogoAtual() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        when(magiaCatalogoRepository.findById("fireball")).thenReturn(Optional.of(BOLA_DE_FOGO_2024));
+
+        var magia = service.atualizarSecaoMagias(10L,
+                magiasComEspacosDoTerceiroCirculo(List.of(copiaDaBolaDeFogo("Minha versão."))), 1L).spells().get(0);
+
+        assertNull(magia.versaoRegras());
+        assertFalse(magia.desatualizada());
+        assertTrue(magia.editada());
+    }
+
+    @Test
+    void deveDescartarAVersaoDeMagiaPersonalizada() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        var personalizada = new PersonagemRequestDto.SpellDto("Raio caseiro", 1, null, null, null, null, null, null,
+                null, null, null, null, null, null, "SRD 5.1");
+
+        var magia = service.atualizarSecaoMagias(10L,
+                new SecaoMagiasRequestDto(List.of(personalizada), Map.of("1", 1), null), 1L).spells().get(0);
+
+        assertNull(magia.versaoRegras());
+        assertFalse(magia.desatualizada());
     }
 
     @Test
@@ -346,24 +417,24 @@ class PersonagemSecoesServiceTest {
 
     private static final EquipamentoCatalogo ESPADA_LONGA = new EquipamentoCatalogo("longsword", "Espada longa",
             "espada longa", "SRD 5.1", CategoriaEquipamento.ARMA, "Arma marcial corpo a corpo", 1, 1500,
-            new BigDecimal("1.500"), "1d8", "Cortante", "Versátil (1d10)", null, null, null, null, false);
+            new BigDecimal("1.500"), "1d8", "Cortante", "Versátil (1d10)", null, null, null, null, false, "Enfraquecer");
 
     private static final EquipamentoCatalogo BRUNEA = new EquipamentoCatalogo("scale-mail", "Brunea", "brunea",
             "SRD 5.1", CategoriaEquipamento.ARMADURA, "Armadura média", 1, 5000, new BigDecimal("22.500"),
-            null, null, null, 14, true, 2, null, true);
+            null, null, null, 14, true, 2, null, true, null);
 
     private static final EquipamentoCatalogo MOCHILA = new EquipamentoCatalogo("backpack", "Mochila", "mochila",
             "SRD 5.1", CategoriaEquipamento.EQUIPAMENTO_DE_AVENTURA, "Equipamento de aventura", 1, 200,
-            new BigDecimal("2.500"), null, null, null, null, null, null, null, false);
+            new BigDecimal("2.500"), null, null, null, null, null, null, null, false, null);
 
     private PersonagemRequestDto.EquipamentoDto espadaLongaDoCatalogo(String pesoKg) {
         return new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Espada longa", "1d8", "forca", null,
-                "Versátil (1d10)", "Cortante", new BigDecimal(pesoKg), "longsword");
+                "Versátil (1d10)", "Cortante", "Enfraquecer", new BigDecimal(pesoKg), "longsword");
     }
 
     private PersonagemRequestDto.EquipamentoDto bruneaDoCatalogo(String pesoKg) {
         return new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMADURA, "Brunea", null, null, 14,
-                "+ Des (máx. 2), desvantagem em Furtividade", null, new BigDecimal(pesoKg), "scale-mail");
+                "+ Des (máx. 2), desvantagem em Furtividade", null, null, new BigDecimal(pesoKg), "scale-mail");
     }
 
     private SecaoEquipamentoRequestDto abaDeEquipamento(PersonagemRequestDto.EquipamentoDto... equipamentos) {
@@ -383,7 +454,39 @@ class PersonagemSecoesServiceTest {
         assertEquals("Cortante", arma.tipoDano());
         assertEquals(0, new BigDecimal("1.5").compareTo(arma.pesoKg()));
         assertEquals("forca", arma.atributo());
+        assertEquals("Enfraquecer", arma.maestria());
         assertFalse(arma.editada());
+    }
+
+    @Test
+    void deveMarcarArmaComoEditadaQuandoAMaestriaDifereDoCatalogo() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        when(equipamentoCatalogoRepository.findById("longsword")).thenReturn(Optional.of(ESPADA_LONGA));
+        var outraMaestria = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Espada longa", "1d8",
+                "forca", null, "Versátil (1d10)", "Cortante", "Derrubar", new BigDecimal("1.5"), "longsword");
+        var semMaestria = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Espada longa", "1d8",
+                "forca", null, "Versátil (1d10)", "Cortante", " ", new BigDecimal("1.5"), "longsword");
+
+        var equipamentos = service.atualizarSecaoEquipamento(10L,
+                abaDeEquipamento(outraMaestria, semMaestria), 1L).equipamentos();
+
+        assertEquals("Derrubar", equipamentos.get(0).maestria());
+        assertTrue(equipamentos.get(0).editada());
+        assertNull(equipamentos.get(1).maestria());
+        assertTrue(equipamentos.get(1).editada());
+    }
+
+    @Test
+    void deveIgnorarMaestriaEmArmadura() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        var armadura = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMADURA, "Couraça", null, null, 15,
+                null, null, "Derrubar", null, null);
+
+        var salva = service.atualizarSecaoEquipamento(10L, abaDeEquipamento(armadura), 1L).equipamentos().get(0);
+
+        assertNull(salva.maestria());
     }
 
     @Test
@@ -392,7 +495,7 @@ class PersonagemSecoesServiceTest {
         salvarDevolvendoAFicha();
         when(equipamentoCatalogoRepository.findById("longsword")).thenReturn(Optional.of(ESPADA_LONGA));
         var renomeada = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Espada do avô", "1d8", null,
-                null, "Versátil (1d10)", "Cortante", new BigDecimal("1.5"), "longsword");
+                null, "Versátil (1d10)", "Cortante", "Enfraquecer", new BigDecimal("1.5"), "longsword");
 
         var equipamentos = service.atualizarSecaoEquipamento(10L,
                 abaDeEquipamento(espadaLongaDoCatalogo("3"), renomeada), 1L).equipamentos();
@@ -433,7 +536,7 @@ class PersonagemSecoesServiceTest {
         prepararFicha(fichaCompletaDeAlice());
         salvarDevolvendoAFicha();
         var personalizada = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Foice do ceifador", "2d4",
-                "forca", null, null, "Cortante", new BigDecimal("4"), null);
+                "forca", null, null, "Cortante", null, new BigDecimal("4"), null);
 
         var arma = service.atualizarSecaoEquipamento(10L, abaDeEquipamento(personalizada), 1L).equipamentos().get(0);
 
@@ -447,7 +550,7 @@ class PersonagemSecoesServiceTest {
         prepararFicha(fichaCompletaDeAlice());
         salvarDevolvendoAFicha();
         var armadura = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMADURA, "Couraça", null, null, 15,
-                null, "Cortante", null, null);
+                null, "Cortante", null, null, null);
 
         var salva = service.atualizarSecaoEquipamento(10L, abaDeEquipamento(armadura), 1L).equipamentos().get(0);
 
@@ -461,9 +564,9 @@ class PersonagemSecoesServiceTest {
         when(equipamentoCatalogoRepository.findById("backpack")).thenReturn(Optional.of(MOCHILA));
         when(equipamentoCatalogoRepository.findById("longsword")).thenReturn(Optional.of(ESPADA_LONGA));
         var mochilaComoArma = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMA, "Mochila", null, null,
-                null, null, null, new BigDecimal("2.5"), "backpack");
+                null, null, null, null, new BigDecimal("2.5"), "backpack");
         var espadaComoArmadura = new PersonagemRequestDto.EquipamentoDto(TipoEquipamento.ARMADURA, "Espada longa",
-                null, null, 2, null, null, new BigDecimal("1.5"), "longsword");
+                null, null, 2, null, null, null, new BigDecimal("1.5"), "longsword");
 
         IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
                 () -> service.atualizarSecaoEquipamento(10L, abaDeEquipamento(mochilaComoArma), 1L));
@@ -485,7 +588,7 @@ class PersonagemSecoesServiceTest {
 
     private static final EquipamentoCatalogo FLECHAS = new EquipamentoCatalogo("arrow", "Flechas", "flechas",
             "SRD 5.1", CategoriaEquipamento.EQUIPAMENTO_DE_AVENTURA, "Munição", 20, 100,
-            new BigDecimal("0.500"), null, null, null, null, null, null, null, false);
+            new BigDecimal("0.500"), null, null, null, null, null, null, null, false, null);
 
     private SecaoEquipamentoRequestDto abaDeItens(PersonagemRequestDto.ItemDto... itens) {
         return new SecaoEquipamentoRequestDto(List.of(), List.of(itens), 0, 0, 0, 0, 0);

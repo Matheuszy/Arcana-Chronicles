@@ -16,6 +16,7 @@ import AbilityListEditor from './AbilityListEditor';
 import AdditionalMovementsEditor from './AdditionalMovementsEditor';
 import EquipmentPackPicker from './EquipmentPackPicker';
 import SpellEditor from './SpellEditor';
+import SrdAttribution from './SrdAttribution';
 import EquipmentNameField from './EquipmentNameField';
 import HitPointRolls from '../../components/sheet/HitPointRolls';
 import CoinRolls from '../../components/sheet/CoinRolls';
@@ -62,6 +63,8 @@ import {
   MAX_EQUIPMENT_WEIGHT_KG,
   EQUIPMENT_TYPE_LABEL,
   EquipmentType,
+  WEAPON_MASTERIES,
+  WeaponMastery,
   formatModifier,
   KIND_LABEL,
   KINDS_BY_ROLE,
@@ -141,6 +144,7 @@ const NEW_EQUIPMENT: Equipment = {
   classeArmadura: null,
   propriedades: '',
   tipoDano: '',
+  maestria: null,
   pesoKg: null,
   catalogKey: null,
   editada: false,
@@ -610,6 +614,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       classeArmadura: newEquipmentIsWeapon ? null : newEquipment.classeArmadura ?? null,
       propriedades: newEquipment.propriedades?.trim() || null,
       tipoDano: newEquipmentIsWeapon ? newEquipment.tipoDano?.trim() || null : null,
+      maestria: newEquipmentIsWeapon ? newEquipment.maestria ?? null : null,
       pesoKg: newEquipmentWeight,
       catalogKey: newEquipment.catalogKey ?? null,
       editada: Boolean(newEquipment.catalogKey && newEquipment.editada),
@@ -730,6 +735,8 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       ...current,
       level: circle === '' ? 0 : Number(circle),
       editada: current.catalogKey ? true : current.editada,
+      versaoRegras: current.catalogKey ? null : current.versaoRegras,
+      desatualizada: false,
     }));
     if (circle !== '') setNewSpellSlots(Math.max(1, totalSpellSlots(form, circle)));
   };
@@ -1383,6 +1390,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
 
   const renderEquipamento = () => (
     <>
+      <SrdAttribution conteudo="armas, armaduras e itens" />
       <h3 className="section-title">Moedas</h3>
       <div className="row coins-row">
         {COINS.map(({ field, label, short }) => (
@@ -1417,7 +1425,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
                   <strong>{equipment.nome}</strong>
                   {equipment.catalogKey && (
                     <span className={`spell-origin ${equipment.editada ? 'spell-origin--edited' : ''}`}>
-                      {equipment.editada ? 'Editada' : 'SRD 5.1'}
+                      {equipment.editada ? 'Editada' : 'SRD 5.2'}
                     </span>
                   )}
                   {details.length > 0 && <span className="equipment-details">{details.join(' · ')}</span>}
@@ -1481,7 +1489,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
         />
         {newEquipment.catalogKey && (
           <p className="muted-hint">
-            Preenchido pelo SRD 5.1.{newEquipment.editada ? ' Você alterou algum campo, então vai aparecer como editada.' : ''}
+            Preenchido pelo SRD 5.2.{newEquipment.editada ? ' Você alterou algum campo, então vai aparecer como editada.' : ''}
           </p>
         )}
         {newEquipmentIsWeapon ? (
@@ -1521,6 +1529,15 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
               options={[
                 { value: '', label: 'Nenhum' },
                 ...ATTRIBUTE_KEYS.map((key) => ({ value: key, label: ATTRIBUTE_LABEL[key] })),
+              ]}
+            />
+            <Select<WeaponMastery | ''>
+              label="Maestria"
+              value={newEquipment.maestria ?? ''}
+              onChange={(maestria) => changeNewEquipment({ maestria: maestria === '' ? null : maestria })}
+              options={[
+                { value: '', label: 'Nenhuma' },
+                ...WEAPON_MASTERIES.map((mastery) => ({ value: mastery, label: mastery })),
               ]}
             />
           </div>
@@ -1601,7 +1618,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
                   <strong>{item.nome}</strong>
                   {item.catalogKey && (
                     <span className={`spell-origin ${item.editado ? 'spell-origin--edited' : ''}`}>
-                      {item.editado ? 'Editado' : 'SRD 5.1'}
+                      {item.editado ? 'Editado' : 'SRD 5.2'}
                     </span>
                   )}
                   {fromPack(item) && <span className="item-from-pack">do pacote</span>}
@@ -1667,7 +1684,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
         />
         {newItem.catalogKey && (
           <p className="muted-hint">
-            Preenchido pelo SRD 5.1.{newItem.editado ? ' Você alterou o nome ou o peso, então vai aparecer como editado.' : ''}
+            Preenchido pelo SRD 5.2.{newItem.editado ? ' Você alterou o nome ou o peso, então vai aparecer como editado.' : ''}
           </p>
         )}
         <div className="row">
@@ -1748,20 +1765,26 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
           <span className="spell-level">{spell.level === 0 ? 'Truque' : `${spell.level}º círculo`}</span>
           {spell.catalogKey && (
             <span className={`spell-origin ${spell.editada ? 'spell-origin--edited' : ''}`}>
-              {spell.editada ? 'Editada' : 'SRD 5.1'}
+              {spell.editada ? 'Editada' : spell.versaoRegras ?? 'SRD'}
             </span>
           )}
           <button type="button" className="btn btn-ghost spell-action" onClick={() => setEditingSpell(index)}>
             Editar
           </button>
-          {spell.catalogKey && spell.editada && (
+          {spell.catalogKey && (spell.editada || spell.desatualizada) && (
             <button
               type="button"
               className="btn btn-ghost spell-action"
               onClick={() => void restoreSpell(index)}
               disabled={restoringSpell === index}
             >
-              {restoringSpell === index ? 'Restaurando…' : 'Restaurar original'}
+              {restoringSpell === index
+                ? spell.desatualizada
+                  ? 'Atualizando…'
+                  : 'Restaurando…'
+                : spell.desatualizada
+                  ? 'Atualizar para 2024'
+                  : 'Restaurar original'}
             </button>
           )}
           <button
@@ -1779,17 +1802,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
 
   const renderMagias = () => (
     <>
-      <p className="muted-hint spell-attribution">
-        Ao digitar o nome, o app sugere magias e truques do{' '}
-        <a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noreferrer">
-          SRD 5.1
-        </a>
-        , da Wizards of the Coast LLC, licenciado sob a{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noreferrer">
-          CC-BY-4.0
-        </a>
-        . Os textos estão em inglês, com ajustes de formatação, e todos os campos podem ser editados na ficha.
-      </p>
+      <SrdAttribution conteudo="magias e truques" />
       {spellError && <p className="text-list-warning">{spellError}</p>}
 
       <h3 className="section-title">Truques</h3>

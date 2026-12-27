@@ -79,6 +79,9 @@ public class EquipamentoCatalogo {
     @Column(name = "desvantagem_furtividade", nullable = false)
     private boolean desvantagemFurtividade;
 
+    @Column(length = 20)
+    private String maestria;
+
     protected EquipamentoCatalogo() {}
 
     public TipoEquipamento tipoNaFicha() {

@@ -22,8 +22,36 @@ class MagiaCatalogoIT extends IntegracaoTest {
         Integer truques = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM catalogo_magias WHERE nivel = 0",
                 Integer.class);
 
-        assertEquals(319, total);
-        assertEquals(24, truques);
+        assertEquals(339, total);
+        assertEquals(27, truques);
+    }
+
+    @Test
+    void deveTerTodasAsMagiasNaVersaoDoSrd52() throws Exception {
+        Integer foraDaVersao = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM catalogo_magias WHERE versao_regras <> 'SRD 5.2'", Integer.class);
+
+        assertEquals(0, foraDaVersao);
+        getComo(registrar("JOGADOR").token(), URL + "/divine-smite")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Destruição Divina"))
+                .andExpect(jsonPath("$.nomeIngles").value("Divine Smite"))
+                .andExpect(jsonPath("$.tempoConjuracao").value("1 ação bônus"))
+                .andExpect(jsonPath("$.classes", contains("Paladino")))
+                .andExpect(jsonPath("$.versaoRegras").value("SRD 5.2"));
+        getComo(registrar("JOGADOR").token(), URL + "/branding-smite")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Destruição Radiante"))
+                .andExpect(jsonPath("$.nomeIngles").value("Shining Smite"));
+        getComo(registrar("JOGADOR").token(), URL + "/feeblemind")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Confusão Mental"))
+                .andExpect(jsonPath("$.nomeIngles").value("Befuddlement"))
+                .andExpect(jsonPath("$.nivel").value(8));
+        getComo(registrar("JOGADOR").token(), URL + "/power-word-heal")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Palavra de Poder Curar"))
+                .andExpect(jsonPath("$.classes", contains("Bardo", "Clérigo")));
     }
 
     @Test
@@ -57,12 +85,12 @@ class MagiaCatalogoIT extends IntegracaoTest {
                 .andExpect(jsonPath("$.tempoConjuracao").value("1 ação"))
                 .andExpect(jsonPath("$.alcance").value("45 m"))
                 .andExpect(jsonPath("$.componentes").value("V, S, M"))
-                .andExpect(jsonPath("$.material").value("Uma pequena bola de guano de morcego e enxofre."))
+                .andExpect(jsonPath("$.material").value("Uma bola de guano de morcego e enxofre."))
                 .andExpect(jsonPath("$.duracao").value("Instantânea"))
                 .andExpect(jsonPath("$.classes", contains("Feiticeiro", "Mago")))
                 .andExpect(jsonPath("$.concentracao").value(false))
                 .andExpect(jsonPath("$.ritual").value(false))
-                .andExpect(jsonPath("$.versaoRegras").value("SRD 5.1"));
+                .andExpect(jsonPath("$.versaoRegras").value("SRD 5.2"));
         getComo(mestre.token(), URL + "/detect-magic")
                 .andExpect(jsonPath("$.concentracao").value(true))
                 .andExpect(jsonPath("$.ritual").value(true));
@@ -118,6 +146,29 @@ class MagiaCatalogoIT extends IntegracaoTest {
 
         putComo(registrar("JOGADOR").token(), url, abaDeMagias(copiaDaBolaDeFogo("Invasão")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deveGuardarAVersaoDaCopiaEMarcarComoDesatualizadaQuandoDifereDoCatalogo() throws Exception {
+        Conta dono = registrar("JOGADOR");
+        Long fichaId = criarPersonagem(dono, "PLAYER");
+        String url = "/api/characters/" + fichaId + "/ficha/magias";
+        Map<String, Object> copiaAntiga = new HashMap<>(copiaDaBolaDeFogo("Texto de uma versão anterior."));
+        copiaAntiga.put("versaoRegras", "SRD 5.0");
+        Map<String, Object> copiaAtual = new HashMap<>(copiaDaBolaDeFogo(campoDoCatalogo("descricao")));
+        copiaAtual.put("versaoRegras", campoDoCatalogo("versao_regras"));
+
+        putComo(dono.token(), url, abaDeMagias(copiaAntiga))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spells[0].versaoRegras").value("SRD 5.0"))
+                .andExpect(jsonPath("$.spells[0].desatualizada").value(true))
+                .andExpect(jsonPath("$.spells[0].editada").value(false));
+        getComo(dono.token(), url).andExpect(jsonPath("$.spells[0].versaoRegras").value("SRD 5.0"));
+
+        putComo(dono.token(), url, abaDeMagias(copiaAtual))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spells[0].desatualizada").value(false))
+                .andExpect(jsonPath("$.spells[0].editada").value(false));
     }
 
     @Test
