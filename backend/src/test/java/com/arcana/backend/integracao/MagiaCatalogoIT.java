@@ -121,6 +121,29 @@ class MagiaCatalogoIT extends IntegracaoTest {
     }
 
     @Test
+    void deveGuardarAVersaoDaCopiaEMarcarComoDesatualizadaQuandoDifereDoCatalogo() throws Exception {
+        Conta dono = registrar("JOGADOR");
+        Long fichaId = criarPersonagem(dono, "PLAYER");
+        String url = "/api/characters/" + fichaId + "/ficha/magias";
+        Map<String, Object> copiaAntiga = new HashMap<>(copiaDaBolaDeFogo("Texto de uma versão anterior."));
+        copiaAntiga.put("versaoRegras", "SRD 5.0");
+        Map<String, Object> copiaAtual = new HashMap<>(copiaDaBolaDeFogo(campoDoCatalogo("descricao")));
+        copiaAtual.put("versaoRegras", campoDoCatalogo("versao_regras"));
+
+        putComo(dono.token(), url, abaDeMagias(copiaAntiga))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spells[0].versaoRegras").value("SRD 5.0"))
+                .andExpect(jsonPath("$.spells[0].desatualizada").value(true))
+                .andExpect(jsonPath("$.spells[0].editada").value(false));
+        getComo(dono.token(), url).andExpect(jsonPath("$.spells[0].versaoRegras").value("SRD 5.0"));
+
+        putComo(dono.token(), url, abaDeMagias(copiaAtual))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spells[0].desatualizada").value(false))
+                .andExpect(jsonPath("$.spells[0].editada").value(false));
+    }
+
+    @Test
     void deveRecusarAMesmaMagiaDoCatalogoDuasVezesNaFicha() throws Exception {
         Conta dono = registrar("JOGADOR");
         Long fichaId = criarPersonagem(dono, "PLAYER");

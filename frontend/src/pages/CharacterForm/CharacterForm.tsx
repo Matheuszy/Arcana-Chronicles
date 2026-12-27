@@ -734,6 +734,8 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       ...current,
       level: circle === '' ? 0 : Number(circle),
       editada: current.catalogKey ? true : current.editada,
+      versaoRegras: current.catalogKey ? null : current.versaoRegras,
+      desatualizada: false,
     }));
     if (circle !== '') setNewSpellSlots(Math.max(1, totalSpellSlots(form, circle)));
   };
@@ -1761,20 +1763,26 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
           <span className="spell-level">{spell.level === 0 ? 'Truque' : `${spell.level}º círculo`}</span>
           {spell.catalogKey && (
             <span className={`spell-origin ${spell.editada ? 'spell-origin--edited' : ''}`}>
-              {spell.editada ? 'Editada' : 'SRD 5.1'}
+              {spell.editada ? 'Editada' : spell.versaoRegras ?? 'SRD'}
             </span>
           )}
           <button type="button" className="btn btn-ghost spell-action" onClick={() => setEditingSpell(index)}>
             Editar
           </button>
-          {spell.catalogKey && spell.editada && (
+          {spell.catalogKey && (spell.editada || spell.desatualizada) && (
             <button
               type="button"
               className="btn btn-ghost spell-action"
               onClick={() => void restoreSpell(index)}
               disabled={restoringSpell === index}
             >
-              {restoringSpell === index ? 'Restaurando…' : 'Restaurar original'}
+              {restoringSpell === index
+                ? spell.desatualizada
+                  ? 'Atualizando…'
+                  : 'Restaurando…'
+                : spell.desatualizada
+                  ? 'Atualizar para 2024'
+                  : 'Restaurar original'}
             </button>
           )}
           <button

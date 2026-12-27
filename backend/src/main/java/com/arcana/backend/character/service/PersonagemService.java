@@ -446,6 +446,7 @@ public class PersonagemService {
             }
             magia.setCatalogo(magiaCatalogoRepository.findById(chave)
                     .orElseThrow(() -> new IllegalArgumentException("Magia do catálogo não encontrada: " + chave)));
+            magia.setVersaoRegras(textoOuNulo(dto.versaoRegras()));
         }
         return magia;
     }

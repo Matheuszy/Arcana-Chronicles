@@ -45,6 +45,8 @@ export interface Spell {
   higherLevels?: string | null;
   classes?: string | null;
   catalogKey?: string | null;
+  versaoRegras?: string | null;
+  desatualizada?: boolean;
   editada?: boolean;
 }
 
@@ -85,6 +87,8 @@ export const spellFromCatalog = (catalog: CatalogSpell): Spell => ({
   higherLevels: catalog.niveisSuperiores,
   classes: catalog.classes.join(', '),
   catalogKey: catalog.chave,
+  versaoRegras: catalog.versaoRegras,
+  desatualizada: false,
   editada: false,
 });
 
