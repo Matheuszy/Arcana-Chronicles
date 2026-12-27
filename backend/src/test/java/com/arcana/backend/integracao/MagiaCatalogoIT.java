@@ -22,19 +22,16 @@ class MagiaCatalogoIT extends IntegracaoTest {
         Integer truques = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM catalogo_magias WHERE nivel = 0",
                 Integer.class);
 
-        assertEquals(337, total);
+        assertEquals(339, total);
         assertEquals(27, truques);
     }
 
     @Test
-    void deveTerOsTruquesEAsMagiasAteONivel6NaVersaoDoSrd52() throws Exception {
+    void deveTerTodasAsMagiasNaVersaoDoSrd52() throws Exception {
         Integer foraDaVersao = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM catalogo_magias WHERE nivel <= 6 AND versao_regras <> 'SRD 5.2'", Integer.class);
-        Integer migradas = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM catalogo_magias WHERE nivel <= 6", Integer.class);
+                "SELECT COUNT(*) FROM catalogo_magias WHERE versao_regras <> 'SRD 5.2'", Integer.class);
 
         assertEquals(0, foraDaVersao);
-        assertEquals(286, migradas);
         getComo(registrar("JOGADOR").token(), URL + "/divine-smite")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Destruição Divina"))
@@ -46,6 +43,15 @@ class MagiaCatalogoIT extends IntegracaoTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Destruição Radiante"))
                 .andExpect(jsonPath("$.nomeIngles").value("Shining Smite"));
+        getComo(registrar("JOGADOR").token(), URL + "/feeblemind")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Confusão Mental"))
+                .andExpect(jsonPath("$.nomeIngles").value("Befuddlement"))
+                .andExpect(jsonPath("$.nivel").value(8));
+        getComo(registrar("JOGADOR").token(), URL + "/power-word-heal")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Palavra de Poder Curar"))
+                .andExpect(jsonPath("$.classes", contains("Bardo", "Clérigo")));
     }
 
     @Test
