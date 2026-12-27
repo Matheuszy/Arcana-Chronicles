@@ -26,6 +26,7 @@ public record EquipamentoCatalogoDto(
         String regraDeClasseArmadura,
         Integer forcaMinima,
         boolean desvantagemFurtividade,
+        String maestria,
         TipoEquipamento tipoNaFicha,
         String danoNaFicha,
         String propriedadesNaFicha
@@ -42,7 +43,8 @@ public record EquipamentoCatalogoDto(
                 equipamento.getPesoKg().stripTrailingZeros(), equipamento.getDano(), equipamento.getTipoDano(),
                 equipamento.getPropriedades(), equipamento.getClasseArmadura(), equipamento.getSomaDestreza(),
                 equipamento.getDestrezaMaxima(), equipamento.regraDeClasseArmadura(), equipamento.getForcaMinima(),
-                equipamento.isDesvantagemFurtividade(), equipamento.tipoNaFicha(), equipamento.danoNaFicha(),
+                equipamento.isDesvantagemFurtividade(), equipamento.getMaestria(), equipamento.tipoNaFicha(),
+                equipamento.danoNaFicha(),
                 equipamento.propriedadesNaFicha());
     }
 

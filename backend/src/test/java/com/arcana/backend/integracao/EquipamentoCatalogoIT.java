@@ -23,23 +23,52 @@ class EquipamentoCatalogoIT extends IntegracaoTest {
     }
 
     @Test
-    void deveTerCarregadoArmasArmadurasEquipamentoDeAventuraEFerramentasDoSrd() {
-        assertEquals(37, contar("ARMA"));
+    void deveTerCarregadoArmasArmadurasEquipamentoDeAventuraEFerramentasDoSrd52() {
+        assertEquals(38, contar("ARMA"));
         assertEquals(13, contar("ARMADURA"));
-        assertEquals(99, contar("EQUIPAMENTO_DE_AVENTURA"));
-        assertEquals(35, contar("FERRAMENTA"));
+        assertEquals(87, contar("EQUIPAMENTO_DE_AVENTURA"));
+        assertEquals(37, contar("FERRAMENTA"));
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM catalogo_equipamentos WHERE versao_regras <> 'SRD 5.2'", Integer.class));
     }
 
     @Test
-    void deveTerOsItensDosPacotesDeEquipamentoComOMesmoNomeNoCatalogo() {
+    void deveDarMaestriaATodasAsArmasEANenhumOutroEquipamento() {
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM catalogo_equipamentos WHERE (categoria = 'ARMA') <> (maestria IS NOT NULL)",
+                Integer.class));
+    }
+
+    @Test
+    void deveTerOsItensDosPacotesDeEquipamentoLigadosAoCatalogoComOMesmoNome() {
         Integer semCorrespondencia = jdbcTemplate.queryForObject("""
-                SELECT COUNT(DISTINCT i.item) FROM pacote_equipamento_itens i
-                WHERE i.item IN ('Mochila', 'Pé de cabra', 'Martelo', 'Caixa de isqueiro', 'Odre',
-                                 'Corda de cânhamo (15 m)', 'Saco de dormir', 'Kit de refeição', 'Lanterna furta-fogo')
-                  AND NOT EXISTS (SELECT 1 FROM catalogo_equipamentos c WHERE c.nome = i.item)
+                SELECT COUNT(*) FROM pacote_equipamento_itens i
+                LEFT JOIN catalogo_equipamentos c ON c.chave = i.catalogo_chave
+                WHERE c.chave IS NULL OR c.nome <> i.item
                 """, Integer.class);
 
         assertEquals(0, semCorrespondencia);
+        assertEquals(64, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM pacote_equipamento_itens", Integer.class));
+    }
+
+    @Test
+    void deveTrazerAsMudancasDeArmasEEquipamentosDasRegras2024() throws Exception {
+        Conta jogador = registrar("JOGADOR");
+
+        getComo(jogador.token(), URL + "/lance")
+                .andExpect(jsonPath("$.dano").value("1d10"))
+                .andExpect(jsonPath("$.propriedades").value("Pesada, alcance, duas mãos (exceto montado)"))
+                .andExpect(jsonPath("$.maestria").value("Derrubar"));
+        getComo(jogador.token(), URL + "/musket")
+                .andExpect(jsonPath("$.nome").value("Mosquete"))
+                .andExpect(jsonPath("$.dano").value("1d12"))
+                .andExpect(jsonPath("$.preco").value("500 po"));
+        getComo(jogador.token(), URL + "/net")
+                .andExpect(jsonPath("$.categoria").value("EQUIPAMENTO_DE_AVENTURA"))
+                .andExpect(jsonPath("$.tipoNaFicha").doesNotExist());
+        getComo(jogador.token(), URL + "/firearm-bullets").andExpect(jsonPath("$.quantidade").value(10));
+        getComo(jogador.token(), URL + "/hammer").andExpect(status().isNotFound());
+        getComo(jogador.token(), URL + "/totem").andExpect(status().isNotFound());
     }
 
     @Test
@@ -76,7 +105,8 @@ class EquipamentoCatalogoIT extends IntegracaoTest {
                 .andExpect(jsonPath("$.pesoKg").value(1.5))
                 .andExpect(jsonPath("$.precoEmPc").value(1500))
                 .andExpect(jsonPath("$.preco").value("15 po"))
-                .andExpect(jsonPath("$.versaoRegras").value("SRD 5.1"));
+                .andExpect(jsonPath("$.maestria").value("Enfraquecer"))
+                .andExpect(jsonPath("$.versaoRegras").value("SRD 5.2"));
         getComo(mestre.token(), URL + "/arrow")
                 .andExpect(jsonPath("$.nome").value("Flechas"))
                 .andExpect(jsonPath("$.quantidade").value(20))
@@ -110,6 +140,7 @@ class EquipamentoCatalogoIT extends IntegracaoTest {
         arma.put("atributo", "forca");
         arma.put("propriedades", "Versátil (1d10)");
         arma.put("tipoDano", "Cortante");
+        arma.put("maestria", "Enfraquecer");
         arma.put("pesoKg", pesoKg);
         arma.put("catalogKey", "longsword");
         return arma;
@@ -131,6 +162,7 @@ class EquipamentoCatalogoIT extends IntegracaoTest {
                 .andExpect(jsonPath("$.equipamentos[0].catalogKey").value("longsword"))
                 .andExpect(jsonPath("$.equipamentos[0].tipoDano").value("Cortante"))
                 .andExpect(jsonPath("$.equipamentos[0].pesoKg").value(1.5))
+                .andExpect(jsonPath("$.equipamentos[0].maestria").value("Enfraquecer"))
                 .andExpect(jsonPath("$.equipamentos[0].editada").value(false))
                 .andExpect(jsonPath("$.equipamentos[1].editada").value(true));
         getComo(dono.token(), url)

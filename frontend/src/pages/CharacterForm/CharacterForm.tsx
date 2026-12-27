@@ -62,6 +62,8 @@ import {
   MAX_EQUIPMENT_WEIGHT_KG,
   EQUIPMENT_TYPE_LABEL,
   EquipmentType,
+  WEAPON_MASTERIES,
+  WeaponMastery,
   formatModifier,
   KIND_LABEL,
   KINDS_BY_ROLE,
@@ -141,6 +143,7 @@ const NEW_EQUIPMENT: Equipment = {
   classeArmadura: null,
   propriedades: '',
   tipoDano: '',
+  maestria: null,
   pesoKg: null,
   catalogKey: null,
   editada: false,
@@ -610,6 +613,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
       classeArmadura: newEquipmentIsWeapon ? null : newEquipment.classeArmadura ?? null,
       propriedades: newEquipment.propriedades?.trim() || null,
       tipoDano: newEquipmentIsWeapon ? newEquipment.tipoDano?.trim() || null : null,
+      maestria: newEquipmentIsWeapon ? newEquipment.maestria ?? null : null,
       pesoKg: newEquipmentWeight,
       catalogKey: newEquipment.catalogKey ?? null,
       editada: Boolean(newEquipment.catalogKey && newEquipment.editada),
@@ -1417,7 +1421,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
                   <strong>{equipment.nome}</strong>
                   {equipment.catalogKey && (
                     <span className={`spell-origin ${equipment.editada ? 'spell-origin--edited' : ''}`}>
-                      {equipment.editada ? 'Editada' : 'SRD 5.1'}
+                      {equipment.editada ? 'Editada' : 'SRD 5.2'}
                     </span>
                   )}
                   {details.length > 0 && <span className="equipment-details">{details.join(' · ')}</span>}
@@ -1481,7 +1485,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
         />
         {newEquipment.catalogKey && (
           <p className="muted-hint">
-            Preenchido pelo SRD 5.1.{newEquipment.editada ? ' Você alterou algum campo, então vai aparecer como editada.' : ''}
+            Preenchido pelo SRD 5.2.{newEquipment.editada ? ' Você alterou algum campo, então vai aparecer como editada.' : ''}
           </p>
         )}
         {newEquipmentIsWeapon ? (
@@ -1521,6 +1525,15 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
               options={[
                 { value: '', label: 'Nenhum' },
                 ...ATTRIBUTE_KEYS.map((key) => ({ value: key, label: ATTRIBUTE_LABEL[key] })),
+              ]}
+            />
+            <Select<WeaponMastery | ''>
+              label="Maestria"
+              value={newEquipment.maestria ?? ''}
+              onChange={(maestria) => changeNewEquipment({ maestria: maestria === '' ? null : maestria })}
+              options={[
+                { value: '', label: 'Nenhuma' },
+                ...WEAPON_MASTERIES.map((mastery) => ({ value: mastery, label: mastery })),
               ]}
             />
           </div>
@@ -1601,7 +1614,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
                   <strong>{item.nome}</strong>
                   {item.catalogKey && (
                     <span className={`spell-origin ${item.editado ? 'spell-origin--edited' : ''}`}>
-                      {item.editado ? 'Editado' : 'SRD 5.1'}
+                      {item.editado ? 'Editado' : 'SRD 5.2'}
                     </span>
                   )}
                   {fromPack(item) && <span className="item-from-pack">do pacote</span>}
@@ -1667,7 +1680,7 @@ export function CharacterEditor({ id, initialCharacter, embedded = false, onSave
         />
         {newItem.catalogKey && (
           <p className="muted-hint">
-            Preenchido pelo SRD 5.1.{newItem.editado ? ' Você alterou o nome ou o peso, então vai aparecer como editado.' : ''}
+            Preenchido pelo SRD 5.2.{newItem.editado ? ' Você alterou o nome ou o peso, então vai aparecer como editado.' : ''}
           </p>
         )}
         <div className="row">
