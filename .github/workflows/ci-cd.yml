@@ -104,6 +104,9 @@ jobs:
             -o UserKnownHostsFile="$known_hosts" \
             -o GlobalKnownHostsFile=/dev/null \
             -o LogLevel=ERROR \
+            -o ConnectTimeout=30 \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=4 \
             "$VPS_USER@$VPS_HOST" \
             "APP_PATH='$VPS_APP_PATH' COMPOSE_PROJECT='$VPS_COMPOSE_PROJECT' DEPLOY_SHA='$DEPLOY_SHA' bash -s" \
             < scripts/deploy.sh
