@@ -71,7 +71,13 @@ export default function SpellEditor({
   }, [term, cantrip, classesKey]);
 
   const update = (changes: Partial<Spell>) =>
-    onChange({ ...spell, ...changes, editada: spell.catalogKey ? true : spell.editada });
+    onChange({
+      ...spell,
+      ...changes,
+      editada: spell.catalogKey ? true : spell.editada,
+      versaoRegras: spell.catalogKey ? null : spell.versaoRegras,
+      desatualizada: false,
+    });
 
   const isTaken = (summary: CatalogSpellSummary) => takenCatalogKeys.includes(summary.chave);
 

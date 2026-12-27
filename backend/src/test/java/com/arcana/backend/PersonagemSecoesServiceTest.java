@@ -154,10 +154,20 @@ class PersonagemSecoesServiceTest {
             false, false, "A bright streak flashes.", "The damage increases by 1d6.",
             new ArrayList<>(List.of("Sorcerer", "Wizard")), null, null);
 
+    private static final MagiaCatalogo BOLA_DE_FOGO_2024 = new MagiaCatalogo("fireball", "Fireball", "fireball",
+            "SRD 5.2", 3, "Evocation", "Action", "150 feet", "V, S, M", "A ball of bat guano and sulfur.",
+            "Instantaneous", false, false, "A bright streak flashes from you.",
+            "The damage increases by 1d6 for each spell slot level above 3.",
+            new ArrayList<>(List.of("Sorcerer", "Wizard")), null, null);
+
     private PersonagemRequestDto.SpellDto copiaDaBolaDeFogo(String descricao) {
+        return copiaDaBolaDeFogo(descricao, null);
+    }
+
+    private PersonagemRequestDto.SpellDto copiaDaBolaDeFogo(String descricao, String versaoRegras) {
         return new PersonagemRequestDto.SpellDto("Fireball", 3, descricao, "Evocation", "1 action", "150 feet",
                 "V, S, M", "A tiny ball of bat guano and sulfur.", "Instantaneous", false, false,
-                "The damage increases by 1d6.", "Sorcerer, Wizard", "fireball");
+                "The damage increases by 1d6.", "Sorcerer, Wizard", "fireball", versaoRegras);
     }
 
     private SecaoMagiasRequestDto magiasComEspacosDoTerceiroCirculo(List<PersonagemRequestDto.SpellDto> magias) {
@@ -197,6 +207,67 @@ class PersonagemSecoesServiceTest {
         assertTrue(magia.editada());
         assertEquals("Minha versão da bola de fogo.", magia.description());
         assertEquals("A bright streak flashes.", BOLA_DE_FOGO.getDescricao());
+    }
+
+    @Test
+    void deveMarcarComoDesatualizadaACopiaDeOutraVersaoSemConsiderarEditada() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        when(magiaCatalogoRepository.findById("fireball")).thenReturn(Optional.of(BOLA_DE_FOGO_2024));
+
+        var magia = service.atualizarSecaoMagias(10L,
+                magiasComEspacosDoTerceiroCirculo(List.of(copiaDaBolaDeFogo("A bright streak flashes.", "SRD 5.1"))),
+                1L).spells().get(0);
+
+        assertEquals("SRD 5.1", magia.versaoRegras());
+        assertTrue(magia.desatualizada());
+        assertFalse(magia.editada());
+        assertEquals("A bright streak flashes.", magia.description());
+    }
+
+    @Test
+    void deveCompararCampoACampoACopiaDaMesmaVersaoDoCatalogo() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        when(magiaCatalogoRepository.findById("fireball")).thenReturn(Optional.of(BOLA_DE_FOGO));
+
+        var magias = service.atualizarSecaoMagias(10L, magiasComEspacosDoTerceiroCirculo(List.of(
+                copiaDaBolaDeFogo("A bright streak flashes.", "SRD 5.1"))), 1L).spells();
+        var editada = service.atualizarSecaoMagias(10L, magiasComEspacosDoTerceiroCirculo(List.of(
+                copiaDaBolaDeFogo("Minha versão.", "SRD 5.1"))), 1L).spells().get(0);
+
+        assertFalse(magias.get(0).desatualizada());
+        assertFalse(magias.get(0).editada());
+        assertFalse(editada.desatualizada());
+        assertTrue(editada.editada());
+    }
+
+    @Test
+    void deveTratarCopiaSemVersaoComoEditadaQuandoDifereDoCatalogoAtual() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        when(magiaCatalogoRepository.findById("fireball")).thenReturn(Optional.of(BOLA_DE_FOGO_2024));
+
+        var magia = service.atualizarSecaoMagias(10L,
+                magiasComEspacosDoTerceiroCirculo(List.of(copiaDaBolaDeFogo("Minha versão."))), 1L).spells().get(0);
+
+        assertNull(magia.versaoRegras());
+        assertFalse(magia.desatualizada());
+        assertTrue(magia.editada());
+    }
+
+    @Test
+    void deveDescartarAVersaoDeMagiaPersonalizada() {
+        prepararFicha(fichaCompletaDeAlice());
+        salvarDevolvendoAFicha();
+        var personalizada = new PersonagemRequestDto.SpellDto("Raio caseiro", 1, null, null, null, null, null, null,
+                null, null, null, null, null, null, "SRD 5.1");
+
+        var magia = service.atualizarSecaoMagias(10L,
+                new SecaoMagiasRequestDto(List.of(personalizada), Map.of("1", 1), null), 1L).spells().get(0);
+
+        assertNull(magia.versaoRegras());
+        assertFalse(magia.desatualizada());
     }
 
     @Test

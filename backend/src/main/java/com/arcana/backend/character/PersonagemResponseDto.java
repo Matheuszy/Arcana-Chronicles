@@ -168,6 +168,8 @@ public record PersonagemResponseDto(
             String higherLevels,
             String classes,
             String catalogKey,
+            String versaoRegras,
+            boolean desatualizada,
             boolean editada
     ) {}
 
@@ -256,7 +258,8 @@ public record PersonagemResponseDto(
                         m.getCastingTime(), m.getRange(), m.getComponents(), m.getMaterial(), m.getDuration(),
                         m.isConcentration(), m.isRitual(), m.getHigherLevels(), m.getClasses(),
                         m.getCatalogo() == null ? null : m.getCatalogo().getChave(),
-                        m.editadaEmRelacaoAoCatalogo()))
+                        m.getCatalogo() == null ? null : m.getVersaoRegras(),
+                        m.desatualizadaEmRelacaoAoCatalogo(), m.editadaEmRelacaoAoCatalogo()))
                 .toList();
     }
 
