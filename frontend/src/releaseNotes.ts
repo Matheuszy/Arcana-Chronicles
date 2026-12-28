@@ -15,6 +15,50 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '1.6.0',
+    capa: 'Grimório da Nova Era',
+    title: 'As regras de 2024',
+    date: '2026-12-28',
+    prologue: [
+      'Os escribas da guilda passaram o inverno reescrevendo os livros. Cada arma foi pesada de novo, cada magia foi recitada em voz alta até soar certa em português.',
+      'Enquanto isso, os ferreiros da Arena consertaram o que rangia no tabuleiro. Este grimório conta as duas obras.',
+    ],
+    chapters: [
+      {
+        title: 'O arsenal renovado',
+        paragraphs: [
+          'Armas, armaduras e itens do catálogo agora seguem as regras de 2024, em português. Os pacotes de equipamento foram refeitos, e chegaram peças novas, como o mosquete e a pistola.',
+          'Cada arma ganhou a sua maestria: Trespassar, Raspão, Ágil, Empurrar, Enfraquecer, Lentidão, Derrubar ou Atormentar. Ela aparece na ficha, ao lado do dano.',
+          'Tudo continua editável, e o que você muda fica só na sua ficha.',
+        ],
+      },
+      {
+        title: 'Magias reescritas',
+        paragraphs: [
+          'Os 339 truques e magias do catálogo foram traduzidos das regras de 2024, do primeiro truque ao Desejo. Algumas mudaram de nome, como a Destruição Radiante e a Confusão Mental, e outras chegaram agora, como a Palavra de Poder Curar, o Tsunami e o Sopro do Dragão.',
+          'As magias que já estavam na sua ficha continuam como você as deixou. As que vieram do livro antigo e nunca foram mexidas aparecem marcadas como SRD 5.1, com o botão Atualizar para 2024. As que você editou seguem marcadas como editadas.',
+          'Os talentos continuam como eram por enquanto. A origem dos textos agora aparece nas abas Equipamento e Magias da ficha.',
+        ],
+      },
+      {
+        title: 'Reparos na Arena',
+        paragraphs: [
+          'O mestre agora tira do combate um monstro, um NPC ou um chefe que caiu ou fugiu: basta tocar no token, ou no nome dele na lista de iniciativa, e escolher Tirar do combate. Se era a vez dele, o turno passa para o próximo. A ficha continua guardada para a próxima batalha.',
+          'A vida anotada na ficha de um monstro agora chega à barra dele, mesmo quando os jogadores não veem a barra. Quando uma ficha tem vários tokens, como quatro goblins, cada um segue com a própria vida.',
+          'Nos efeitos do mapa, Limpar agora diz o que limpa: a camada escolhida ou todos os efeitos de uma vez. Quando não há nada para limpar, o botão fica apagado.',
+        ],
+      },
+      {
+        title: 'O livro de sangue do mestre',
+        paragraphs: [
+          'Ao lado do mapa, o mestre ganhou o painel Vida dos monstros. Ele mostra cada inimigo, agrupado pela ficha de onde veio, com a vida em números e a barra colorida.',
+          'Em cada linha, digite a quantidade e escolha Dano ou Cura. O olho decide se os jogadores veem aquela barra, e tocar no nome leva até o token no mapa. Só o mestre vê este painel.',
+        ],
+      },
+    ],
+    epilogue: 'Este é o sexto volume da estante. As páginas ainda cheiram a tinta fresca: leia com calma antes da próxima sessão.',
+  },
+  {
     version: '1.5.0',
     capa: 'Atlas dos Campos de Batalha',
     title: 'A Arena',
