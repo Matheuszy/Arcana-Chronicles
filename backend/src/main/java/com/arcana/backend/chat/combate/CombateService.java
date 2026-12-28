@@ -196,6 +196,15 @@ public class CombateService {
                 combate -> combate.encerrarReacao(Combate.idDoJogador(acesso.userId())));
     }
 
+    public CombateDto removerDoCombate(MesaAtiva mesa, AcessoMesaDto mestre, String combateId, String entradaId) {
+        exigirMestre(mestre);
+        exigirMesaEmAndamento(mesa);
+        if (entradaId == null || entradaId.isBlank()) {
+            throw new IllegalArgumentException("Escolha quem vai sair do combate.");
+        }
+        return mesa.combate().alterar(combateId, combate -> combate.removerDoCombate(entradaId));
+    }
+
     public CombateDto moverToken(MesaAtiva mesa, AcessoMesaDto acesso, String combateId, String entradaId,
                                  Integer x, Integer y) {
         exigirMesaEmAndamento(mesa);

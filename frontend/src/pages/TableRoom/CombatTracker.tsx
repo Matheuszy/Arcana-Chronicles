@@ -21,6 +21,7 @@ interface CombatTrackerProps {
   onReveal: (entryIds: string[]) => void;
   onReact: (entryId: string | null, kind: ReactionKind, description: string) => void;
   onEndReaction: (entryId: string | null) => void;
+  onRemove: (entryId: string) => void;
   onEnd: () => void;
 }
 
@@ -68,6 +69,7 @@ export default function CombatTracker({
   onReveal,
   onReact,
   onEndReaction,
+  onRemove,
   onEnd,
 }: CombatTrackerProps) {
   const confirm = useConfirm();
@@ -88,6 +90,16 @@ export default function CombatTracker({
       danger: true,
     });
     if (confirmed) onEnd();
+  };
+
+  const removeEntry = async (entry: CombatEntry) => {
+    const confirmed = await confirm({
+      title: `Tirar ${entry.nomePersonagem} do combate?`,
+      message: 'O token sai da Arena e da ordem de iniciativa. A ficha continua salva e pode voltar ao combate depois.',
+      confirmLabel: 'Tirar do combate',
+      danger: true,
+    });
+    if (confirmed) onRemove(entry.id);
   };
 
   return (
@@ -145,7 +157,7 @@ export default function CombatTracker({
                 </small>
               </div>
               {entry.iniciativa && <span className="combat-total">{entry.iniciativa.total}</span>}
-              {isMaster && (entry.oculto || (inProgress && !entry.rerolagemLiberada)) && (
+              {isMaster && (entry.oculto || entry.tipo === 'MONSTRO' || (inProgress && !entry.rerolagemLiberada)) && (
                 <div className="combat-entry-actions">
                   {entry.oculto && (
                     <button className="btn btn-ghost combat-reroll" disabled={!canSend} onClick={() => onReveal([entry.id])}>
@@ -159,6 +171,11 @@ export default function CombatTracker({
                       onClick={() => onAllowReroll([entry.id])}
                     >
                       Liberar nova rolagem
+                    </button>
+                  )}
+                  {entry.tipo === 'MONSTRO' && (
+                    <button className="btn btn-ghost combat-reroll" disabled={!canSend} onClick={() => void removeEntry(entry)}>
+                      Tirar do combate
                     </button>
                   )}
                 </div>

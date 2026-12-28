@@ -242,6 +242,10 @@ class ChatService {
     this.sendCombatCommand('COMBATE_ENCERRAR_REACAO', { combateId: combatId, entradaId: entryId ?? undefined });
   }
 
+  removeFromCombat(combatId: string, entryId: string): void {
+    this.sendCombatCommand('COMBATE_REMOVER', { combateId: combatId, entradaId: entryId });
+  }
+
   endCombat(combatId: string): void {
     this.sendCombatCommand('COMBATE_ENCERRAR', { combateId: combatId });
   }
