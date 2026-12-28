@@ -629,15 +629,40 @@ public class Combate {
     }
 
     boolean atualizarVidaDaFicha(Long personagemId, Vida vida) {
+        boolean fichaDeJogador = entradas.values().stream()
+                .anyMatch(entrada -> entrada.tipo == TipoEntrada.JOGADOR && personagemId.equals(entrada.personagemId));
+        boolean fichaComUmToken = tokensDaFicha(personagemId) == 1;
         boolean alterou = false;
         for (Entrada entrada : entradas.values()) {
-            if (entrada.tipo == TipoEntrada.JOGADOR && personagemId.equals(entrada.personagemId)
-                    && !Objects.equals(entrada.vida, vida)) {
-                entrada.vida = vida;
+            if (!personagemId.equals(entrada.personagemId)
+                    || (fichaDeJogador && entrada.tipo != TipoEntrada.JOGADOR)) {
+                continue;
+            }
+            Vida nova = entrada.tipo == TipoEntrada.JOGADOR || fichaComUmToken
+                    ? vida
+                    : comMaximaDaFicha(entrada.vida, vida);
+            if (!Objects.equals(entrada.vida, nova)) {
+                entrada.vida = nova;
                 alterou = true;
             }
         }
         return alterou;
+    }
+
+    long tokensDaFicha(Long personagemId) {
+        return entradas.values().stream()
+                .filter(entrada -> entrada.tipo == TipoEntrada.MONSTRO && personagemId.equals(entrada.personagemId))
+                .count();
+    }
+
+    private static Vida comMaximaDaFicha(Vida doToken, Vida daFicha) {
+        if (daFicha == null) {
+            return doToken;
+        }
+        if (doToken == null) {
+            return Vida.cheia(daFicha.maxima());
+        }
+        return new Vida(Math.min(doToken.atual(), daFicha.maxima()), daFicha.maxima());
     }
 
     boolean atualizarCargaDaFicha(Long personagemId, NivelDeCarga nivel) {
@@ -1057,6 +1082,10 @@ public class Combate {
             indiceDoTurno = 0;
             rodada++;
         }
+        comecarTurnoAtual();
+    }
+
+    private void comecarTurnoAtual() {
         entradas.values().forEach(entrada -> {
             entrada.aguardandoFimDoTurno = false;
             entrada.reacaoAberta = null;
@@ -1066,6 +1095,18 @@ public class Combate {
 
     void removerJogador(Long jogadorId) {
         remover(idDoJogador(jogadorId));
+    }
+
+    void removerDoCombate(String entradaId) {
+        Entrada entrada = entrada(entradaId);
+        if (entrada.tipo != TipoEntrada.MONSTRO) {
+            throw new IllegalStateException("O mestre só tira do combate os monstros, NPCs e chefes.");
+        }
+        boolean eraDaVez = entradaId.equals(idDoTurno());
+        remover(entradaId);
+        if (eraDaVez && emAndamento()) {
+            comecarTurnoAtual();
+        }
     }
 
     void remover(String entradaId) {
@@ -1083,6 +1124,12 @@ public class Combate {
         List<String> restantes = new ArrayList<>(ordem);
         restantes.remove(entradaId);
         ordem = List.copyOf(restantes);
+        if (ordem.isEmpty()) {
+            fase = Fase.INICIATIVA;
+            indiceDoTurno = 0;
+            entradas.values().forEach(restante -> restante.aguardandoFimDoTurno = false);
+            return;
+        }
         if (posicao < indiceDoTurno) {
             indiceDoTurno--;
         } else if (indiceDoTurno >= ordem.size()) {

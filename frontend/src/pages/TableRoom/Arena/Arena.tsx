@@ -38,7 +38,7 @@ import ArenaSettings from './ArenaSettings';
 import { HealthBar, HealthEditor, healthNumbers } from './TokenHealth';
 import ArenaEffectLayers from './ArenaEffectLayers';
 import EffectsPanel, { BrushSize, EFFECT_FIELD, EFFECT_LAYERS, EffectLayer, EffectMode } from './EffectsPanel';
-import { Mask, coversArea, decodeMask, encodeMask, paintLine } from './arenaMask';
+import { Mask, countCells, coversArea, decodeMask, encodeMask, paintLine } from './arenaMask';
 import {
   Cell,
   canPlace,
@@ -142,6 +142,7 @@ interface ArenaProps {
   onShowHealth: (combatId: string, entryId: string, visible: boolean) => void;
   onPaint: (combatId: string, effects: ArenaEffects) => void;
   onShowMap: (combatId: string) => void;
+  onRemove: (combatId: string, entryId: string) => void;
   renderActions: (combat: Combat) => ReactNode;
 }
 
@@ -220,6 +221,7 @@ export default function Arena({
   onShowHealth,
   onPaint,
   onShowMap,
+  onRemove,
   renderActions,
 }: ArenaProps) {
   const confirm = useConfirm();
@@ -482,6 +484,18 @@ export default function Arena({
     }
   };
 
+  const removeFromCombat = async (entry: CombatEntry) => {
+    const confirmed = await confirm({
+      title: `Tirar ${entry.nomePersonagem} do combate?`,
+      message: 'O token sai da Arena e da ordem de iniciativa. A ficha continua salva e pode voltar ao combate depois.',
+      confirmLabel: 'Tirar do combate',
+      danger: true,
+    });
+    if (!confirmed) return;
+    onRemove(combat.id, entry.id);
+    clearSelection();
+  };
+
   const removeBackground = async () => {
     if (!tableId) return;
     const confirmed = await confirm({
@@ -528,11 +542,24 @@ export default function Arena({
     onPaint(combat.id, painted);
   };
 
-  const replaceLayer = (mask: Mask) => {
-    const base = currentEffects();
-    const next = { ...base, masks: { ...base.masks, [effectLayer]: mask } };
+  const publishLive = (next: EffectsDraft, layers: EffectLayer[]) => {
+    if (sameAsServer(next.masks)) {
+      updateEffectsDraft(null);
+      return;
+    }
     updateEffectsDraft(next);
-    if (liveEffects) sendEffects(next, [effectLayer]);
+    sendEffects(next, layers);
+  };
+
+  const replaceLayers = (layers: EffectLayer[], filled: boolean) => {
+    const base = currentEffects();
+    const masks = { ...base.masks };
+    layers.forEach((layer) => {
+      masks[layer] = new Uint8Array(arena.largura * arena.altura).fill(filled ? 1 : 0);
+    });
+    const next = { ...base, masks };
+    if (liveEffects) publishLive(next, layers);
+    else updateEffectsDraft(next);
   };
 
   const paintAt = (to: Cell) => {
@@ -549,7 +576,7 @@ export default function Arena({
     if (!painting.current) return;
     painting.current = null;
     const current = effectsDraftRef.current;
-    if (liveEffects && current && current.key === maskKey) sendEffects(current, [effectLayer]);
+    if (liveEffects && current && current.key === maskKey) publishLive(current, [effectLayer]);
   };
 
   const cellFromPointer = (clientX: number, clientY: number): Cell | null => {
@@ -995,12 +1022,15 @@ export default function Arena({
           live={liveEffects}
           pending={draftPending}
           disabled={!effectsEnabled}
+          layerEmpty={countCells(layerMasks[effectLayer]) === 0}
+          allEmpty={EFFECT_LAYERS.every((layer) => countCells(layerMasks[layer]) === 0)}
           onLayer={setEffectLayer}
           onMode={setEffectMode}
           onBrush={setBrush}
           onLive={setLiveEffects}
-          onCoverAll={() => replaceLayer(new Uint8Array(arena.largura * arena.altura).fill(1))}
-          onClearAll={() => replaceLayer(new Uint8Array(arena.largura * arena.altura))}
+          onCoverAll={() => replaceLayers([effectLayer], true)}
+          onClearLayer={() => replaceLayers([effectLayer], false)}
+          onClearAll={() => replaceLayers(EFFECT_LAYERS, false)}
           onApply={() => {
             const current = effectsDraftRef.current;
             if (current && current.key === maskKey) sendEffects(current, EFFECT_LAYERS);
@@ -1269,6 +1299,16 @@ export default function Arena({
                 onChange={(size) => onResize(combat.id, selected.id, size)}
               />
             </div>
+          )}
+          {isMaster && selected.tipo === 'MONSTRO' && (
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={!canSend || paused}
+              onClick={() => void removeFromCombat(selected)}
+            >
+              Tirar do combate
+            </button>
           )}
           <button type="button" className="btn btn-ghost" onClick={clearSelection}>
             Cancelar

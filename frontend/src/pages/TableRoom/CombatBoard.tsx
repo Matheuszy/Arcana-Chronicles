@@ -23,6 +23,7 @@ interface CombatBoardProps {
   onReveal: (combatId: string, entryIds: string[]) => void;
   onReact: (combatId: string, entryId: string | null, kind: ReactionKind, description: string) => void;
   onEndReaction: (combatId: string, entryId: string | null) => void;
+  onRemove: (combatId: string, entryId: string) => void;
   onEnd: (combatId: string) => void;
 }
 
@@ -90,6 +91,7 @@ export default function CombatBoard({
   onReveal,
   onReact,
   onEndReaction,
+  onRemove,
   onEnd,
 }: CombatBoardProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -129,6 +131,7 @@ export default function CombatBoard({
           onReveal={(entryIds) => onReveal(shown.id, entryIds)}
           onReact={(entryId, kind, description) => onReact(shown.id, entryId, kind, description)}
           onEndReaction={(entryId) => onEndReaction(shown.id, entryId)}
+          onRemove={(entryId) => onRemove(shown.id, entryId)}
           onEnd={() => onEnd(shown.id)}
         />
       )}
