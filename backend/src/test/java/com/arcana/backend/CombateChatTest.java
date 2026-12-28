@@ -644,6 +644,26 @@ class CombateChatTest {
     }
 
     @Test
+    void deveDeixarSoOMestreTirarUmMonstroDoCombate() throws Exception {
+        iniciarComAriaETresGoblins();
+
+        enviar(sessaoAria, """
+                {"type":"COMBATE_REMOVER","comandoCombate":{"entradaId":"monstro-2"}}
+                """);
+        assertEquals("Apenas o mestre pode administrar o combate.", ultimoAviso(sessaoAria));
+        assertEquals(4, ultimoCombate(sessaoMestre).get("participantes").size());
+
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_REMOVER","comandoCombate":{"entradaId":"monstro-2"}}
+                """);
+
+        JsonNode combate = ultimoCombate(sessaoMestre);
+        assertEquals(3, combate.get("participantes").size());
+        assertThrows(AssertionError.class, () -> participante(combate, "monstro-2"));
+        assertEquals(3, ultimoCombate(sessaoAria).get("participantes").size());
+    }
+
+    @Test
     void deveCriarUmaEntradaPorMonstroDoGrupoSemDuplicarAFicha() throws Exception {
         iniciarComAriaETresGoblins();
 

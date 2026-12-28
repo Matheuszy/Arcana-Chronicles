@@ -964,6 +964,7 @@ export default function TableRoom() {
           onShowHealth={chatService.showTokenHealth.bind(chatService)}
           onPaint={chatService.paintArena.bind(chatService)}
           onShowMap={chatService.showArenaMap.bind(chatService)}
+          onRemove={chatService.removeFromCombat.bind(chatService)}
           renderActions={(combat) => (
             <CombatBoard
               combats={[combat]}
@@ -977,6 +978,7 @@ export default function TableRoom() {
               onReveal={chatService.revealInCombat.bind(chatService)}
               onReact={chatService.react.bind(chatService)}
               onEndReaction={chatService.endReaction.bind(chatService)}
+              onRemove={chatService.removeFromCombat.bind(chatService)}
               onAllowReroll={chatService.allowInitiativeReroll.bind(chatService)}
               onEnd={chatService.endCombat.bind(chatService)}
             />
@@ -1045,6 +1047,7 @@ export default function TableRoom() {
           onReveal={chatService.revealInCombat.bind(chatService)}
           onReact={chatService.react.bind(chatService)}
           onEndReaction={chatService.endReaction.bind(chatService)}
+          onRemove={chatService.removeFromCombat.bind(chatService)}
           onAllowReroll={chatService.allowInitiativeReroll.bind(chatService)}
           onEnd={chatService.endCombat.bind(chatService)}
         />}

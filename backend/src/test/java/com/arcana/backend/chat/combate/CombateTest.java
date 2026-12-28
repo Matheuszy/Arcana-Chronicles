@@ -720,6 +720,84 @@ class CombateTest {
     }
 
     @Test
+    void deveLevarAVidaDaFichaParaOMonstroQuandoAFichaTemUmSoToken() {
+        combate.adicionarMonstro(500L, "Ogro", "Ogro", "Mestre", 0, 0, false, Combate.Categoria.CHEFE,
+                Combate.Vida.cheia(60));
+
+        assertTrue(combate.atualizarVidaDaFicha(500L, new Combate.Vida(42, 60)));
+
+        assertEquals(new Combate.Vida(42, 60), combate.entrada("monstro-1").getVida());
+    }
+
+    @Test
+    void deveManterAVidaDeCadaTokenQuandoAFichaTemVariosEAcompanharSoAVidaMaxima() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin 1", "Mestre", 2, 0, false, Combate.Categoria.MONSTRO,
+                Combate.Vida.cheia(7));
+        combate.adicionarMonstro(500L, "Goblin", "Goblin 2", "Mestre", 2, 0, false, Combate.Categoria.MONSTRO,
+                Combate.Vida.cheia(7));
+        combate.ajustarVida("monstro-1", 2);
+
+        assertFalse(combate.atualizarVidaDaFicha(500L, new Combate.Vida(3, 7)));
+        assertEquals(new Combate.Vida(2, 7), combate.entrada("monstro-1").getVida());
+        assertEquals(new Combate.Vida(7, 7), combate.entrada("monstro-2").getVida());
+
+        assertTrue(combate.atualizarVidaDaFicha(500L, new Combate.Vida(5, 5)));
+        assertEquals(new Combate.Vida(2, 5), combate.entrada("monstro-1").getVida());
+        assertEquals(new Combate.Vida(5, 5), combate.entrada("monstro-2").getVida());
+    }
+
+    @Test
+    void deveTirarDoCombateOMonstroDaVezEPassarOTurnoAoProximoComAReacaoDeVolta() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 0);
+        todosRolam(10, 18, 14);
+        combate.registrarIniciativa("monstro-1", total(16));
+        combate.passarTurno();
+        combate.declararReacao("40", new Combate.Reacao(Combate.TipoReacao.OUTRA, "Escudo"));
+
+        combate.removerDoCombate("monstro-1");
+
+        assertEquals(List.of("30", "40", "20"), ordem());
+        assertEquals("40", combate.idDoTurno());
+        assertEquals(1, combate.getRodada());
+        assertFalse(combate.entrada("40").isReacaoUsada());
+        assertNull(combate.entrada("40").getReacaoAberta());
+    }
+
+    @Test
+    void deveManterOTurnoAoTirarUmMonstroQueJaJogou() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 0);
+        todosRolam(10, 18, 14);
+        combate.registrarIniciativa("monstro-1", total(16));
+        combate.passarTurno();
+        combate.passarTurno();
+
+        combate.removerDoCombate("monstro-1");
+
+        assertEquals("40", combate.idDoTurno());
+        assertEquals(List.of("30", "40", "20"), ordem());
+    }
+
+    @Test
+    void deveComecarOCombateAoTirarOUltimoMonstroQueFaltavaRolar() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 0);
+        todosRolam(10, 18, 14);
+        assertEquals(Combate.Fase.INICIATIVA, combate.getFase());
+
+        combate.removerDoCombate("monstro-1");
+
+        assertEquals(Combate.Fase.EM_ANDAMENTO, combate.getFase());
+        assertEquals("30", combate.idDoTurno());
+    }
+
+    @Test
+    void deveRecusarQueOMestreTireUmJogadorDoCombate() {
+        IllegalStateException erro = assertThrows(IllegalStateException.class, () -> combate.removerDoCombate("20"));
+
+        assertEquals("O mestre só tira do combate os monstros, NPCs e chefes.", erro.getMessage());
+        assertTrue(combate.temJogador(20L));
+    }
+
+    @Test
     void deveMostrarABarraEmPassosDeCincoPorCentoSemZerarQuemAindaTemVida() {
         assertEquals(100, new Combate.Vida(30, 30).percentual());
         assertEquals(50, new Combate.Vida(15, 30).percentual());

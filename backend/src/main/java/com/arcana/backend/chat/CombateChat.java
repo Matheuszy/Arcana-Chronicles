@@ -50,6 +50,7 @@ public class CombateChat {
             ChatMessage.Type.COMBATE_REVELAR,
             ChatMessage.Type.COMBATE_REAGIR,
             ChatMessage.Type.COMBATE_ENCERRAR_REACAO,
+            ChatMessage.Type.COMBATE_REMOVER,
             ChatMessage.Type.ARENA_MOVER,
             ChatMessage.Type.ARENA_CONFIGURAR,
             ChatMessage.Type.ARENA_TAMANHO,
@@ -104,6 +105,8 @@ public class CombateChat {
             case COMBATE_REAGIR -> reacao = combateService.reagir(mesa, acesso, comando.combateId(),
                     comando.entradaId(), comando.tipoReacao(), comando.descricao());
             case COMBATE_ENCERRAR_REACAO -> combateService.encerrarReacao(mesa, acesso, comando.combateId(),
+                    comando.entradaId());
+            case COMBATE_REMOVER -> combateService.removerDoCombate(mesa, acesso, comando.combateId(),
                     comando.entradaId());
             case ARENA_MOVER -> combateService.moverToken(mesa, acesso, comando.combateId(), comando.entradaId(),
                     comando.x(), comando.y());

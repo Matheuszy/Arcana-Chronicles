@@ -44,11 +44,14 @@ interface EffectsPanelProps {
   live: boolean;
   pending: boolean;
   disabled: boolean;
+  layerEmpty: boolean;
+  allEmpty: boolean;
   onLayer: (layer: EffectLayer) => void;
   onMode: (mode: EffectMode) => void;
   onBrush: (brush: BrushSize) => void;
   onLive: (live: boolean) => void;
   onCoverAll: () => void;
+  onClearLayer: () => void;
   onClearAll: () => void;
   onApply: () => void;
   onDiscard: () => void;
@@ -61,11 +64,14 @@ export default function EffectsPanel({
   live,
   pending,
   disabled,
+  layerEmpty,
+  allEmpty,
   onLayer,
   onMode,
   onBrush,
   onLive,
   onCoverAll,
+  onClearLayer,
   onClearAll,
   onApply,
   onDiscard,
@@ -122,10 +128,13 @@ export default function EffectsPanel({
       </div>
       <div className="arena-tool-group" role="group" aria-label="Arena inteira">
         <button type="button" className="btn btn-ghost" disabled={disabled} onClick={onCoverAll}>
-          Cobrir tudo
+          Cobrir com {EFFECT_LAYER_LABEL[layer].toLowerCase()}
         </button>
-        <button type="button" className="btn btn-ghost" disabled={disabled} onClick={onClearAll}>
-          Limpar tudo
+        <button type="button" className="btn btn-ghost" disabled={disabled || layerEmpty} onClick={onClearLayer}>
+          Limpar {EFFECT_LAYER_LABEL[layer].toLowerCase()}
+        </button>
+        <button type="button" className="btn btn-ghost" disabled={disabled || allEmpty} onClick={onClearAll}>
+          Limpar todos os efeitos
         </button>
       </div>
       <label className="arena-effects-live">
