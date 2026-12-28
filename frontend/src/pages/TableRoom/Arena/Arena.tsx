@@ -37,6 +37,7 @@ import { useArenaBackground } from './useArenaBackground';
 import ArenaSettings from './ArenaSettings';
 import { HealthBar, HealthEditor, healthNumbers } from './TokenHealth';
 import ArenaEffectLayers from './ArenaEffectLayers';
+import MonsterHealthPanel from './MonsterHealthPanel';
 import EffectsPanel, { BrushSize, EFFECT_FIELD, EFFECT_LAYERS, EffectLayer, EffectMode } from './EffectsPanel';
 import { Mask, countCells, coversArea, decodeMask, encodeMask, paintLine } from './arenaMask';
 import {
@@ -237,6 +238,7 @@ export default function Arena({
   const [announcement, setAnnouncement] = useState('');
   const [stripOpen, setStripOpen] = useState(true);
   const [actionsOpen, setActionsOpen] = useState(() => window.matchMedia(DESKTOP_QUERY).matches);
+  const [healthPanelOpen, setHealthPanelOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [draft, setDraft] = useState<GridCalibration | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -482,6 +484,18 @@ export default function Arena({
     } finally {
       setUploading(false);
     }
+  };
+
+  const monsterEntries = combat.participantes.filter((entry) => entry.tipo === 'MONSTRO');
+  const showHealthPanel = isMaster && healthPanelOpen && monsterEntries.length > 0;
+
+  const locateMonster = (entryId: string) => {
+    const entry = monsterEntries.find((candidate) => candidate.id === entryId);
+    if (!entry || !positionOf(entry)) return;
+    setSelectedId(entryId);
+    setKeyTarget(null);
+    setHover(null);
+    focusEntry(entryId);
   };
 
   const removeFromCombat = async (entry: CombatEntry) => {
@@ -995,6 +1009,16 @@ export default function Arena({
               🎨 Efeitos do mapa
             </button>
           )}
+          {isMaster && monsterEntries.length > 0 && (
+            <button
+              type="button"
+              className={`btn btn-ghost ${healthPanelOpen ? 'is-active' : ''}`}
+              aria-pressed={healthPanelOpen}
+              onClick={() => setHealthPanelOpen((open) => !open)}
+            >
+              ❤ Vida dos monstros
+            </button>
+          )}
         </div>
         <div className="arena-tool-group" role="group" aria-label="Ir para um token">
           <button
@@ -1072,6 +1096,7 @@ export default function Arena({
         </p>
       )}
 
+      <div className="arena-body">
       <div className="arena-viewport" ref={viewportRef}>
         <div className={`arena-map ${background ? 'has-background' : ''}`} style={{ width: mapWidth, height: mapHeight }}>
         {background && backgroundUrl && (
@@ -1264,6 +1289,18 @@ export default function Arena({
           ))}
         </div>
         </div>
+      </div>
+        {showHealthPanel && (
+          <MonsterHealthPanel
+            entries={monsterEntries}
+            selectedId={selectedId}
+            disabled={!canSend || paused}
+            onSetHealth={(entryId, current) => onSetHealth(combat.id, entryId, current)}
+            onShowHealth={(entryId, visible) => onShowHealth(combat.id, entryId, visible)}
+            onLocate={locateMonster}
+            onClose={() => setHealthPanelOpen(false)}
+          />
+        )}
       </div>
 
       <p className="ui-visually-hidden" aria-live="polite" aria-atomic="true">
