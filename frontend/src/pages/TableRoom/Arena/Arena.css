@@ -598,6 +598,101 @@
 .arena-health-change .btn { padding: 0.3em 0.65em; }
 .arena-health-readout { font-weight: 600; }
 
+.arena-body {
+  display: flex;
+  flex: 1 1 0;
+  gap: 0.6rem;
+  min-height: min(22rem, 55vh);
+}
+.arena-body > .arena-viewport { min-width: 0; min-height: 0; }
+
+.monster-health {
+  display: flex;
+  flex: 0 0 17rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 0.6rem 0.7rem;
+  overflow: auto;
+  border: 1px solid var(--ink-700);
+  border-radius: var(--radius-md);
+  background: var(--ink-800);
+  font-size: 0.86rem;
+}
+.monster-health-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.monster-health-title h3 { margin: 0; font-size: 0.95rem; }
+.monster-health-title .btn { padding: 0.15em 0.5em; }
+.monster-health-hint { margin: 0; font-size: 0.76rem; }
+.monster-health-group h4 { margin: 0 0 0.3rem; font-size: 0.84rem; }
+.monster-health-group h4 .muted { font-weight: 400; font-size: 0.76rem; }
+.monster-health-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.monster-health-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--ink-700);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--ink-900);
+}
+.monster-health-row.is-selected { border-color: var(--ember-bright); }
+.monster-health-row.is-down { opacity: 0.7; }
+.monster-health-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; }
+.monster-health-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.monster-health-name:hover,
+.monster-health-name:focus-visible { color: var(--ember-bright); text-decoration: underline; }
+.monster-health-numbers { font-weight: 700; font-variant-numeric: tabular-nums; }
+.monster-health-tag {
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--ink-700);
+  font-size: 0.7rem;
+}
+.monster-health-tag--down { background: rgba(140, 59, 59, 0.35); color: var(--danger-text); }
+.monster-health-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ink-700);
+}
+.monster-health-fill { display: block; height: 100%; border-radius: inherit; background: var(--health-color); transition: width 0.25s ease; }
+.monster-health-bar--cheia { --health-color: #5fae5a; }
+.monster-health-bar--media { --health-color: #e0a73a; }
+.monster-health-bar--baixa { --health-color: #d0493c; }
+.monster-health-bar--caida { --health-color: transparent; }
+.monster-health-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.monster-health-controls input[type='number'] { width: 3.6rem; }
+.monster-health-controls .btn { padding: 0.25em 0.5em; font-size: 0.8rem; }
+.monster-health-visible { display: flex; align-items: center; gap: 0.2rem; margin-left: auto; cursor: pointer; }
+.monster-health-empty { font-size: 0.78rem; }
+
 .arena-actions {
   display: flex;
   flex: 0 1 auto;
@@ -612,6 +707,7 @@
 .arena-drawer-head { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
+  .monster-health-fill { transition: none; }
   .arena-token { transition: none; }
   .arena-fog-drift { animation: none; }
   .arena-weather-fall { animation: none; }
@@ -626,6 +722,9 @@
   .arena-settings-form { grid-template-columns: 1fr 1fr; }
   .arena-tools { width: 100%; justify-content: space-between; }
   .arena-actions { max-height: 30%; }
+  .arena-body { flex-direction: column; }
+  .arena-body > .arena-viewport { min-height: min(16rem, 45vh); }
+  .monster-health { flex: 0 1 auto; max-height: 40%; }
 }
 
 .room.room--arena {
@@ -713,3 +812,7 @@
   font-size: 0.88rem;
 }
 .arena-launch .btn { padding: 0.35em 0.8em; }
+
+@media (min-width: 861px) and (max-width: 1280px) {
+  .monster-health { flex-basis: 15rem; }
+}
