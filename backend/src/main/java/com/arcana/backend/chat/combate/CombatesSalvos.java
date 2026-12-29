@@ -116,12 +116,12 @@ public class CombatesSalvos implements ArmazemDeCombates {
                     controlador_id, personagem_id, grupo, nome_jogador, nome_personagem, modificador_destreza,
                     bonus_iniciativa, iniciativa_dados, iniciativa_mantido, iniciativa_total, iniciativa_modo,
                     rerolagem_liberada, aguardando_fim_do_turno, oculto, reacao_usada, reacao_tipo, reacao_descricao,
-                    token_x, token_y, tamanho, categoria, vida_atual, vida_maxima, vida_visivel, carga)
+                    token_x, token_y, tamanho, categoria, vida_atual, vida_maxima, vida_visivel, carga, cor_da_regua)
                 VALUES (:combateId, :entradaId, :sequencia, :posicaoNaOrdem, :tipo,
                     :controladorId, :personagemId, :grupo, :nomeJogador, :nomePersonagem, :modificadorDestreza,
                     :bonusIniciativa, :iniciativaDados, :iniciativaMantido, :iniciativaTotal, :iniciativaModo,
                     :rerolagemLiberada, :aguardandoFimDoTurno, :oculto, :reacaoUsada, :reacaoTipo, :reacaoDescricao,
-                    :tokenX, :tokenY, :tamanho, :categoria, :vidaAtual, :vidaMaxima, :vidaVisivel, :carga)
+                    :tokenX, :tokenY, :tamanho, :categoria, :vidaAtual, :vidaMaxima, :vidaVisivel, :carga, :corDaRegua)
                 """, linhas);
     }
 
@@ -242,7 +242,8 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 .addValue("vidaAtual", entrada.vida() == null ? null : entrada.vida().atual())
                 .addValue("vidaMaxima", entrada.vida() == null ? null : entrada.vida().maxima())
                 .addValue("vidaVisivel", entrada.vidaVisivel())
-                .addValue("carga", entrada.carga() == null ? null : entrada.carga().name());
+                .addValue("carga", entrada.carga() == null ? null : entrada.carga().name())
+                .addValue("corDaRegua", entrada.corDaRegua());
     }
 
     private RetratoDoCombate.Entrada entradaDaLinha(ResultSet linha) throws SQLException {
@@ -286,7 +287,8 @@ public class CombatesSalvos implements ArmazemDeCombates {
                 categoria == null ? null : Combate.Categoria.valueOf(categoria),
                 vidaAtual == null || vidaMaxima == null ? null : new Combate.Vida(vidaAtual, vidaMaxima),
                 linha.getBoolean("vida_visivel"),
-                cargaDaLinha(linha.getString("carga")));
+                cargaDaLinha(linha.getString("carga")),
+                linha.getString("cor_da_regua"));
     }
 
     private static NivelDeCarga cargaDaLinha(String carga) {

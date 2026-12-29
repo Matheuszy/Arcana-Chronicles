@@ -23,7 +23,9 @@ import {
   Combat,
   CombatEntry,
   GridCalibration,
+  GridPoint,
   HIDDEN_TURN_LABEL,
+  SharedRuler,
   TOKEN_CATEGORY_LABEL,
   TOKEN_SIZES,
   TOKEN_SIZE_LABEL,
@@ -38,6 +40,7 @@ import ArenaSettings from './ArenaSettings';
 import { HealthBar, HealthEditor, healthNumbers } from './TokenHealth';
 import ArenaEffectLayers from './ArenaEffectLayers';
 import MonsterHealthPanel from './MonsterHealthPanel';
+import ArenaRuler from './ArenaRuler';
 import EffectsPanel, { BrushSize, EFFECT_FIELD, EFFECT_LAYERS, EffectLayer, EffectMode } from './EffectsPanel';
 import { Mask, countCells, coversArea, decodeMask, encodeMask, paintLine } from './arenaMask';
 import {
@@ -60,6 +63,7 @@ const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const NOTICE_DURATION_MS = 4000;
 const PING_DURATION_MS = 3000;
 const PING_COOLDOWN_MS = 1000;
+const RULER_SEND_INTERVAL_MS = 200;
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_TOLERANCE_PX = 10;
 const CLICK_GUARD_MS = 400;
@@ -77,7 +81,7 @@ type Tool = 'MOVER' | 'REGUA' | 'MARCAR' | 'EFEITOS';
 
 const TOOL_HINT: Record<Tool, string> = {
   MOVER: 'Selecione um token para mover. Alt + clique ou segurar o dedo num quadrado manda um marcador.',
-  REGUA: 'Toque na origem e depois no destino para medir. Esc limpa a medida.',
+  REGUA: 'Toque na origem e depois no destino para medir. Todos do combate veem a sua régua na sua cor. Esc limpa a medida.',
   MARCAR: 'Toque num quadrado para mostrar a todos do combate onde olhar.',
   EFEITOS: 'Arraste sobre a Arena para pintar ou apagar a camada escolhida. Monstros na sombra somem para os jogadores.',
 };
@@ -132,6 +136,7 @@ interface ArenaProps {
   chatUnread: number;
   notice: ArenaNotice | null;
   ping: ReceivedPing | null;
+  rulers: SharedRuler[];
   onToggleChat: () => void;
   onClose: () => void;
   onMove: (combatId: string, entryId: string, x: number, y: number) => void;
@@ -139,6 +144,7 @@ interface ArenaProps {
   onCalibrate: (combatId: string, calibration: GridCalibration) => void;
   onResize: (combatId: string, entryId: string, size: TokenSize) => void;
   onPing: (combatId: string, x: number, y: number) => void;
+  onMeasure: (combatId: string, from: GridPoint | null, to: GridPoint | null) => void;
   onSetHealth: (combatId: string, entryId: string, current: number) => void;
   onShowHealth: (combatId: string, entryId: string, visible: boolean) => void;
   onPaint: (combatId: string, effects: ArenaEffects) => void;
@@ -160,7 +166,8 @@ const calibrationOf = (background: ArenaBackground, metrosPorQuadrado: number): 
   metrosPorQuadrado,
 });
 
-const cellCenter = (cell: Cell, size: number) => ({ x: (cell.x + 0.5) * size, y: (cell.y + 0.5) * size });
+const rulerKey = (ruler: RulerState | null) =>
+  ruler ? `${ruler.from.x},${ruler.from.y}>${ruler.to ? `${ruler.to.x},${ruler.to.y}` : ''}` : '';
 
 function describeToken(entry: CombatEntry, combat: Combat, viewerId: string | null): string {
   const position = positionOf(entry);
@@ -211,6 +218,7 @@ export default function Arena({
   chatUnread,
   notice,
   ping,
+  rulers,
   onToggleChat,
   onClose,
   onMove,
@@ -218,6 +226,7 @@ export default function Arena({
   onCalibrate,
   onResize,
   onPing,
+  onMeasure,
   onSetHealth,
   onShowHealth,
   onPaint,
@@ -261,6 +270,9 @@ export default function Arena({
   const lastPositions = useRef<{ combatId: string; positions: Map<string, string> } | null>(null);
   const staleNoticeKey = useRef(notice?.key);
   const stalePingKey = useRef(ping?.key);
+  const measureRef = useRef(onMeasure);
+  const sharedRuler = useRef<{ combatId: string | null; key: string }>({ combatId: null, key: '' });
+  const lastRulerSentAt = useRef(0);
 
   const combat = combats.find((c) => c.id === selectedCombatId) ?? combats[0] ?? null;
   const cell = Math.round(BASE_CELL * ZOOM_STEPS[zoomIndex]);
@@ -377,6 +389,46 @@ export default function Arena({
       announce(`${ping.autor} marcou ${describeCell(ping)}.`);
     }
   }, [ping, announce]);
+
+  measureRef.current = onMeasure;
+  const ongoingCombatIds = useRef(new Set<string>());
+  ongoingCombatIds.current = new Set(combats.map((c) => c.id));
+  const rulerCombatId = combat?.id ?? null;
+  const canShareRuler = canSend && !paused;
+
+  useEffect(() => {
+    if (!rulerCombatId || !canShareRuler) return;
+    const key = rulerKey(ruler);
+    const shared = sharedRuler.current;
+    if (shared.combatId === rulerCombatId && shared.key === key) return;
+    const share = () => {
+      const { combatId: previousCombatId, key: previousKey } = sharedRuler.current;
+      const previousStillOn = previousCombatId !== null && ongoingCombatIds.current.has(previousCombatId);
+      if (previousStillOn && previousKey && (previousCombatId !== rulerCombatId || !ruler)) {
+        measureRef.current(previousCombatId, null, null);
+      }
+      if (ruler) measureRef.current(rulerCombatId, ruler.from, ruler.to);
+      sharedRuler.current = { combatId: rulerCombatId, key };
+      lastRulerSentAt.current = Date.now();
+    };
+    const wait = RULER_SEND_INTERVAL_MS - (Date.now() - lastRulerSentAt.current);
+    if (wait <= 0 || !ruler || ruler.fixed) {
+      share();
+      return;
+    }
+    const timer = window.setTimeout(share, wait);
+    return () => window.clearTimeout(timer);
+  }, [ruler, rulerCombatId, canShareRuler]);
+
+  useEffect(
+    () => () => {
+      const shared = sharedRuler.current;
+      if (shared.combatId && shared.key && ongoingCombatIds.current.has(shared.combatId)) {
+        measureRef.current(shared.combatId, null, null);
+      }
+    },
+    [],
+  );
 
   const myEntry = combat?.participantes.find((entry) => isMine(entry, viewerId) && positionOf(entry) !== null) ?? null;
   const turnSignature = combat ? `${combat.id}:${combat.rodada}:${combat.turnoDe ?? ''}` : null;
@@ -826,6 +878,13 @@ export default function Arena({
   const visiblePings = pings.filter((p) => p.combateId === combat.id);
   const rulerEnd = ruler ? ruler.to : null;
   const rulerText = ruler && rulerEnd ? distanceLabel(ruler.from, rulerEnd, grid.metrosPorQuadrado) : null;
+  const myRulerColor = isMaster
+    ? combat.corDaReguaDoMestre
+    : combat.participantes.find((entry) => isMine(entry, viewerId))?.corDaRegua;
+  const othersRulers = rulers.filter(
+    (r): r is SharedRuler & { origem: GridPoint } =>
+      r.combateId === combat.id && r.origem !== null && String(r.autorId) !== viewerId,
+  );
 
   return (
     <section
@@ -1035,7 +1094,17 @@ export default function Arena({
             </button>
           )}
         </div>
-        <p className="arena-tool-hint muted">{rulerText && tool === 'REGUA' ? `📏 ${rulerText}` : TOOL_HINT[tool]}</p>
+        <p className="arena-tool-hint muted">
+          {tool === 'REGUA' && myRulerColor && (
+            <span
+              className="arena-ruler-swatch"
+              style={{ background: myRulerColor }}
+              title="A cor da sua régua"
+              aria-hidden="true"
+            />
+          )}
+          {rulerText && tool === 'REGUA' ? `📏 ${rulerText}` : TOOL_HINT[tool]}
+        </p>
       </div>
 
       {isMaster && tool === 'EFEITOS' && (
@@ -1236,43 +1305,28 @@ export default function Arena({
             );
           })}
 
-          {ruler && (
-            <svg
-              className="arena-ruler"
+          {othersRulers.map((r) => (
+            <ArenaRuler
+              key={`${r.combateId}-${r.autorId}`}
+              from={r.origem}
+              to={r.destino}
+              color={r.cor}
+              label={r.destino ? `${r.autor} · ${distanceLabel(r.origem, r.destino, grid.metrosPorQuadrado)}` : r.autor}
+              cell={cell}
               width={grid.largura * cell}
               height={grid.altura * cell}
-              aria-hidden="true"
-            >
-              <circle
-                cx={cellCenter(ruler.from, cell).x}
-                cy={cellCenter(ruler.from, cell).y}
-                r={Math.max(4, cell * 0.14)}
-              />
-              {rulerEnd && (
-                <>
-                  <line
-                    x1={cellCenter(ruler.from, cell).x}
-                    y1={cellCenter(ruler.from, cell).y}
-                    x2={cellCenter(rulerEnd, cell).x}
-                    y2={cellCenter(rulerEnd, cell).y}
-                  />
-                  <circle
-                    cx={cellCenter(rulerEnd, cell).x}
-                    cy={cellCenter(rulerEnd, cell).y}
-                    r={Math.max(4, cell * 0.14)}
-                  />
-                </>
-              )}
-            </svg>
-          )}
-          {ruler && rulerEnd && rulerText && (
-            <span
-              className="arena-ruler-label"
-              style={{ left: cellCenter(rulerEnd, cell).x, top: rulerEnd.y * cell }}
-              aria-hidden="true"
-            >
-              {rulerText}
-            </span>
+            />
+          ))}
+          {ruler && (
+            <ArenaRuler
+              from={ruler.from}
+              to={rulerEnd}
+              color={myRulerColor}
+              label={rulerText}
+              cell={cell}
+              width={grid.largura * cell}
+              height={grid.altura * cell}
+            />
           )}
 
           {visiblePings.map((p) => (

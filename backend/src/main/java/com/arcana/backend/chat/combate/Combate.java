@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
@@ -166,6 +167,7 @@ public class Combate {
         private Vida vida;
         private boolean vidaVisivel;
         private NivelDeCarga carga = NivelDeCarga.NORMAL;
+        private String corDaRegua;
 
         Entrada(String id, TipoEntrada tipo, Long controladorId, Long personagemId, String grupo,
                 String nomeJogador, String nomePersonagem, int modificadorDestreza, int bonusIniciativa) {
@@ -260,6 +262,10 @@ public class Combate {
             return carga;
         }
 
+        public String getCorDaRegua() {
+            return corDaRegua;
+        }
+
         public Categoria getCategoria() {
             return categoria != null ? categoria : tipo == TipoEntrada.JOGADOR ? Categoria.JOGADOR : Categoria.MONSTRO;
         }
@@ -286,6 +292,10 @@ public class Combate {
     public static final double METROS_PADRAO_POR_QUADRADO = 1.5;
     public static final int QUADRADO_MINIMO_PX = 10;
     public static final int QUADRADO_MAXIMO_PX = 400;
+
+    public static final String COR_DA_REGUA_DO_MESTRE = "#f2c14e";
+    public static final List<String> CORES_DA_REGUA = List.of(
+            "#ff4d4d", "#4cd964", "#4da3ff", "#ff9f40", "#b57cff", "#3fe0d0", "#ff5fd2", "#c6f432", "#f5f5f5");
 
     private static final String PREFIXO_MONSTRO = "monstro-";
 
@@ -346,6 +356,7 @@ public class Combate {
             entrada.vida = salva.vida();
             entrada.vidaVisivel = salva.vidaVisivel();
             entrada.carga = salva.carga() == null ? NivelDeCarga.NORMAL : salva.carga();
+            entrada.corDaRegua = salva.corDaRegua();
             combate.entradas.put(entrada.id, entrada);
             if (salva.posicaoNaOrdem() != null) {
                 naOrdem.add(salva);
@@ -361,6 +372,7 @@ public class Combate {
         combate.entradas.values().stream()
                 .filter(entrada -> entrada.posicao == null)
                 .forEach(combate::posicionarAutomaticamente);
+        combate.entradas.values().forEach(combate::darCorDaRegua);
         return combate;
     }
 
@@ -371,7 +383,7 @@ public class Combate {
                         entrada.nomePersonagem, entrada.modificadorDestreza, entrada.bonusIniciativa,
                         entrada.iniciativa, entrada.rerolagemLiberada, entrada.aguardandoFimDoTurno, entrada.oculto,
                         entrada.reacaoUsada, entrada.reacaoAberta, entrada.posicao, entrada.tamanho, entrada.getCategoria(),
-                        entrada.vida, entrada.vidaVisivel, entrada.carga))
+                        entrada.vida, entrada.vidaVisivel, entrada.carga, entrada.corDaRegua))
                 .toList();
         return new RetratoDoCombate(id, nome, mestreId, criadoEm, fase, rodada, indiceDoTurno, monstrosAdicionados,
                 larguraDaArena, alturaDaArena, metrosPorQuadrado, fundo, getEfeitos(), salvas);
@@ -726,7 +738,47 @@ public class Combate {
     private void adicionar(Entrada entrada) {
         entrada.aguardandoFimDoTurno = emAndamento();
         posicionarAutomaticamente(entrada);
+        darCorDaRegua(entrada);
         entradas.put(entrada.id, entrada);
+    }
+
+    private void darCorDaRegua(Entrada entrada) {
+        if (entrada.tipo != TipoEntrada.JOGADOR || entrada.corDaRegua != null) {
+            return;
+        }
+        Set<String> emUso = entradas.values().stream()
+                .map(Entrada::getCorDaRegua)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        List<String> livres = CORES_DA_REGUA.stream().filter(cor -> !emUso.contains(cor)).toList();
+        List<String> opcoes = livres.isEmpty() ? CORES_DA_REGUA : livres;
+        entrada.corDaRegua = opcoes.get(ThreadLocalRandom.current().nextInt(opcoes.size()));
+    }
+
+    public String corDaReguaDe(Long userId) {
+        if (mestreId.equals(userId)) {
+            return COR_DA_REGUA_DO_MESTRE;
+        }
+        Entrada jogador = entradas.get(idDoJogador(userId));
+        return jogador == null ? null : jogador.corDaRegua;
+    }
+
+    ReguaDaArena medir(Long autorId, String autor, Integer x, Integer y, Integer xDestino, Integer yDestino) {
+        String cor = corDaReguaDe(autorId);
+        if (x == null || y == null) {
+            return new ReguaDaArena(id, autorId, autor, cor, null, null);
+        }
+        if (!dentroDaArena(x, y, 1)) {
+            throw new IllegalArgumentException("A régua precisa começar dentro da Arena.");
+        }
+        Posicao destino = null;
+        if (xDestino != null && yDestino != null) {
+            if (!dentroDaArena(xDestino, yDestino, 1)) {
+                throw new IllegalArgumentException("A régua precisa terminar dentro da Arena.");
+            }
+            destino = new Posicao(xDestino, yDestino);
+        }
+        return new ReguaDaArena(id, autorId, autor, cor, new Posicao(x, y), destino);
     }
 
     void moverToken(String entradaId, int x, int y, Long autorId, boolean autorEhMestre) {

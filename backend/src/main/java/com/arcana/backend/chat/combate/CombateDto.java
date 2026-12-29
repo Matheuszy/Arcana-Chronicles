@@ -19,6 +19,7 @@ public record CombateDto(
         Long controladorDoTurno,
         boolean turnoOculto,
         ArenaDto arena,
+        String corDaReguaDoMestre,
         List<EntradaDto> participantes
 ) {
 
@@ -79,6 +80,7 @@ public record CombateDto(
             boolean vidaVisivel,
             boolean naSombra,
             NivelDeCarga carga,
+            String corDaRegua,
             LocalDateTime fotoAtualizadaEm
     ) {
 
@@ -86,13 +88,14 @@ public record CombateDto(
             LocalDateTime foto = personagemId == null ? null : fotos.get(personagemId);
             return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
                     aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
-                    iniciativa, x, y, tamanho, categoria, vida, vidaVisivel, naSombra, carga, foto);
+                    iniciativa, x, y, tamanho, categoria, vida, vidaVisivel, naSombra, carga, corDaRegua, foto);
         }
 
         EntradaDto comVida(VidaDto vidaVista) {
             return new EntradaDto(id, tipo, controladorId, personagemId, grupo, nomeJogador, nomePersonagem,
                     aguardandoRolagem, rerolagemLiberada, aguardandoFimDoTurno, oculto, reacaoUsada, reacaoAberta,
-                    iniciativa, x, y, tamanho, categoria, vidaVista, vidaVisivel, naSombra, carga, fotoAtualizadaEm);
+                    iniciativa, x, y, tamanho, categoria, vidaVista, vidaVisivel, naSombra, carga, corDaRegua,
+                    fotoAtualizadaEm);
         }
 
         EntradaDto vistaPor(Long jogadorId) {
@@ -118,7 +121,8 @@ public record CombateDto(
                     entrada.getPosicao() == null ? null : entrada.getPosicao().x(),
                     entrada.getPosicao() == null ? null : entrada.getPosicao().y(),
                     entrada.getTamanho(), entrada.getCategoria(), VidaDto.completa(entrada.getVida()),
-                    entrada.isVidaVisivel(), combate.cobertaPelaSombra(entrada), entrada.getCarga(), null);
+                    entrada.isVidaVisivel(), combate.cobertaPelaSombra(entrada), entrada.getCarga(),
+                    entrada.getCorDaRegua(), null);
         }
     }
 
@@ -132,6 +136,7 @@ public record CombateDto(
                 combate.controladorDoTurno(),
                 combate.turnoOculto(),
                 ArenaDto.de(combate),
+                Combate.COR_DA_REGUA_DO_MESTRE,
                 combate.entradasEmOrdem().stream().map(entrada -> EntradaDto.de(combate, entrada)).toList());
     }
 
@@ -149,6 +154,7 @@ public record CombateDto(
                 completo.controladorDoTurno(),
                 completo.turnoOculto(),
                 completo.arena().vistaPelosJogadores(),
+                completo.corDaReguaDoMestre(),
                 completo.participantes().stream()
                         .filter(entrada -> !entrada.escondidaDosJogadores(completo.arena().mapaEmPreparo()))
                         .map(entrada -> entrada.vistaPor(jogadorId))
@@ -157,6 +163,7 @@ public record CombateDto(
 
     public CombateDto comFotos(Map<Long, LocalDateTime> fotos) {
         return new CombateDto(id, nome, fase, rodada, turnoDe, controladorDoTurno, turnoOculto, arena,
+                corDaReguaDoMestre,
                 participantes.stream().map(entrada -> entrada.comFoto(fotos)).toList());
     }
 

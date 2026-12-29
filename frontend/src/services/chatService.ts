@@ -2,7 +2,16 @@ import { WS_BASE_URL } from './apiConfig';
 import { ChatMessage, ChatMessageType, OutgoingChatMessage, RollMode, RollRequest } from '../types/chat';
 import { RoomCommand } from '../types/room';
 import { ChallengeChoice, ChallengeCommand, ChallengeMessageTarget, HelpKind } from '../types/challenge';
-import { ArenaConfig, ArenaEffects, CombatCommand, GridCalibration, MonsterGroup, ReactionKind, TokenSize } from '../types/combat';
+import {
+  ArenaConfig,
+  ArenaEffects,
+  CombatCommand,
+  GridCalibration,
+  GridPoint,
+  MonsterGroup,
+  ReactionKind,
+  TokenSize,
+} from '../types/combat';
 import { UserChannelMessage } from '../types/userChannel';
 
 const AUTH_PROTOCOL = 'arcana.jwt';
@@ -284,6 +293,16 @@ class ChatService {
 
   pingArena(combatId: string, x: number, y: number): void {
     this.sendCombatCommand('ARENA_MARCAR', { combateId: combatId, x, y });
+  }
+
+  measureArena(combatId: string, from: GridPoint | null, to: GridPoint | null): void {
+    this.sendCombatCommand('ARENA_MEDIR', {
+      combateId: combatId,
+      x: from?.x,
+      y: from?.y,
+      xDestino: from && to ? to.x : undefined,
+      yDestino: from && to ? to.y : undefined,
+    });
   }
 
   saveNote(text: string): void {

@@ -10,6 +10,7 @@ import com.arcana.backend.chat.CombateChat;
 import com.arcana.backend.chat.DesafioChat;
 import com.arcana.backend.chat.MesaChatHandler;
 import com.arcana.backend.chat.SalaChat;
+import com.arcana.backend.chat.combate.Combate;
 import com.arcana.backend.chat.combate.CombateService;
 import com.arcana.backend.chat.desafio.DesafioService;
 import com.arcana.backend.chat.dice.RolagemDadosService;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.scheduling.TaskScheduler;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -1306,6 +1308,148 @@ class CombateChatTest {
         assertEquals("MONSTRO", participante(combate, "monstro-1").get("categoria").asText());
         assertEquals("CHEFE", participante(combate, "monstro-2").get("categoria").asText());
         assertEquals("ALIADO", participante(combate, "monstro-3").get("categoria").asText());
+    }
+
+    private void medir(WebSocketSession sessao, String comando) throws Exception {
+        enviar(sessao, "{\"type\":\"ARENA_MEDIR\",\"comandoCombate\":" + comando + "}");
+    }
+
+    @Test
+    void deveMostrarAReguaDoJogadorNaCorDeleParaOMestreEOsOutrosJogadoresDoCombate() throws Exception {
+        iniciarCombateComAriaEBrom();
+        String corDaAria = participante(ultimoCombate(sessaoMestre), "20").get("corDaRegua").asText();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        medir(sessaoAria, "{\"x\":1,\"y\":1,\"xDestino\":4,\"yDestino\":1}");
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoBrom)) {
+            JsonNode regua = recebidas(sessao, "ARENA_REGUA").get(0).get("regua");
+            assertEquals(20L, regua.get("autorId").asLong());
+            assertEquals("Lyra", regua.get("autor").asText());
+            assertEquals(corDaAria, regua.get("cor").asText());
+            assertEquals(1, regua.get("origem").get("x").asInt());
+            assertEquals(4, regua.get("destino").get("x").asInt());
+            assertTrue(recebidas(sessao, "COMBATE").isEmpty());
+        }
+        assertTrue(payloads(sessaoAria).isEmpty());
+        assertTrue(payloads(sessaoCael).isEmpty());
+    }
+
+    @Test
+    void deveDarCoresDeReguaDiferentesAosJogadoresEUmaCorSoDoMestre() throws Exception {
+        iniciarCombateComAriaEBrom();
+
+        JsonNode combate = ultimoCombate(sessaoAria);
+        String corDaAria = participante(combate, "20").get("corDaRegua").asText();
+        String corDoBrom = participante(combate, "30").get("corDaRegua").asText();
+        assertNotEquals(corDaAria, corDoBrom);
+        assertTrue(Combate.CORES_DA_REGUA.containsAll(List.of(corDaAria, corDoBrom)));
+        assertEquals(Combate.COR_DA_REGUA_DO_MESTRE, combate.get("corDaReguaDoMestre").asText());
+    }
+
+    @Test
+    void deveMostrarAReguaDoMestreSoNoCombateEscolhidoEApagarQuandoEleLimpa() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_INICIAR","comandoCombate":{"nome":"Emboscada","jogadores":[40]}}
+                """);
+        String emboscada = combatesDoMestre().get(1).get("id").asText();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        medir(sessaoMestre, "{\"combateId\":\"" + emboscada + "\",\"x\":2,\"y\":3}");
+        medir(sessaoMestre, "{\"combateId\":\"" + emboscada + "\"}");
+
+        List<JsonNode> reguas = recebidas(sessaoCael, "ARENA_REGUA");
+        assertEquals(2, reguas.size());
+        assertEquals(emboscada, reguas.get(0).get("regua").get("combateId").asText());
+        assertEquals("Mestre", reguas.get(0).get("regua").get("autor").asText());
+        assertEquals(Combate.COR_DA_REGUA_DO_MESTRE, reguas.get(0).get("regua").get("cor").asText());
+        assertTrue(reguas.get(0).get("regua").get("destino").isNull());
+        assertTrue(reguas.get(1).get("regua").get("origem").isNull());
+        assertTrue(payloads(sessaoMestre).isEmpty());
+        assertTrue(payloads(sessaoAria).isEmpty());
+        assertTrue(payloads(sessaoBrom).isEmpty());
+    }
+
+    @Test
+    void deveRecusarAReguaForaDaArenaDeOutroCombateOuComAMesaPausada() throws Exception {
+        iniciarComBromNoPrimeiroTurno();
+        enviar(sessaoMestre, """
+                {"type":"COMBATE_INICIAR","comandoCombate":{"nome":"Emboscada","jogadores":[40]}}
+                """);
+        String emboscada = combatesDoMestre().get(1).get("id").asText();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        medir(sessaoAria, "{\"x\":20,\"y\":0}");
+        assertEquals("A régua precisa começar dentro da Arena.", ultimoAviso(sessaoAria));
+        medir(sessaoAria, "{\"combateId\":\"" + emboscada + "\",\"x\":1,\"y\":1}");
+        assertEquals("Você só pode medir na Arena do seu combate.", ultimoAviso(sessaoAria));
+        handler.aoAlterarStatusDaMesa(new MesaStatusAlteradoEvent(1L, StatusMesa.PAUSADA));
+        medir(sessaoBrom, "{\"x\":1,\"y\":1}");
+        assertEquals("A mesa está pausada. O combate fica congelado até a mesa voltar.", ultimoAviso(sessaoBrom));
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael)) {
+            assertTrue(recebidas(sessao, "ARENA_REGUA").isEmpty());
+        }
+    }
+
+    @Test
+    void deveDeixarApagarAReguaMesmoComAMesaPausada() throws Exception {
+        iniciarCombateComAriaEBrom();
+        medir(sessaoAria, "{\"x\":1,\"y\":1}");
+        handler.aoAlterarStatusDaMesa(new MesaStatusAlteradoEvent(1L, StatusMesa.PAUSADA));
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        medir(sessaoAria, "{}");
+
+        assertTrue(recebidas(sessaoAria, "SISTEMA").isEmpty());
+        assertTrue(recebidas(sessaoBrom, "ARENA_REGUA").get(0).get("regua").get("origem").isNull());
+    }
+
+    @Test
+    void deveApagarAReguaDeQuemDesconecta() throws Exception {
+        iniciarCombateComAriaEBrom();
+        medir(sessaoAria, "{\"x\":1,\"y\":1,\"xDestino\":2,\"yDestino\":2}");
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        handler.afterConnectionClosed(sessaoAria, CloseStatus.NORMAL);
+
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoBrom)) {
+            JsonNode regua = recebidas(sessao, "ARENA_REGUA").get(0).get("regua");
+            assertEquals(20L, regua.get("autorId").asLong());
+            assertTrue(regua.get("origem").isNull());
+        }
+        assertTrue(recebidas(sessaoCael, "ARENA_REGUA").isEmpty());
+    }
+
+    @Test
+    void deveContarAsMedicoesForaDoLimiteDasMensagensEDescartarAsQuePassamDoProprioLimite() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        for (int medicao = 0; medicao < MesaChatHandler.LIMITE_MEDICOES_NA_JANELA + 10; medicao++) {
+            medir(sessaoAria, "{\"x\":" + (medicao % 10) + ",\"y\":1}");
+        }
+        marcar(sessaoAria, "{\"x\":3,\"y\":2}");
+
+        assertEquals(MesaChatHandler.LIMITE_MEDICOES_NA_JANELA, recebidas(sessaoBrom, "ARENA_REGUA").size());
+        assertEquals(1, recebidas(sessaoBrom, "ARENA_MARCADOR").size());
+        assertTrue(recebidas(sessaoAria, "SISTEMA").isEmpty());
+    }
+
+    @Test
+    void deveIgnorarAReguaEnviadaPeloClienteComoEventoPronto() throws Exception {
+        iniciarCombateComAriaEBrom();
+        clearInvocations(sessaoMestre, sessaoAria, sessaoBrom, sessaoCael);
+
+        enviar(sessaoAria, """
+                {"type":"ARENA_REGUA","regua":{"combateId":"x","autorId":10,"autor":"Mestre","origem":{"x":1,"y":1}}}
+                """);
+
+        assertEquals("Tipo de mensagem não permitido.", ultimoAviso(sessaoAria));
+        for (WebSocketSession sessao : List.of(sessaoMestre, sessaoBrom, sessaoCael)) {
+            assertTrue(payloads(sessao).isEmpty());
+        }
     }
 
     private void ajustarVida(WebSocketSession sessao, String comando) throws Exception {
