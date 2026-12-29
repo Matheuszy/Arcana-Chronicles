@@ -220,6 +220,7 @@ export default function TableRoom() {
     summaries: combatSummaries,
     arrival: combatArrival,
     ping: arenaPing,
+    rulers: arenaRulers,
     handleMessage: handleCombatMessage,
     reset: resetCombat,
   } = useCombat();
@@ -960,6 +961,8 @@ export default function TableRoom() {
           onResize={chatService.resizeToken.bind(chatService)}
           ping={arenaPing}
           onPing={chatService.pingArena.bind(chatService)}
+          rulers={arenaRulers}
+          onMeasure={chatService.measureArena.bind(chatService)}
           onSetHealth={chatService.setTokenHealth.bind(chatService)}
           onShowHealth={chatService.showTokenHealth.bind(chatService)}
           onPaint={chatService.paintArena.bind(chatService)}

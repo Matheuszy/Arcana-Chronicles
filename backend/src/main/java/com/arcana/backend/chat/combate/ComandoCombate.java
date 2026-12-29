@@ -34,12 +34,14 @@ public record ComandoCombate(
         String nevoa,
         String chuva,
         String neve,
-        String brasas
+        String brasas,
+        Integer xDestino,
+        Integer yDestino
 ) {
 
     public static ComandoCombate vazio() {
         return new ComandoCombate(null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     public Map<Combate.Camada, String> efeitosPintados() {

@@ -12,6 +12,7 @@ import com.arcana.backend.chat.combate.CombatesDaMesaDto;
 import com.arcana.backend.chat.combate.EntradaNoCombateDto;
 import com.arcana.backend.chat.combate.FotosDosTokens;
 import com.arcana.backend.chat.combate.MarcacaoNaArena;
+import com.arcana.backend.chat.combate.MedicaoNaArena;
 import com.arcana.backend.chat.combate.ReacaoDeclarada;
 import com.arcana.backend.chat.combate.RetratoDoCombate;
 import com.arcana.backend.chat.model.Canal;
@@ -55,6 +56,7 @@ public class CombateChat {
             ChatMessage.Type.ARENA_CONFIGURAR,
             ChatMessage.Type.ARENA_TAMANHO,
             ChatMessage.Type.ARENA_MARCAR,
+            ChatMessage.Type.ARENA_MEDIR,
             ChatMessage.Type.ARENA_VIDA,
             ChatMessage.Type.ARENA_EFEITOS,
             ChatMessage.Type.ARENA_MOSTRAR_MAPA);
@@ -83,6 +85,11 @@ public class CombateChat {
         ComandoCombate comando = mensagem.getComandoCombate() == null
                 ? ComandoCombate.vazio()
                 : mensagem.getComandoCombate();
+        if (mensagem.getType() == ChatMessage.Type.ARENA_MEDIR) {
+            publicarRegua(mesa, combateService.medir(mesa, acesso, comando.combateId(), comando.x(), comando.y(),
+                    comando.xDestino(), comando.yDestino()));
+            return;
+        }
         List<CombateDto> antes = combateService.estados(mesa);
         AdicaoAoCombate adicao = null;
         ReacaoDeclarada reacao = null;
@@ -280,6 +287,31 @@ public class CombateChat {
         for (MesaAtiva.Conexao conexao : mesa.conexoes()) {
             AcessoMesaDto acesso = conexao.acesso();
             if ("MESTRE".equals(acesso.role()) || marcacao.jogadores().contains(acesso.userId())) {
+                enviar(conexao.sessao(), evento);
+            }
+        }
+    }
+
+    public void aoFecharConexao(MesaAtiva mesa, AcessoMesaDto acesso) {
+        boolean ehMestre = "MESTRE".equals(acesso.role());
+        for (CombateDto combate : combateService.estados(mesa)) {
+            if (!ehMestre && !combate.temJogador(acesso.userId())) continue;
+            try {
+                publicarRegua(mesa, combateService.medir(mesa, acesso, combate.id(), null, null, null, null));
+            } catch (RuntimeException e) {
+                log.debug("Não foi possível apagar a régua de {} no combate {}", acesso.userId(), combate.id(), e);
+            }
+        }
+    }
+
+    private void publicarRegua(MesaAtiva mesa, MedicaoNaArena medicao) {
+        ChatMessage evento = novoEvento(mesa, ChatMessage.Type.ARENA_REGUA);
+        evento.setRegua(medicao.regua());
+        Long autorId = medicao.regua().autorId();
+        for (MesaAtiva.Conexao conexao : mesa.conexoes()) {
+            AcessoMesaDto acesso = conexao.acesso();
+            if (acesso.userId().equals(autorId)) continue;
+            if ("MESTRE".equals(acesso.role()) || medicao.jogadores().contains(acesso.userId())) {
                 enviar(conexao.sessao(), evento);
             }
         }

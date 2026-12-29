@@ -74,12 +74,14 @@ public class MesaChatHandler extends TextWebSocketHandler {
     private final Clock clock;
     private final Duration toleranciaMestre;
     private final LimitadorDeTentativas limitadorDeMensagens;
+    private final LimitadorDeTentativas limitadorDeMedicoes;
 
     private final Map<String, WebSocketSession> sessoesComEnvioSerializado = new ConcurrentHashMap<>();
 
     public static final int LIMITE_CONEXOES_POR_USUARIO = 5;
     public static final int LIMITE_MENSAGENS_NA_JANELA = 30;
     public static final Duration JANELA_DE_MENSAGENS = Duration.ofSeconds(10);
+    public static final int LIMITE_MEDICOES_NA_JANELA = 60;
 
     private static final int LIMITE_TEMPO_ENVIO_MS = 15_000;
     private static final int LIMITE_BUFFER_ENVIO_BYTES = 16 * 1024 * 1024;
@@ -111,6 +113,7 @@ public class MesaChatHandler extends TextWebSocketHandler {
         this.clock = clock;
         this.toleranciaMestre = toleranciaMestre;
         this.limitadorDeMensagens = new LimitadorDeTentativas(LIMITE_MENSAGENS_NA_JANELA, JANELA_DE_MENSAGENS, clock);
+        this.limitadorDeMedicoes = new LimitadorDeTentativas(LIMITE_MEDICOES_NA_JANELA, JANELA_DE_MENSAGENS, clock);
     }
 
     // ── Ciclo de vida da sessão ───────────────────────────────────────────────
@@ -167,6 +170,7 @@ public class MesaChatHandler extends TextWebSocketHandler {
         AcessoMesaDto acesso = acessoDaSessao(session);
         sessoesComEnvioSerializado.remove(session.getId());
         limitadorDeMensagens.esquecer(session.getId());
+        limitadorDeMedicoes.esquecer(session.getId());
         if (acesso == null) return;
 
         gerenciadorMesas.sair(acesso.mesaId(), session.getId())
@@ -184,6 +188,9 @@ public class MesaChatHandler extends TextWebSocketHandler {
                         agendarEncerramentoPorAusenciaDoMestre(mesa);
                     }
                     broadcast(mesa, presenca(mesa, tableId), null);
+                    if (!saida.usuarioAindaConectado()) {
+                        combateChat.aoFecharConexao(mesa, acesso);
+                    }
                 });
     }
 
@@ -345,15 +352,26 @@ public class MesaChatHandler extends TextWebSocketHandler {
         }
 
         String tableId = String.valueOf(acesso.mesaId());
+        ChatMessage message;
+        try {
+            message = objectMapper.readValue(raw.getPayload(), ChatMessage.class);
+        } catch (JsonProcessingException e) {
+            message = null;
+        }
+
+        if (message != null && message.getType() == ChatMessage.Type.ARENA_MEDIR) {
+            if (limitadorDeMedicoes.permitir(session.getId())) {
+                executarComandoDeCombate(session, acesso, mesa, message);
+            }
+            return;
+        }
+
         if (!limitadorDeMensagens.permitir(session.getId())) {
             enviarParaSessao(session, systemMessage(tableId, "Você está enviando mensagens rápido demais. Aguarde um instante."));
             return;
         }
 
-        ChatMessage message;
-        try {
-            message = objectMapper.readValue(raw.getPayload(), ChatMessage.class);
-        } catch (JsonProcessingException e) {
+        if (message == null) {
             enviarParaSessao(session, systemMessage(tableId, "Não foi possível entender essa mensagem."));
             return;
         }
@@ -373,6 +391,7 @@ public class MesaChatHandler extends TextWebSocketHandler {
         message.setEntradaNoCombate(null);
         message.setReacao(null);
         message.setMarcador(null);
+        message.setRegua(null);
 
         if (message.getType() == ChatMessage.Type.SESSAO_ENCERRAR) {
             encerrarSessaoPeloMestre(session, acesso);

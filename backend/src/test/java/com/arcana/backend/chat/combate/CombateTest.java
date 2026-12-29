@@ -10,6 +10,7 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -993,5 +994,101 @@ class CombateTest {
         assertEquals(NivelDeCarga.NORMAL, outro.entrada("20").getCarga());
         assertEquals(NivelDeCarga.SOBRECARGA_PESADA,
                 Combate.restaurar(outro.retrato()).entrada("monstro-2").getCarga());
+    }
+
+    @Test
+    void deveDarUmaCorDeReguaDiferenteParaCadaJogadorAoEntrarNoCombate() {
+        List<String> cores = List.of("20", "30", "40").stream()
+                .map(id -> combate.entrada(id).getCorDaRegua())
+                .toList();
+
+        assertEquals(3, Set.copyOf(cores).size());
+        assertTrue(Combate.CORES_DA_REGUA.containsAll(cores));
+    }
+
+    @Test
+    void deveDeixarOsMonstrosSemCorDeReguaEDarAoMestreUmaCorSoDele() {
+        combate.adicionarMonstro(500L, "Goblin", "Goblin", "Mestre", 2, 1, false);
+
+        assertNull(combate.entrada("monstro-1").getCorDaRegua());
+        assertEquals(Combate.COR_DA_REGUA_DO_MESTRE, combate.corDaReguaDe(MESTRE));
+        assertEquals(combate.entrada("30").getCorDaRegua(), combate.corDaReguaDe(30L));
+        assertFalse(Combate.CORES_DA_REGUA.contains(Combate.COR_DA_REGUA_DO_MESTRE));
+    }
+
+    @Test
+    void deveRepetirCorDeReguaSoQuandoTodasAsCoresJaEstaoEmUso() {
+        Combate cheio = new Combate("c2", "Cheio", MESTRE, Instant.parse("2026-10-30T12:00:00Z"));
+        int totalDeCores = Combate.CORES_DA_REGUA.size();
+        for (long jogador = 1; jogador <= totalDeCores; jogador++) {
+            cheio.adicionarJogador(100L + jogador, "Jogador", "Personagem " + jogador, 0, 0);
+        }
+
+        Set<String> usadas = cheio.entradasEmOrdem().stream()
+                .map(Combate.Entrada::getCorDaRegua)
+                .collect(Collectors.toSet());
+        assertEquals(Set.copyOf(Combate.CORES_DA_REGUA), usadas);
+
+        cheio.adicionarJogador(999L, "Extra", "Extra", 0, 0);
+        assertTrue(Combate.CORES_DA_REGUA.contains(cheio.entrada("999").getCorDaRegua()));
+    }
+
+    @Test
+    void deveManterACorDaReguaAoRestaurarOCombate() {
+        Combate restaurado = Combate.restaurar(combate.retrato());
+
+        for (String id : List.of("20", "30", "40")) {
+            assertEquals(combate.entrada(id).getCorDaRegua(), restaurado.entrada(id).getCorDaRegua());
+        }
+    }
+
+    @Test
+    void deveDarCoresDiferentesAosJogadoresDeUmCombateSalvoAntesDasCores() {
+        RetratoDoCombate retrato = combate.retrato();
+        RetratoDoCombate antigo = new RetratoDoCombate(retrato.id(), retrato.nome(), retrato.mestreId(),
+                retrato.criadoEm(), retrato.fase(), retrato.rodada(), retrato.indiceDoTurno(),
+                retrato.monstrosAdicionados(), retrato.larguraDaArena(), retrato.alturaDaArena(),
+                retrato.metrosPorQuadrado(), retrato.fundo(), retrato.efeitos(),
+                retrato.entradas().stream().map(CombateTest::semCorDaRegua).toList());
+
+        Combate restaurado = Combate.restaurar(antigo);
+
+        List<String> cores = restaurado.entradasEmOrdem().stream().map(Combate.Entrada::getCorDaRegua).toList();
+        assertEquals(3, Set.copyOf(cores).size());
+        assertTrue(Combate.CORES_DA_REGUA.containsAll(cores));
+    }
+
+    private static RetratoDoCombate.Entrada semCorDaRegua(RetratoDoCombate.Entrada entrada) {
+        return new RetratoDoCombate.Entrada(entrada.id(), entrada.posicaoNaOrdem(), entrada.tipo(),
+                entrada.controladorId(), entrada.personagemId(), entrada.grupo(), entrada.nomeJogador(),
+                entrada.nomePersonagem(), entrada.modificadorDestreza(), entrada.bonusIniciativa(),
+                entrada.iniciativa(), entrada.rerolagemLiberada(), entrada.aguardandoFimDoTurno(), entrada.oculto(),
+                entrada.reacaoUsada(), entrada.reacaoAberta(), entrada.posicao(), entrada.tamanho(),
+                entrada.categoria(), entrada.vida(), entrada.vidaVisivel(), entrada.carga(), null);
+    }
+
+    @Test
+    void deveMedirNaCorDeQuemMede() {
+        ReguaDaArena regua = combate.medir(20L, "Lyra", 1, 2, 4, 6);
+        ReguaDaArena doMestre = combate.medir(MESTRE, "Mestre", 0, 0, null, null);
+        ReguaDaArena apagada = combate.medir(20L, "Lyra", null, null, null, null);
+
+        assertEquals(new ReguaDaArena("c1", 20L, "Lyra", combate.entrada("20").getCorDaRegua(),
+                new Combate.Posicao(1, 2), new Combate.Posicao(4, 6)), regua);
+        assertEquals(Combate.COR_DA_REGUA_DO_MESTRE, doMestre.cor());
+        assertNull(doMestre.destino());
+        assertNull(apagada.origem());
+        assertNull(apagada.destino());
+    }
+
+    @Test
+    void deveRecusarAReguaForaDaArena() {
+        IllegalArgumentException inicio = assertThrows(IllegalArgumentException.class,
+                () -> combate.medir(20L, "Lyra", 20, 0, null, null));
+        IllegalArgumentException fim = assertThrows(IllegalArgumentException.class,
+                () -> combate.medir(20L, "Lyra", 0, 0, 0, 15));
+
+        assertEquals("A régua precisa começar dentro da Arena.", inicio.getMessage());
+        assertEquals("A régua precisa terminar dentro da Arena.", fim.getMessage());
     }
 }
