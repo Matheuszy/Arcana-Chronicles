@@ -158,6 +158,7 @@ export interface CombatEntry {
   vidaVisivel?: boolean;
   naSombra?: boolean;
   carga?: LoadLevel;
+  corDaRegua?: string | null;
   fotoAtualizadaEm?: string | null;
 }
 
@@ -170,6 +171,7 @@ export interface Combat {
   controladorDoTurno: number | null;
   turnoOculto: boolean;
   arena: ArenaState;
+  corDaReguaDoMestre?: string;
   participantes: CombatEntry[];
 }
 
@@ -199,6 +201,20 @@ export interface ArenaPing {
   x: number;
   y: number;
   autor: string;
+}
+
+export interface GridPoint {
+  x: number;
+  y: number;
+}
+
+export interface SharedRuler {
+  combateId: string;
+  autorId: number;
+  autor: string;
+  cor: string | null;
+  origem: GridPoint | null;
+  destino: GridPoint | null;
 }
 
 export interface CombatsView {
@@ -233,6 +249,8 @@ export interface CombatCommand {
   chuva?: string;
   neve?: string;
   brasas?: string;
+  xDestino?: number;
+  yDestino?: number;
 }
 
 export const MAX_MONSTERS_PER_GROUP = 20;

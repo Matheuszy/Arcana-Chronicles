@@ -46,6 +46,7 @@ public record RetratoDoCombate(
             Combate.Categoria categoria,
             Combate.Vida vida,
             boolean vidaVisivel,
-            NivelDeCarga carga
+            NivelDeCarga carga,
+            String corDaRegua
     ) {}
 }

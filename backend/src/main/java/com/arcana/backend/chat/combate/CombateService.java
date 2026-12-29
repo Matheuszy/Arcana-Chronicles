@@ -340,6 +340,25 @@ public class CombateService {
         });
     }
 
+    public MedicaoNaArena medir(MesaAtiva mesa, AcessoMesaDto acesso, String combateId, Integer x, Integer y,
+                                Integer xDestino, Integer yDestino) {
+        if (x != null) {
+            exigirMesaEmAndamento(mesa);
+        }
+        if (ehMestre(acesso)) {
+            return mesa.combate().consultar(combateId, combate -> new MedicaoNaArena(
+                    combate.medir(acesso.userId(), "Mestre", x, y, xDestino, yDestino), combate.jogadores()));
+        }
+        return mesa.combate().consultarDoJogador(acesso.userId(), combate -> {
+            if (combateId != null && !combateId.isBlank() && !combateId.equals(combate.getId())) {
+                throw new AccessDeniedException("Você só pode medir na Arena do seu combate.");
+            }
+            String autor = combate.entrada(Combate.idDoJogador(acesso.userId())).getNomePersonagem();
+            return new MedicaoNaArena(combate.medir(acesso.userId(), autor, x, y, xDestino, yDestino),
+                    combate.jogadores());
+        });
+    }
+
     public Optional<ReacaoDeclarada> reacaoAbertaDe(MesaAtiva mesa, Long userId) {
         return mesa.combate().reacaoAbertaDe(userId);
     }
