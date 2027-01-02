@@ -20,6 +20,7 @@ server:
   forward-headers-strategy: native
 
 arcana:
+  roots: ${ARCANA_ROOTS:}
   cors:
     origens-permitidas: ${ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4200}
   presenca:
