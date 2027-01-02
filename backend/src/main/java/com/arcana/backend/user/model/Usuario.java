@@ -49,6 +49,9 @@ public class Usuario implements UserDetails {
     @Column(name = "ultima_nota_vista", length = 20)
     private String ultimaNotaVista;
 
+    @Column(name = "criado_em", updatable = false)
+    private LocalDateTime criadoEm;
+
     @Formula("(select f.atualizada_em from usuario_fotos f where f.usuario_id = id)")
     @JsonIgnore
     private LocalDateTime fotoAtualizadaEm;
@@ -56,6 +59,13 @@ public class Usuario implements UserDetails {
     @OneToMany(mappedBy = "owner", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
     private List<Personagem> personagens = new ArrayList<>();
+
+    @PrePersist
+    private void registrarCadastro() {
+        if (criadoEm == null) {
+            criadoEm = LocalDateTime.now();
+        }
+    }
 
     public Usuario() {}
 

@@ -141,5 +141,10 @@ class SuporteIT extends IntegracaoTest {
         Integer capas = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM mesa_capas WHERE mesa_id = ?", Integer.class, mesaId);
         assertEquals(0, capas);
+        getComo(root, "/api/painel/auditoria")
+                .andExpect(jsonPath("$.itens[0].acao").value("REMOVER_CAPA"))
+                .andExpect(jsonPath("$.itens[0].alvoId").value(mesaId))
+                .andExpect(jsonPath("$.itens[0].rootUsername").value("raiz_teste_a"))
+                .andExpect(jsonPath("$.itens[1].acao").value("MANTER_CAPA"));
     }
 }

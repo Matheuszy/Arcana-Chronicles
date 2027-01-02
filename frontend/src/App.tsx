@@ -5,7 +5,7 @@ import TableInvites from './components/TableInvites';
 import MasterRequestNotices from './components/MasterRequestNotices';
 import ProfileAvatar from './components/ui/ProfileAvatar';
 import Scenery, { sceneryForPath } from './components/Scenery';
-import { D20Icon, HelmIcon, OpenHandIcon, PosterIcon, QuillIcon } from './components/ui/Icons';
+import { CrownIcon, D20Icon, HelmIcon, OpenHandIcon, PosterIcon, QuillIcon } from './components/ui/Icons';
 import ReleaseNotesGate from './components/releaseNotes/ReleaseNotesGate';
 import Login from './pages/Login/Login';
 import CharacterList from './pages/CharacterList/CharacterList';
@@ -16,6 +16,7 @@ import Account from './pages/Account/Account';
 import AccountMerge from './pages/Account/AccountMerge';
 import ReleaseNotesPage from './pages/ReleaseNotes/ReleaseNotes';
 import Support from './pages/Support/Support';
+import Panel from './pages/Panel/Panel';
 import { useRootAccess } from './hooks/useRootAccess';
 import { useOpenTicketCount } from './hooks/useOpenTicketCount';
 import { ROLE_NAME, otherRole, useRoleSwitch } from './hooks/useRoleSwitch';
@@ -34,7 +35,7 @@ function Shell() {
   const canCreateSheets = !inRoom || role === 'MESTRE';
   const { switchTo, switching } = useRoleSwitch();
   const activeRole = role === 'MESTRE' ? 'MESTRE' : 'JOGADOR';
-  const isRoot = useRootAccess();
+  const { isRoot } = useRootAccess();
   const openTickets = useOpenTicketCount(isRoot && !inRoom);
 
   return (
@@ -80,6 +81,12 @@ function Shell() {
                       {openTickets}
                     </span>
                   )}
+                </NavLink>
+              )}
+              {!inRoom && isRoot && (
+                <NavLink to="/painel" className={({ isActive }) => (isActive ? 'active' : '')}>
+                  <CrownIcon />
+                  Painel
                 </NavLink>
               )}
             </nav>
@@ -141,6 +148,9 @@ function Shell() {
           } />
           <Route path="/notas" element={
             <PrivateRoute><ReleaseNotesPage /></PrivateRoute>
+          } />
+          <Route path="/painel" element={
+            <PrivateRoute><Panel /></PrivateRoute>
           } />
           <Route path="/suporte" element={
             <PrivateRoute><Support /></PrivateRoute>

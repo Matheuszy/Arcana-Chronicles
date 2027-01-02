@@ -22,7 +22,11 @@ public class AcessoRoot {
     }
 
     public boolean ehRoot(Usuario usuario) {
-        return usuario != null && usuario.getUsername() != null && usernamesRoot.contains(usuario.getUsername());
+        return usuario != null && ehUsernameRoot(usuario.getUsername());
+    }
+
+    public boolean ehUsernameRoot(String username) {
+        return username != null && usernamesRoot.contains(username);
     }
 
     public void exigirRoot(Usuario usuario) {

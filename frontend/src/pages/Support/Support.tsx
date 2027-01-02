@@ -26,7 +26,7 @@ const STATUS_FILTERS: StatusFilter[] = ['ABERTO', 'EM_ANDAMENTO', 'RESOLVIDO', '
 const CATEGORY_FILTERS: CategoryFilter[] = ['TODAS', 'DENUNCIA_CAPA', 'DENUNCIA_USUARIO', 'BUG', 'SUGESTAO', 'OUTRO'];
 
 export default function Support() {
-  const isRoot = useRootAccess();
+  const { isRoot } = useRootAccess();
   const openCount = useOpenTicketCount(isRoot);
   const [tab, setTab] = useState<SupportTab>('MEUS');
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
