@@ -18,7 +18,8 @@ public record MesaResponseDto(
         List<ParticipanteDto> participants,
         List<Long> npcIds,
         LocalDateTime createdAt,
-        LocalDateTime capaAtualizadaEm
+        LocalDateTime capaAtualizadaEm,
+        boolean capaOculta
 
 ) {
     public record ParticipanteDto(
@@ -34,7 +35,7 @@ public record MesaResponseDto(
     }
 
     public static MesaResponseDto from(Mesa m, Map<Long, LocalDateTime> fotosAtualizadasEm,
-                                       LocalDateTime capaAtualizadaEm) {
+                                       EstadoDaCapa capa) {
         List<ParticipanteDto> parts = m.getParticipants() == null ? List.of() :
                 m.getParticipants().stream()
                         .map(p -> new ParticipanteDto(
@@ -55,7 +56,8 @@ public record MesaResponseDto(
                 parts,
                 m.getNpcIds() != null ? m.getNpcIds() : List.of(),
                 m.getCreatedAt(),
-                capaAtualizadaEm
+                capa != null ? capa.atualizadaEm() : null,
+                capa != null && capa.oculta()
         );
     }
 }

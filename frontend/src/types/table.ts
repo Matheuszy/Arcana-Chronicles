@@ -40,4 +40,5 @@ export interface GameTable {
   npcIds: string[];
   createdAt?: string;
   capaAtualizadaEm?: string | null;
+  capaOculta?: boolean;
 }

@@ -15,8 +15,11 @@ public interface CapaDaMesaRepository extends JpaRepository<CapaDaMesa, Long> {
         Long getMesaId();
 
         LocalDateTime getAtualizadaEm();
+
+        Boolean getOcultaPorDenuncia();
     }
 
-    @Query("select c.mesaId as mesaId, c.atualizadaEm as atualizadaEm from CapaDaMesa c where c.mesaId in :mesaIds")
+    @Query("select c.mesaId as mesaId, c.atualizadaEm as atualizadaEm, c.ocultaPorDenuncia as ocultaPorDenuncia "
+            + "from CapaDaMesa c where c.mesaId in :mesaIds")
     List<AtualizacaoDeCapa> buscarAtualizacoes(@Param("mesaIds") Collection<Long> mesaIds);
 }

@@ -7,6 +7,8 @@ import com.arcana.backend.table.model.Mesa;
 import com.arcana.backend.table.repository.CapaDaMesaRepository;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.service.CapaDaMesaService;
+import com.arcana.backend.user.model.Usuario;
+import com.arcana.backend.user.service.AcessoRoot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,7 +48,7 @@ class CapaDaMesaServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CapaDaMesaService(capaRepository, mesaRepository,
+        service = new CapaDaMesaService(capaRepository, mesaRepository, new AcessoRoot("guardiao"),
                 Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     }
 
@@ -77,6 +79,19 @@ class CapaDaMesaServiceTest {
         mesa.setId(MESA_ID);
         mesa.setMasterId(MESTRE_ID);
         when(mesaRepository.findById(MESA_ID)).thenReturn(Optional.of(mesa));
+    }
+
+    private static Usuario usuario(Long id, String username) {
+        Usuario usuario = new Usuario(username, username + "@arcana.test", "hash");
+        usuario.setId(id);
+        return usuario;
+    }
+
+    private CapaDaMesa capaOculta() {
+        CapaDaMesa capa = new CapaDaMesa(MESA_ID, FormatoDeFoto.PNG, png(800, 1200), 800, 1200, AGORA);
+        capa.ocultarPorDenuncia();
+        when(capaRepository.findById(MESA_ID)).thenReturn(Optional.of(capa));
+        return capa;
     }
 
     private CapaDaMesa capaSalva() {
@@ -172,14 +187,63 @@ class CapaDaMesaServiceTest {
     void deveAvisarQuandoAMesaNaoExiste() {
         when(mesaRepository.findById(MESA_ID)).thenReturn(Optional.empty());
 
-        assertThrows(RecursoNaoEncontradoException.class, () -> service.buscar(MESA_ID));
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.buscar(MESA_ID, usuario(5L, "aventureiro")));
         assertThrows(RecursoNaoEncontradoException.class,
                 () -> service.salvar(MESA_ID, MESTRE_ID, corpo(png(800, 1200))));
     }
 
     @Test
     void naoDeveConsultarOBancoQuandoNaoHaMesasParaBuscarCapas() {
-        assertEquals(Map.of(), service.atualizacoes(List.of()));
+        assertEquals(Map.of(), service.estados(List.of()));
         verifyNoInteractions(capaRepository);
+    }
+
+    @Test
+    void deveEsconderACapaDenunciadaDeQuemNaoEhMestreNemRoot() {
+        mesaDoMestre();
+        capaOculta();
+
+        assertTrue(service.buscar(MESA_ID, usuario(5L, "aventureiro")).isEmpty());
+        assertTrue(service.buscar(MESA_ID, usuario(MESTRE_ID, "mestre")).isPresent());
+        assertTrue(service.buscar(MESA_ID, usuario(9L, "guardiao")).isPresent());
+    }
+
+    @Test
+    void deveOcultarACapaDenunciadaEDevolverAVersaoDenunciada() {
+        mesaDoMestre();
+        CapaDaMesa capa = new CapaDaMesa(MESA_ID, FormatoDeFoto.PNG, png(800, 1200), 800, 1200, AGORA);
+        when(capaRepository.findById(MESA_ID)).thenReturn(Optional.of(capa));
+
+        assertEquals(AGORA, service.ocultarPorDenuncia(MESA_ID, 5L));
+        assertTrue(capa.isOcultaPorDenuncia());
+    }
+
+    @Test
+    void deveImpedirOMestreDeDenunciarAPropriaCapa() {
+        mesaDoMestre();
+
+        assertThrows(IllegalArgumentException.class, () -> service.ocultarPorDenuncia(MESA_ID, MESTRE_ID));
+        verify(capaRepository, never()).save(any());
+    }
+
+    @Test
+    void deveManterACapaOcultaQuandoOMestreATrocaDuranteAAnalise() {
+        mesaDoMestre();
+        CapaDaMesa capa = capaOculta();
+
+        service.salvar(MESA_ID, MESTRE_ID, corpo(png(1076, 1600)));
+
+        assertTrue(capa.isOcultaPorDenuncia());
+    }
+
+    @Test
+    void deveLiberarOuRemoverACapaDepoisDaAnalise() {
+        CapaDaMesa capa = capaOculta();
+
+        service.liberarAposAnalise(MESA_ID);
+        assertFalse(capa.isOcultaPorDenuncia());
+
+        service.removerAposAnalise(MESA_ID);
+        verify(capaRepository).delete(capa);
     }
 }

@@ -14,6 +14,7 @@ import com.arcana.backend.presence.NotificacaoDeUsuarioEvent;
 import com.arcana.backend.presence.model.MensagemDoCanal;
 import com.arcana.backend.presence.model.TipoMensagemDoCanal;
 import com.arcana.backend.table.AcessoMesaDto;
+import com.arcana.backend.table.EstadoDaCapa;
 import com.arcana.backend.table.AlvoDeStatus;
 import com.arcana.backend.table.FichaDeParticipante;
 import com.arcana.backend.table.MesaRequestDto;
@@ -91,14 +92,14 @@ public class MesaService {
 
     private MesaResponseDto resposta(Mesa mesa) {
         return MesaResponseDto.from(mesa, fotoDePerfilService.atualizacoes(idsDosParticipantes(List.of(mesa))),
-                capaAtualizadaEm(mesa));
+                estadoDaCapa(mesa));
     }
 
-    private LocalDateTime capaAtualizadaEm(Mesa mesa) {
+    private EstadoDaCapa estadoDaCapa(Mesa mesa) {
         if (mesa.getId() == null) {
             return null;
         }
-        return capaDaMesaService.atualizacoes(List.of(mesa.getId())).get(mesa.getId());
+        return capaDaMesaService.estados(List.of(mesa.getId())).get(mesa.getId());
     }
 
     private Set<Long> idsDosParticipantes(List<Mesa> mesas) {
@@ -112,7 +113,7 @@ public class MesaService {
     public List<MesaResponseDto> listarTodas() {
         List<Mesa> mesas = mesaRepository.findAll();
         Map<Long, LocalDateTime> fotos = fotoDePerfilService.atualizacoes(idsDosParticipantes(mesas));
-        Map<Long, LocalDateTime> capas = capaDaMesaService.atualizacoes(mesas.stream().map(Mesa::getId).toList());
+        Map<Long, EstadoDaCapa> capas = capaDaMesaService.estados(mesas.stream().map(Mesa::getId).toList());
         return mesas.stream()
                 .map(mesa -> MesaResponseDto.from(mesa, fotos, capas.get(mesa.getId())))
                 .toList();
