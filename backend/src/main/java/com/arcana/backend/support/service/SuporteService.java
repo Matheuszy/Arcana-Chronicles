@@ -2,6 +2,9 @@ package com.arcana.backend.support.service;
 
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
+import com.arcana.backend.painel.model.AcaoDoPainel;
+import com.arcana.backend.painel.model.TipoDeAlvo;
+import com.arcana.backend.painel.service.AuditoriaDoPainel;
 import com.arcana.backend.support.ChamadoDetalheDto;
 import com.arcana.backend.support.ChamadoResumoDto;
 import com.arcana.backend.support.ContagemDeChamadosDto;
@@ -49,6 +52,7 @@ public class SuporteService {
     private final MesaRepository mesaRepository;
     private final UsuarioRepositorie usuarioRepository;
     private final AcessoRoot acessoRoot;
+    private final AuditoriaDoPainel auditoria;
     private final Clock clock;
 
     public SuporteService(ChamadoRepository chamadoRepository,
@@ -58,6 +62,7 @@ public class SuporteService {
                           MesaRepository mesaRepository,
                           UsuarioRepositorie usuarioRepository,
                           AcessoRoot acessoRoot,
+                          AuditoriaDoPainel auditoria,
                           Clock clock) {
         this.chamadoRepository = chamadoRepository;
         this.mensagemRepository = mensagemRepository;
@@ -66,6 +71,7 @@ public class SuporteService {
         this.mesaRepository = mesaRepository;
         this.usuarioRepository = usuarioRepository;
         this.acessoRoot = acessoRoot;
+        this.auditoria = auditoria;
         this.clock = clock;
     }
 
@@ -157,8 +163,12 @@ public class SuporteService {
         if (chamado.aguardandoDecisaoDaCapa() && novoStatus == StatusChamado.RESOLVIDO) {
             throw new RegraDeNegocioException("Decida se a capa fica ou sai antes de resolver esta denúncia.");
         }
+        StatusChamado statusAnterior = chamado.getStatus();
         chamado.mudarStatus(novoStatus, LocalDateTime.now(clock));
         chamadoRepository.save(chamado);
+        auditoria.registrar(root, AcaoDoPainel.ALTERAR_STATUS_CHAMADO, TipoDeAlvo.CHAMADO, chamado.getId(),
+                "Chamado #" + chamado.getId() + " \"" + chamado.getAssunto() + "\"",
+                statusAnterior + " → " + novoStatus);
         return detalhe(chamado, root);
     }
 
@@ -175,6 +185,16 @@ public class SuporteService {
         } else {
             capaDaMesaService.removerAposAnalise(mesaId);
         }
+        encerrarDenunciasPendentesDaCapa(mesaId, root, decisao);
+        auditoria.registrar(root,
+                decisao == DecisaoCapa.MANTIDA ? AcaoDoPainel.MANTER_CAPA : AcaoDoPainel.REMOVER_CAPA,
+                TipoDeAlvo.MESA, mesaId, chamado.getAssunto(), "Denúncia no chamado #" + chamado.getId());
+        return detalhe(exigirChamado(chamadoId), root);
+    }
+
+    @Transactional
+    public void encerrarDenunciasPendentesDaCapa(Long mesaId, Usuario root, DecisaoCapa decisao) {
+        acessoRoot.exigirRoot(root);
         LocalDateTime agora = LocalDateTime.now(clock);
         String aviso = decisao == DecisaoCapa.MANTIDA
                 ? "Analisamos a capa e ela não viola as regras do Arcana, então voltou a aparecer. Obrigado por avisar."
@@ -185,7 +205,6 @@ public class SuporteService {
             chamadoRepository.save(pendente);
             mensagemRepository.save(new MensagemDoChamado(pendente.getId(), root.getId(), true, aviso, agora));
         }
-        return detalhe(exigirChamado(chamadoId), root);
     }
 
     private void exigirVagaParaNovoChamado(Long autorId) {

@@ -2,36 +2,46 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../context/SessionContext';
 import { supportService } from '../services/supportService';
 
+export interface RootAccess {
+  isRoot: boolean;
+  checked: boolean;
+}
+
 const knownAccess = new Map<number, boolean>();
 
-export function useRootAccess(): boolean {
+const fromCache = (userId: number | null): RootAccess => {
+  const known = userId ? knownAccess.get(userId) : undefined;
+  return { isRoot: known ?? false, checked: known !== undefined };
+};
+
+export function useRootAccess(): RootAccess {
   const { userId, token } = useSession();
-  const [isRoot, setIsRoot] = useState(() => (userId ? knownAccess.get(userId) ?? false : false));
+  const [access, setAccess] = useState<RootAccess>(() => fromCache(userId));
 
   useEffect(() => {
     if (!userId || !token) {
-      setIsRoot(false);
+      setAccess({ isRoot: false, checked: true });
       return;
     }
-    const known = knownAccess.get(userId);
-    if (known !== undefined) {
-      setIsRoot(known);
+    const cached = fromCache(userId);
+    if (cached.checked) {
+      setAccess(cached);
       return;
     }
     let active = true;
     supportService
       .hasPanelAccess()
-      .then((access) => {
-        knownAccess.set(userId, access);
-        if (active) setIsRoot(access);
+      .then((isRoot) => {
+        knownAccess.set(userId, isRoot);
+        if (active) setAccess({ isRoot, checked: true });
       })
       .catch(() => {
-        if (active) setIsRoot(false);
+        if (active) setAccess({ isRoot: false, checked: true });
       });
     return () => {
       active = false;
     };
   }, [userId, token]);
 
-  return isRoot;
+  return access;
 }

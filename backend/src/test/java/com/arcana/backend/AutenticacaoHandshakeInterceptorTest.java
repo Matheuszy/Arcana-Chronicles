@@ -1,5 +1,6 @@
 package com.arcana.backend;
 
+import com.arcana.backend.config.security.ContasAutenticaveis;
 import com.arcana.backend.chat.AutenticacaoHandshakeInterceptor;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
@@ -47,7 +48,8 @@ class AutenticacaoHandshakeInterceptorTest {
 
     @BeforeEach
     void setUp() {
-        interceptor = new AutenticacaoHandshakeInterceptor(tokenService, usuarioRepositorie, mesaService);
+        interceptor = new AutenticacaoHandshakeInterceptor(tokenService,
+                new ContasAutenticaveis(usuarioRepositorie, java.time.Clock.systemDefaultZone()), mesaService);
         servletResponse = new MockHttpServletResponse();
     }
 

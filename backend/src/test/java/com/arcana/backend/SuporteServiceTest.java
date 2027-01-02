@@ -2,6 +2,9 @@ package com.arcana.backend;
 
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
+import com.arcana.backend.painel.model.AcaoDoPainel;
+import com.arcana.backend.painel.model.TipoDeAlvo;
+import com.arcana.backend.painel.service.AuditoriaDoPainel;
 import com.arcana.backend.support.ChamadoDetalheDto;
 import com.arcana.backend.support.ChamadoResumoDto;
 import com.arcana.backend.support.NovoChamadoRequestDto;
@@ -38,6 +41,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -64,6 +68,9 @@ class SuporteServiceTest {
     @Mock
     private UsuarioRepositorie usuarioRepository;
 
+    @Mock
+    private AuditoriaDoPainel auditoria;
+
     private final Usuario autor = usuario(1L, "aria");
     private final Usuario intruso = usuario(2L, "brom");
     private final Usuario root = usuario(3L, "guardiao");
@@ -73,7 +80,7 @@ class SuporteServiceTest {
     @BeforeEach
     void setUp() {
         service = new SuporteService(chamadoRepository, mensagemRepository, denunciaRepository, capaDaMesaService,
-                mesaRepository, usuarioRepository, new AcessoRoot("guardiao"),
+                mesaRepository, usuarioRepository, new AcessoRoot("guardiao"), auditoria,
                 Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
     }
 
@@ -226,7 +233,7 @@ class SuporteServiceTest {
                 () -> service.alterarStatus(10L, intruso, StatusChamado.RESOLVIDO));
         assertThrows(RecursoNaoEncontradoException.class,
                 () -> service.decidirCapa(10L, intruso, DecisaoCapa.REMOVIDA));
-        verifyNoInteractions(chamadoRepository, capaDaMesaService);
+        verifyNoInteractions(chamadoRepository, capaDaMesaService, auditoria);
     }
 
     @Test
@@ -255,6 +262,20 @@ class SuporteServiceTest {
             assertEquals(StatusChamado.RESOLVIDO, chamado.getStatus());
         }
         verify(mensagemRepository, times(2)).save(any(MensagemDoChamado.class));
+        verify(auditoria).registrar(eq(root), eq(AcaoDoPainel.MANTER_CAPA), eq(TipoDeAlvo.MESA), eq(MESA_ID),
+                any(), any());
+    }
+
+    @Test
+    void deveRegistrarNaAuditoriaQuandoORootMudaOStatus() {
+        Chamado chamado = chamado(10L, autor.getId(), CategoriaChamado.BUG, null);
+        existente(chamado);
+        salvarDevolvendoOMesmo();
+
+        service.alterarStatus(10L, root, StatusChamado.RESOLVIDO);
+
+        verify(auditoria).registrar(root, AcaoDoPainel.ALTERAR_STATUS_CHAMADO, TipoDeAlvo.CHAMADO, 10L,
+                "Chamado #10 \"Assunto\"", "ABERTO → RESOLVIDO");
     }
 
     @Test

@@ -1,10 +1,12 @@
 package com.arcana.backend.presence;
 
 import com.arcana.backend.presence.model.MensagemDoCanal;
+import com.arcana.backend.user.AcessoDaContaRevogadoEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
@@ -72,6 +74,15 @@ public class CanalDoUsuario {
     @TransactionalEventListener(fallbackExecution = true)
     public void aoNotificar(NotificacaoDeUsuarioEvent evento) {
         enviar(evento.usuarioIds(), evento.mensagem());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void aoRevogarAcessoDaConta(AcessoDaContaRevogadoEvent evento) {
+        for (WebSocketSession sessao : sessoesDe(evento.usuarioId())) {
+            try {
+                sessao.close(CloseStatus.POLICY_VIOLATION.withReason("Acesso da conta revogado"));
+            } catch (IOException | IllegalStateException ignored) {}
+        }
     }
 
     private List<WebSocketSession> sessoesDe(Long usuarioId) {

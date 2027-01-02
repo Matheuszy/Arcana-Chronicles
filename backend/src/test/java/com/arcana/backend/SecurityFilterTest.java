@@ -1,5 +1,6 @@
 package com.arcana.backend;
 
+import com.arcana.backend.config.security.ContasAutenticaveis;
 import com.arcana.backend.config.security.SecurityFilter;
 import com.arcana.backend.config.security.TokenService;
 import com.arcana.backend.user.model.Usuario;
@@ -44,7 +45,8 @@ class SecurityFilterTest {
 
     @BeforeEach
     void setUp() {
-        securityFilter = new SecurityFilter(tokenService, usuarioRepositorie);
+        securityFilter = new SecurityFilter(tokenService,
+                new ContasAutenticaveis(usuarioRepositorie, java.time.Clock.systemDefaultZone()));
         SecurityContextHolder.clearContext();
     }
 
