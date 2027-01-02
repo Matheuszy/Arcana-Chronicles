@@ -49,6 +49,21 @@ public class Usuario implements UserDetails {
     @Column(name = "ultima_nota_vista", length = 20)
     private String ultimaNotaVista;
 
+    @Column(name = "criado_em", updatable = false)
+    private LocalDateTime criadoEm;
+
+    @Column(name = "suspensa_em")
+    @JsonIgnore
+    private LocalDateTime suspensaEm;
+
+    @Column(name = "suspensa_ate")
+    @JsonIgnore
+    private LocalDateTime suspensaAte;
+
+    @Column(name = "suspensao_motivo", length = 500)
+    @JsonIgnore
+    private String suspensaoMotivo;
+
     @Formula("(select f.atualizada_em from usuario_fotos f where f.usuario_id = id)")
     @JsonIgnore
     private LocalDateTime fotoAtualizadaEm;
@@ -57,7 +72,30 @@ public class Usuario implements UserDetails {
     @JsonIgnore
     private List<Personagem> personagens = new ArrayList<>();
 
+    @PrePersist
+    private void registrarCadastro() {
+        if (criadoEm == null) {
+            criadoEm = LocalDateTime.now();
+        }
+    }
+
     public Usuario() {}
+
+    public boolean estaSuspensa(LocalDateTime agora) {
+        return suspensaEm != null && (suspensaAte == null || suspensaAte.isAfter(agora));
+    }
+
+    public void suspender(String motivo, LocalDateTime ate, LocalDateTime agora) {
+        this.suspensaEm = agora;
+        this.suspensaAte = ate;
+        this.suspensaoMotivo = motivo;
+    }
+
+    public void reativar() {
+        this.suspensaEm = null;
+        this.suspensaAte = null;
+        this.suspensaoMotivo = null;
+    }
 
     public Usuario(String username, String email, String password) {
         this.username = username;

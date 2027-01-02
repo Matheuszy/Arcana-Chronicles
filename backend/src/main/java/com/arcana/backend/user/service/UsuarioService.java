@@ -2,6 +2,7 @@ package com.arcana.backend.user.service;
 
 import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.config.exception.CredenciaisInvalidasException;
+import com.arcana.backend.config.security.ContasAutenticaveis;
 import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.config.security.TokenService;
@@ -41,6 +42,7 @@ public class UsuarioService {
     private final MesaRepository mesaRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final String hashParaComparacaoFalsa;
+    private final ContasAutenticaveis contasAutenticaveis;
 
     public UsuarioService(UsuarioRepositorie usuarioRepositorie,
                           PasswordEncoder passwordEncoder,
@@ -50,7 +52,8 @@ public class UsuarioService {
                           GeradorCodigoAmigo geradorCodigoAmigo,
                           PersonagemRepository personagemRepository,
                           MesaRepository mesaRepository,
-                          ApplicationEventPublisher eventPublisher) {
+                          ApplicationEventPublisher eventPublisher,
+                          ContasAutenticaveis contasAutenticaveis) {
         this.usuarioRepositorie = usuarioRepositorie;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
@@ -61,6 +64,7 @@ public class UsuarioService {
         this.mesaRepository = mesaRepository;
         this.eventPublisher = eventPublisher;
         this.hashParaComparacaoFalsa = passwordEncoder.encode(UUID.randomUUID().toString());
+        this.contasAutenticaveis = contasAutenticaveis;
     }
 
     /** Cadastra um novo usuário com senha criptografada em BCrypt */
@@ -94,6 +98,7 @@ public class UsuarioService {
             throw new CredenciaisInvalidasException("Usuário ou senha inválidos.");
         }
 
+        contasAutenticaveis.exigirNaoSuspensa(usuario);
         return respostaDeLogin(usuario);
     }
 
@@ -166,6 +171,11 @@ public class UsuarioService {
     @Transactional
     public void deletar(Long id, Long usuarioAutenticadoId) {
         validarDonoDoRecurso(id, usuarioAutenticadoId);
+        excluirConta(id);
+    }
+
+    @Transactional
+    public void excluirConta(Long id) {
         if (!usuarioRepositorie.existsById(id)) {
             throw new RecursoNaoEncontradoException("Usuário não encontrado: " + id);
         }

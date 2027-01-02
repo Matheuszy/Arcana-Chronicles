@@ -1,6 +1,5 @@
 package com.arcana.backend.config.security;
 
-import com.arcana.backend.user.repository.UsuarioRepositorie;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,11 +16,11 @@ import java.io.IOException;
 public class SecurityFilter extends OncePerRequestFilter {
 
     private final TokenService tokenService;
-    private final UsuarioRepositorie usuarioRepositorie;
+    private final ContasAutenticaveis contasAutenticaveis;
 
-    public SecurityFilter(TokenService tokenService, UsuarioRepositorie usuarioRepositorie) {
+    public SecurityFilter(TokenService tokenService, ContasAutenticaveis contasAutenticaveis) {
         this.tokenService = tokenService;
-        this.usuarioRepositorie = usuarioRepositorie;
+        this.contasAutenticaveis = contasAutenticaveis;
     }
 
     @Override
@@ -33,7 +32,7 @@ public class SecurityFilter extends OncePerRequestFilter {
         if (token != null) {
             Long usuarioId = tokenService.validarToken(token);
             if (usuarioId != null) {
-                UserDetails usuario = usuarioRepositorie.findById(usuarioId).orElse(null);
+                UserDetails usuario = contasAutenticaveis.buscarAtiva(usuarioId).orElse(null);
                 if (usuario != null) {
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities());

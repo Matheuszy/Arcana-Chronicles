@@ -14,11 +14,13 @@ import com.arcana.backend.presence.NotificacaoDeUsuarioEvent;
 import com.arcana.backend.presence.model.MensagemDoCanal;
 import com.arcana.backend.presence.model.TipoMensagemDoCanal;
 import com.arcana.backend.table.AcessoMesaDto;
+import com.arcana.backend.table.EstadoDaCapa;
 import com.arcana.backend.table.AlvoDeStatus;
 import com.arcana.backend.table.FichaDeParticipante;
 import com.arcana.backend.table.MesaRequestDto;
 import com.arcana.backend.table.MesaResponseDto;
 import com.arcana.backend.table.MesaStatusAlteradoEvent;
+import com.arcana.backend.table.SessaoEncerradaPelaModeracaoEvent;
 import com.arcana.backend.table.ParticipanteRemovidoEvent;
 import com.arcana.backend.table.ParticipantesAlteradosEvent;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
@@ -63,6 +65,7 @@ public class MesaService {
     private final FotoDoPersonagemService fotoDoPersonagemService;
     private final RegrasDePapel regrasDePapel;
     private final FotoDePerfilService fotoDePerfilService;
+    private final CapaDaMesaService capaDaMesaService;
 
     public MesaService(MesaRepository mesaRepository,
                        PersonagemRepository personagemRepository,
@@ -73,7 +76,8 @@ public class MesaService {
                        RolagemDeFichaRepository rolagemDeFichaRepository,
                        FotoDoPersonagemService fotoDoPersonagemService,
                        RegrasDePapel regrasDePapel,
-                       FotoDePerfilService fotoDePerfilService) {
+                       FotoDePerfilService fotoDePerfilService,
+                       CapaDaMesaService capaDaMesaService) {
         this.mesaRepository = mesaRepository;
         this.personagemRepository = personagemRepository;
         this.solicitacaoRepository = solicitacaoRepository;
@@ -84,10 +88,19 @@ public class MesaService {
         this.fotoDoPersonagemService = fotoDoPersonagemService;
         this.regrasDePapel = regrasDePapel;
         this.fotoDePerfilService = fotoDePerfilService;
+        this.capaDaMesaService = capaDaMesaService;
     }
 
     private MesaResponseDto resposta(Mesa mesa) {
-        return MesaResponseDto.from(mesa, fotoDePerfilService.atualizacoes(idsDosParticipantes(List.of(mesa))));
+        return MesaResponseDto.from(mesa, fotoDePerfilService.atualizacoes(idsDosParticipantes(List.of(mesa))),
+                estadoDaCapa(mesa));
+    }
+
+    private EstadoDaCapa estadoDaCapa(Mesa mesa) {
+        if (mesa.getId() == null) {
+            return null;
+        }
+        return capaDaMesaService.estados(List.of(mesa.getId())).get(mesa.getId());
     }
 
     private Set<Long> idsDosParticipantes(List<Mesa> mesas) {
@@ -101,8 +114,9 @@ public class MesaService {
     public List<MesaResponseDto> listarTodas() {
         List<Mesa> mesas = mesaRepository.findAll();
         Map<Long, LocalDateTime> fotos = fotoDePerfilService.atualizacoes(idsDosParticipantes(mesas));
+        Map<Long, EstadoDaCapa> capas = capaDaMesaService.estados(mesas.stream().map(Mesa::getId).toList());
         return mesas.stream()
-                .map(mesa -> MesaResponseDto.from(mesa, fotos))
+                .map(mesa -> MesaResponseDto.from(mesa, fotos, capas.get(mesa.getId())))
                 .toList();
     }
 
@@ -546,6 +560,28 @@ public class MesaService {
         }
 
         solicitacaoRepository.deleteByUserId(userId);
+    }
+
+    @Transactional
+    public Mesa encerrarPelaModeracao(Long mesaId, String aviso) {
+        Mesa mesa = findOrThrow(mesaId);
+        if (mesa.getStatus() == StatusMesa.ENCERRADA) {
+            throw new RegraDeNegocioException("Esta mesa já está encerrada.");
+        }
+        mesa.setStatus(StatusMesa.ENCERRADA);
+        Mesa salva = mesaRepository.save(mesa);
+        eventPublisher.publishEvent(new MesaStatusAlteradoEvent(mesaId, StatusMesa.ENCERRADA, aviso));
+        return salva;
+    }
+
+    @Transactional
+    public Mesa excluirPelaModeracao(Long mesaId, String aviso) {
+        Mesa mesa = findOrThrow(mesaId);
+        eventPublisher.publishEvent(new SessaoEncerradaPelaModeracaoEvent(mesaId, aviso));
+        solicitacaoRepository.deleteByMesaId(mesaId);
+        mesaRepository.delete(mesa);
+        eventPublisher.publishEvent(new MesaStatusAlteradoEvent(mesaId, StatusMesa.ENCERRADA, aviso));
+        return mesa;
     }
 
     /** Remove a mesa (apenas o mestre pode fazer isso) */

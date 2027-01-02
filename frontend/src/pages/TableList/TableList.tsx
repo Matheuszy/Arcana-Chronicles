@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ChangeEvent, ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { tableService } from '../../services/tableService';
 import { characterService } from '../../services/characterService';
@@ -11,6 +11,7 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
 import { useToast } from '../../components/ui/Toast';
 import JoinRequestPanel from './JoinRequestPanel';
+import TableCover, { prepareCover } from './TableCover';
 import './TableList.css';
 
 type StatusFilter = TableStatus | 'TODAS';
@@ -41,6 +42,10 @@ export default function TableList() {
   const [newName, setNewName] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newNpcIds, setNewNpcIds] = useState<string[]>([]);
+  const [newCover, setNewCover] = useState<Blob | null>(null);
+  const [newCoverUrl, setNewCoverUrl] = useState<string | null>(null);
+  const [preparingCover, setPreparingCover] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
   const [npcs, setNpcs] = useState<Character[]>([]);
   const [npcsLoading, setNpcsLoading] = useState(false);
   const [npcsError, setNpcsError] = useState<string | null>(null);
@@ -80,6 +85,31 @@ export default function TableList() {
       .finally(() => setNpcsLoading(false));
   }, [creating, role]);
 
+  useEffect(() => {
+    if (!newCover) {
+      setNewCoverUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(newCover);
+    setNewCoverUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [newCover]);
+
+  const chooseNewCover = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setPreparingCover(true);
+    setCoverError(null);
+    try {
+      setNewCover(await prepareCover(file));
+    } catch (e: unknown) {
+      setCoverError(errorMessage(e, 'Não foi possível preparar a capa.'));
+    } finally {
+      setPreparingCover(false);
+    }
+  };
+
   const toggleCreating = () => {
     setCreating((v) => !v);
     setCreateError(null);
@@ -96,10 +126,19 @@ export default function TableList() {
         status: 'ABERTA',
         npcIds: newNpcIds,
       });
+      if (newCover && table.id) {
+        await tableService
+          .saveCover(table.id, newCover)
+          .catch((e: unknown) =>
+            notify(`A mesa foi aberta, mas a capa não foi salva: ${errorMessage(e, 'erro desconhecido.')}`, 'danger'),
+          );
+      }
       setCreating(false);
       setNewName('');
       setNewDescription('');
       setNewNpcIds([]);
+      setNewCover(null);
+      setCoverError(null);
       if (table.id) navigate(`/mesas/${table.id}`);
       else reload();
     } catch (e: unknown) {
@@ -226,6 +265,16 @@ export default function TableList() {
       <div className="grid notice-board">
         {visibleTables.map((t) => (
           <article key={t.id} className="table-card poster">
+            {t.id && (
+              <TableCover
+                tableId={t.id}
+                tableName={t.name}
+                updatedAt={t.capaAtualizadaEm}
+                hidden={t.capaOculta}
+                editable={isOwner(t)}
+                onChanged={refresh}
+              />
+            )}
             <div className="table-card-top">
               <span className={`status-seal status-seal--${t.status.toLowerCase()}`}>
                 <span className="status-seal-wax" aria-hidden="true">{STATUS_SEAL[t.status]}</span>
@@ -292,6 +341,41 @@ export default function TableList() {
               placeholder="Um gancho rápido para os jogadores..."
             />
           </div>
+          <div className="field cover-field">
+            <span className="cover-field-label">Capa da mesa (opcional)</span>
+            <div className="cover-field-body">
+              {newCoverUrl && (
+                <div className="table-cover-frame cover-field-preview">
+                  <img src={newCoverUrl} alt="Prévia da capa" />
+                </div>
+              )}
+              <div className="table-cover-actions">
+                <label className={`btn btn-ghost${preparingCover ? ' is-disabled' : ''}`}>
+                  {preparingCover ? 'Preparando...' : newCover ? 'Trocar capa' : 'Escolher capa'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="table-cover-input"
+                    onChange={chooseNewCover}
+                    disabled={preparingCover}
+                  />
+                </label>
+                {newCover && (
+                  <button type="button" className="btn btn-ghost" onClick={() => setNewCover(null)}>
+                    Tirar capa
+                  </button>
+                )}
+              </div>
+              <p className="table-cover-note">
+                Em pé, como um pôster (2:3). A imagem é recortada no centro e reduzida para 800 × 1200.
+              </p>
+              {coverError && (
+                <p className="table-cover-error" role="alert">
+                  {coverError}
+                </p>
+              )}
+            </div>
+          </div>
           <CheckList
             legend="NPCs, monstros e chefes da mesa (opcional)"
             hint="As fichas marcadas já entram vinculadas e ficam prontas para o combate. Dá para mudar depois na aba Fichas da mesa."
@@ -307,7 +391,7 @@ export default function TableList() {
               {createError}
             </p>
           )}
-          <button type="submit" className="btn btn-primary" disabled={!newName.trim() || submitting}>
+          <button type="submit" className="btn btn-primary" disabled={!newName.trim() || submitting || preparingCover}>
             {submitting ? 'Abrindo...' : 'Abrir mesa'}
           </button>
         </form>

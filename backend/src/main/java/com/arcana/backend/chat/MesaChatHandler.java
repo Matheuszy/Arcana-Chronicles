@@ -17,6 +17,8 @@ import com.arcana.backend.chat.sessao.MesaAtiva;
 import com.arcana.backend.table.AcessoMesaDto;
 import com.arcana.backend.table.MesaStatusAlteradoEvent;
 import com.arcana.backend.table.ParticipanteRemovidoEvent;
+import com.arcana.backend.table.SessaoEncerradaPelaModeracaoEvent;
+import com.arcana.backend.user.AcessoDaContaRevogadoEvent;
 import com.arcana.backend.table.ParticipantesAlteradosEvent;
 import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.table.model.StatusMesa;
@@ -29,6 +31,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
+import org.springframework.context.event.EventListener;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -86,11 +89,13 @@ public class MesaChatHandler extends TextWebSocketHandler {
     private static final int LIMITE_TEMPO_ENVIO_MS = 15_000;
     private static final int LIMITE_BUFFER_ENVIO_BYTES = 16 * 1024 * 1024;
     private static final Set<ChatMessage.Type> TIPOS_ENVIADOS_PELO_CLIENTE =
-            EnumSet.of(ChatMessage.Type.TEXTO, ChatMessage.Type.ROLAGEM, ChatMessage.Type.IMAGEM);
+            EnumSet.of(ChatMessage.Type.TEXTO, ChatMessage.Type.TEXTO_SECRETO, ChatMessage.Type.ROLAGEM,
+                    ChatMessage.Type.IMAGEM);
     private static final Map<Canal, String> ERRO_CANAL_ERRADO = Map.of(
             Canal.CONVERSA, "Mensagens de texto só podem ser enviadas no canal de conversa.",
             Canal.ROLAGENS, "Rolagens só podem ser enviadas no canal de rolagens.",
-            Canal.IMAGENS, "Imagens só podem ser enviadas no canal de imagens.");
+            Canal.IMAGENS, "Imagens só podem ser enviadas no canal de imagens.",
+            Canal.SEGREDO, "Mensagens secretas só podem ser enviadas no canal secreto dos jogadores.");
 
     public MesaChatHandler(ObjectMapper objectMapper,
                            RolagemDadosService rolagemDadosService,
@@ -152,6 +157,9 @@ public class MesaChatHandler extends TextWebSocketHandler {
 
         Map<Canal, List<ChatMessage>> historico = new EnumMap<>(mesa.historicoPorCanal());
         List<ChatMessage> imagens = historico.put(Canal.IMAGENS, List.of());
+        if (ehMestre(acesso)) {
+            historico.remove(Canal.SEGREDO);
+        }
 
         ChatMessage sincronizacao = eventoDaMesa(tableId, ChatMessage.Type.HISTORICO);
         sincronizacao.setHistorico(historico);
@@ -199,7 +207,8 @@ public class MesaChatHandler extends TextWebSocketHandler {
         if (evento.status() == StatusMesa.ENCERRADA) {
             combateChat.esquecerCombatesDaMesa(evento.mesaId());
             gerenciadorMesas.encerrar(evento.mesaId())
-                    .ifPresent(mesa -> finalizarSessao(mesa, "O mestre encerrou a mesa."));
+                    .ifPresent(mesa -> finalizarSessao(mesa,
+                            evento.aviso() != null ? evento.aviso() : "O mestre encerrou a mesa."));
             return;
         }
 
@@ -310,6 +319,26 @@ public class MesaChatHandler extends TextWebSocketHandler {
             broadcast(mesa, eventoDaMesa(tableId, ChatMessage.Type.PARTICIPANTES), null);
             broadcast(mesa, presenca(mesa, tableId), null);
         }, () -> combateChat.aoJogadorSairSemSessao(evento.mesaId(), evento.userId()));
+    }
+
+    @EventListener
+    public void aoEncerrarSessaoPelaModeracao(SessaoEncerradaPelaModeracaoEvent evento) {
+        gerenciadorMesas.encerrar(evento.mesaId()).ifPresent(mesa -> finalizarSessao(mesa, evento.aviso()));
+        combateChat.esquecerCombatesDaMesa(evento.mesaId());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void aoRevogarAcessoDaConta(AcessoDaContaRevogadoEvent evento) {
+        for (MesaAtiva mesa : gerenciadorMesas.ativas()) {
+            ChatMessage aviso = eventoDaMesa(String.valueOf(mesa.getMesaId()), ChatMessage.Type.REMOVIDO_DA_MESA);
+            aviso.setContent(evento.aviso());
+            for (WebSocketSession sessao : mesa.sessoesDoUsuario(evento.usuarioId())) {
+                enviarParaSessao(sessao, aviso);
+                try {
+                    sessao.close(CloseStatus.POLICY_VIOLATION.withReason("Acesso da conta revogado"));
+                } catch (IOException | IllegalStateException ignored) {}
+            }
+        }
     }
 
     private void agendarEncerramentoPorAusenciaDoMestre(MesaAtiva mesa) {
@@ -425,6 +454,11 @@ public class MesaChatHandler extends TextWebSocketHandler {
         }
         message.setCanal(canalDoTipo);
 
+        if (message.getType() == ChatMessage.Type.TEXTO_SECRETO) {
+            enviarSegredoEntreJogadores(session, acesso, mesa, message);
+            return;
+        }
+
         if (mesa.pausada()) {
             enviarParaSessao(session, systemMessage(tableId,
                     "A mesa está pausada. Mensagens e rolagens estão bloqueadas até o mestre retomar."));
@@ -480,6 +514,26 @@ public class MesaChatHandler extends TextWebSocketHandler {
 
         mesa.registrar(message);
         broadcast(mesa, message, null);
+    }
+
+    private void enviarSegredoEntreJogadores(WebSocketSession session, AcessoMesaDto acesso, MesaAtiva mesa,
+                                             ChatMessage message) {
+        String tableId = String.valueOf(acesso.mesaId());
+        if (ehMestre(acesso)) {
+            enviarParaSessao(session, systemMessage(tableId, "O canal secreto é só dos jogadores."));
+            return;
+        }
+        String erro = validarTexto(message.getContent());
+        if (erro != null) {
+            enviarParaSessao(session, systemMessage(tableId, erro));
+            return;
+        }
+        message.setDiceResult(null);
+        message.setRollRequest(null);
+        message.setImage(null);
+        message.setMentionedNpcId(null);
+        mesa.registrar(message);
+        broadcastParaJogadores(mesa, message);
     }
 
     private void encerrarSessaoPeloMestre(WebSocketSession session, AcessoMesaDto acesso) {
@@ -570,6 +624,23 @@ public class MesaChatHandler extends TextWebSocketHandler {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private void broadcastParaJogadores(MesaAtiva mesa, ChatMessage message) {
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(message);
+        } catch (IOException e) {
+            return;
+        }
+
+        for (MesaAtiva.Conexao conexao : mesa.conexoes()) {
+            WebSocketSession sessao = conexao.sessao();
+            if (ehMestre(conexao.acesso()) || !sessao.isOpen()) continue;
+            try {
+                sessao.sendMessage(new TextMessage(payload));
+            } catch (IOException | IllegalStateException ignored) {}
+        }
+    }
 
     private void broadcast(MesaAtiva mesa, ChatMessage message, WebSocketSession exclude) {
         String payload;

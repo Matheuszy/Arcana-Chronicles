@@ -39,4 +39,6 @@ export interface GameTable {
   participants: TableParticipant[];
   npcIds: string[];
   createdAt?: string;
+  capaAtualizadaEm?: string | null;
+  capaOculta?: boolean;
 }

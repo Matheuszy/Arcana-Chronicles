@@ -5,7 +5,7 @@ import TableInvites from './components/TableInvites';
 import MasterRequestNotices from './components/MasterRequestNotices';
 import ProfileAvatar from './components/ui/ProfileAvatar';
 import Scenery, { sceneryForPath } from './components/Scenery';
-import { D20Icon, HelmIcon, PosterIcon, QuillIcon } from './components/ui/Icons';
+import { CrownIcon, D20Icon, HelmIcon, OpenHandIcon, PosterIcon, QuillIcon } from './components/ui/Icons';
 import ReleaseNotesGate from './components/releaseNotes/ReleaseNotesGate';
 import Login from './pages/Login/Login';
 import CharacterList from './pages/CharacterList/CharacterList';
@@ -15,6 +15,11 @@ import TableRoom from './pages/TableRoom/TableRoom';
 import Account from './pages/Account/Account';
 import AccountMerge from './pages/Account/AccountMerge';
 import ReleaseNotesPage from './pages/ReleaseNotes/ReleaseNotes';
+import Support from './pages/Support/Support';
+import Panel from './pages/Panel/Panel';
+import Rules from './pages/Rules/Rules';
+import { useRootAccess } from './hooks/useRootAccess';
+import { useOpenTicketCount } from './hooks/useOpenTicketCount';
 import { ROLE_NAME, otherRole, useRoleSwitch } from './hooks/useRoleSwitch';
 import './App.css';
 
@@ -31,6 +36,8 @@ function Shell() {
   const canCreateSheets = !inRoom || role === 'MESTRE';
   const { switchTo, switching } = useRoleSwitch();
   const activeRole = role === 'MESTRE' ? 'MESTRE' : 'JOGADOR';
+  const { isRoot } = useRootAccess();
+  const openTickets = useOpenTicketCount(isRoot && !inRoom);
 
   return (
     <div className={`shell ${inRoom ? 'shell--room' : ''}`}>
@@ -64,6 +71,23 @@ function Shell() {
                 <NavLink to="/notas" className={({ isActive }) => (isActive ? 'active' : '')}>
                   <PosterIcon />
                   Notas
+                </NavLink>
+              )}
+              {!inRoom && (
+                <NavLink to="/suporte" className={({ isActive }) => (isActive ? 'active' : '')}>
+                  <OpenHandIcon />
+                  Suporte
+                  {openTickets > 0 && (
+                    <span className="nav-badge" aria-label={`${openTickets} chamados aguardando a equipe`}>
+                      {openTickets}
+                    </span>
+                  )}
+                </NavLink>
+              )}
+              {!inRoom && isRoot && (
+                <NavLink to="/painel" className={({ isActive }) => (isActive ? 'active' : '')}>
+                  <CrownIcon />
+                  Painel
                 </NavLink>
               )}
             </nav>
@@ -104,6 +128,7 @@ function Shell() {
       <main className="stage">
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/regras" element={<Rules />} />
 
           <Route path="/" element={
             <PrivateRoute><Navigate to="/mesas" replace /></PrivateRoute>
@@ -125,6 +150,12 @@ function Shell() {
           } />
           <Route path="/notas" element={
             <PrivateRoute><ReleaseNotesPage /></PrivateRoute>
+          } />
+          <Route path="/painel" element={
+            <PrivateRoute><Panel /></PrivateRoute>
+          } />
+          <Route path="/suporte" element={
+            <PrivateRoute><Support /></PrivateRoute>
           } />
           <Route path="/mesas" element={
             <PrivateRoute><TableList /></PrivateRoute>

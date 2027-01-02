@@ -1,5 +1,6 @@
 package com.arcana.backend;
 
+import com.arcana.backend.config.security.ContasAutenticaveis;
 import com.arcana.backend.character.model.Personagem;
 import com.arcana.backend.character.repository.PersonagemRepository;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
@@ -65,6 +66,9 @@ class UsuarioServiceTest {
 
     @Mock
     private ApplicationEventPublisher eventPublisher;
+
+    @Mock
+    private ContasAutenticaveis contasAutenticaveis;
 
     @InjectMocks
     private UsuarioService service;

@@ -128,6 +128,14 @@ class ChatService {
     });
   }
 
+  sendSecret(content: string): void {
+    this.send({
+      type: 'TEXTO_SECRETO',
+      canal: 'SEGREDO',
+      content,
+    });
+  }
+
   sendRoll(rollRequest: RollRequest): void {
     this.send({
       type: 'ROLAGEM',
