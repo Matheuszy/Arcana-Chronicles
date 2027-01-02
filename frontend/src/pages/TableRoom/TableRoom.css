@@ -539,3 +539,15 @@
   color: #fbeedd;
   background: radial-gradient(circle at 35% 30%, #c4554b, #7a1f19 75%);
 }
+
+.secret-notice {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--arcane);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  color: var(--on-surface-muted);
+  text-align: center;
+}
+.msg--texto_secreto { border-left: 3px solid var(--arcane); }
+.composer--secret input { border-color: var(--arcane); }

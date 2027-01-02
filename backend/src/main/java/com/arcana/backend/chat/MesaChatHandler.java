@@ -89,11 +89,13 @@ public class MesaChatHandler extends TextWebSocketHandler {
     private static final int LIMITE_TEMPO_ENVIO_MS = 15_000;
     private static final int LIMITE_BUFFER_ENVIO_BYTES = 16 * 1024 * 1024;
     private static final Set<ChatMessage.Type> TIPOS_ENVIADOS_PELO_CLIENTE =
-            EnumSet.of(ChatMessage.Type.TEXTO, ChatMessage.Type.ROLAGEM, ChatMessage.Type.IMAGEM);
+            EnumSet.of(ChatMessage.Type.TEXTO, ChatMessage.Type.TEXTO_SECRETO, ChatMessage.Type.ROLAGEM,
+                    ChatMessage.Type.IMAGEM);
     private static final Map<Canal, String> ERRO_CANAL_ERRADO = Map.of(
             Canal.CONVERSA, "Mensagens de texto só podem ser enviadas no canal de conversa.",
             Canal.ROLAGENS, "Rolagens só podem ser enviadas no canal de rolagens.",
-            Canal.IMAGENS, "Imagens só podem ser enviadas no canal de imagens.");
+            Canal.IMAGENS, "Imagens só podem ser enviadas no canal de imagens.",
+            Canal.SEGREDO, "Mensagens secretas só podem ser enviadas no canal secreto dos jogadores.");
 
     public MesaChatHandler(ObjectMapper objectMapper,
                            RolagemDadosService rolagemDadosService,
@@ -155,6 +157,9 @@ public class MesaChatHandler extends TextWebSocketHandler {
 
         Map<Canal, List<ChatMessage>> historico = new EnumMap<>(mesa.historicoPorCanal());
         List<ChatMessage> imagens = historico.put(Canal.IMAGENS, List.of());
+        if (ehMestre(acesso)) {
+            historico.remove(Canal.SEGREDO);
+        }
 
         ChatMessage sincronizacao = eventoDaMesa(tableId, ChatMessage.Type.HISTORICO);
         sincronizacao.setHistorico(historico);
@@ -449,6 +454,11 @@ public class MesaChatHandler extends TextWebSocketHandler {
         }
         message.setCanal(canalDoTipo);
 
+        if (message.getType() == ChatMessage.Type.TEXTO_SECRETO) {
+            enviarSegredoEntreJogadores(session, acesso, mesa, message);
+            return;
+        }
+
         if (mesa.pausada()) {
             enviarParaSessao(session, systemMessage(tableId,
                     "A mesa está pausada. Mensagens e rolagens estão bloqueadas até o mestre retomar."));
@@ -504,6 +514,26 @@ public class MesaChatHandler extends TextWebSocketHandler {
 
         mesa.registrar(message);
         broadcast(mesa, message, null);
+    }
+
+    private void enviarSegredoEntreJogadores(WebSocketSession session, AcessoMesaDto acesso, MesaAtiva mesa,
+                                             ChatMessage message) {
+        String tableId = String.valueOf(acesso.mesaId());
+        if (ehMestre(acesso)) {
+            enviarParaSessao(session, systemMessage(tableId, "O canal secreto é só dos jogadores."));
+            return;
+        }
+        String erro = validarTexto(message.getContent());
+        if (erro != null) {
+            enviarParaSessao(session, systemMessage(tableId, erro));
+            return;
+        }
+        message.setDiceResult(null);
+        message.setRollRequest(null);
+        message.setImage(null);
+        message.setMentionedNpcId(null);
+        mesa.registrar(message);
+        broadcastParaJogadores(mesa, message);
     }
 
     private void encerrarSessaoPeloMestre(WebSocketSession session, AcessoMesaDto acesso) {
@@ -594,6 +624,23 @@ public class MesaChatHandler extends TextWebSocketHandler {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private void broadcastParaJogadores(MesaAtiva mesa, ChatMessage message) {
+        String payload;
+        try {
+            payload = objectMapper.writeValueAsString(message);
+        } catch (IOException e) {
+            return;
+        }
+
+        for (MesaAtiva.Conexao conexao : mesa.conexoes()) {
+            WebSocketSession sessao = conexao.sessao();
+            if (ehMestre(conexao.acesso()) || !sessao.isOpen()) continue;
+            try {
+                sessao.sendMessage(new TextMessage(payload));
+            } catch (IOException | IllegalStateException ignored) {}
+        }
+    }
 
     private void broadcast(MesaAtiva mesa, ChatMessage message, WebSocketSession exclude) {
         String payload;

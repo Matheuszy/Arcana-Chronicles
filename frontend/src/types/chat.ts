@@ -4,6 +4,7 @@ import type { RoomCommand, SharedItem, StatusSnapshot } from './room';
 
 export type ChatMessageType =
   | 'TEXTO'
+  | 'TEXTO_SECRETO'
   | 'ROLAGEM'
   | 'IMAGEM'
   | 'NPC_RESPOSTA'
@@ -64,14 +65,17 @@ export type ChatMessageType =
   | 'DESAFIO_AJUDAR'
   | 'DESAFIO_REMOVER_AJUDA';
 
-export type Channel = 'CONVERSA' | 'ROLAGENS' | 'IMAGENS';
+export type Channel = 'CONVERSA' | 'ROLAGENS' | 'IMAGENS' | 'SEGREDO';
 
-export const CHANNELS: Channel[] = ['CONVERSA', 'ROLAGENS', 'IMAGENS'];
+export const CHANNELS: Channel[] = ['CONVERSA', 'ROLAGENS', 'IMAGENS', 'SEGREDO'];
+
+export const PLAYERS_ONLY_CHANNEL: Channel = 'SEGREDO';
 
 export const CHANNEL_LABEL: Record<Channel, string> = {
   CONVERSA: 'Conversa',
   ROLAGENS: 'Rolagens',
   IMAGENS: 'Imagens',
+  SEGREDO: 'Segredo',
 };
 
 export interface Presence {

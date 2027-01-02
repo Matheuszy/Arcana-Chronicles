@@ -657,4 +657,33 @@ class ChatIT extends IntegracaoTest {
         assertFalse(jdbcTemplate.queryForObject("SELECT fundo_em_preparo FROM mesa_combates WHERE id = ?",
                 Boolean.class, combateId));
     }
+
+    @Test
+    void deveManterOCanalSecretoLongeDoMestre() throws Exception {
+        Conta mestre = registrar("MESTRE");
+        Long mesaId = criarMesa(mestre);
+        JogadorNaMesa aria = jogadorAceitoNaMesa(mestre, mesaId);
+        JogadorNaMesa brom = jogadorAceitoNaMesa(mestre, mesaId);
+        ClienteChat chatDoMestre = conectar(mesaId, mestre);
+        ClienteChat chatDaAria = conectar(mesaId, aria.conta());
+        ClienteChat chatDoBrom = conectar(mesaId, brom.conta());
+
+        chatDaAria.enviar(Map.of("type", "TEXTO_SECRETO", "canal", "SEGREDO", "content", "o mestre vai trair a gente"));
+        JsonNode segredo = chatDoBrom.aguardar("TEXTO_SECRETO");
+        assertEquals("o mestre vai trair a gente", segredo.get("content").asText());
+        assertEquals("SEGREDO", segredo.get("canal").asText());
+
+        chatDaAria.enviar(Map.of("type", "TEXTO", "canal", "CONVERSA", "content", "tudo certo por aqui"));
+        assertFalse(chatDoMestre.tiposRecebidosAte("TEXTO").contains("TEXTO_SECRETO"));
+
+        chatDoMestre.enviar(Map.of("type", "TEXTO_SECRETO", "canal", "SEGREDO", "content", "estou ouvindo"));
+        chatDoMestre.aguardarConteudo("O canal secreto é só dos jogadores.");
+
+        ClienteChat mestreReconectado = conectarAoChat(mesaId, mestre.token());
+        clientes.add(mestreReconectado);
+        assertFalse(mestreReconectado.aguardar("HISTORICO").get("historico").has("SEGREDO"));
+        ClienteChat bromReconectado = conectarAoChat(mesaId, brom.conta().token());
+        clientes.add(bromReconectado);
+        assertEquals(1, bromReconectado.aguardar("HISTORICO").get("historico").get("SEGREDO").size());
+    }
 }
