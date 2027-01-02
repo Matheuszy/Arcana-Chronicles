@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
+import { useConfirm } from '../../components/ui/Confirm';
+import { useToast } from '../../components/ui/Toast';
 import Badge from '../../components/ui/Badge';
 import { panelService } from '../../services/panelService';
 import { Page, PanelUser } from '../../types/panel';
 import { formatDate } from '../Support/formatDate';
 import Pager from './Pager';
+import SuspendDialog from './SuspendDialog';
+import DeleteAccountDialog from './DeleteAccountDialog';
+
+type Moderation = { kind: 'suspend' | 'delete'; user: PanelUser };
 
 const SEARCH_DELAY_MS = 300;
 
 export default function UsersTab() {
+  const confirm = useConfirm();
+  const { notify } = useToast();
+  const [moderation, setModeration] = useState<Moderation | null>(null);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -45,9 +54,63 @@ export default function UsersTab() {
     };
   }, [appliedSearch, page, attempt]);
 
+  const reload = () => setAttempt((n) => n + 1);
+
+  const reactivate = async (user: PanelUser) => {
+    const confirmed = await confirm({
+      title: `Reativar ${user.username}?`,
+      message: 'A pessoa volta a poder entrar no Arcana na hora.',
+      confirmLabel: 'Reativar conta',
+    });
+    if (!confirmed) return;
+    try {
+      await panelService.reactivate(user.id);
+      notify(`A conta ${user.username} foi reativada.`, 'success');
+      reload();
+    } catch (e: unknown) {
+      notify(e instanceof Error ? e.message : 'Não foi possível reativar a conta.', 'danger');
+    }
+  };
+
+  const finishModeration = (message: string) => {
+    setModeration(null);
+    notify(message, 'success');
+    reload();
+  };
+
+  const renderStatus = (user: PanelUser) => {
+    if (!user.suspensa) return 'Ativa';
+    return (
+      <span title={user.suspensaoMotivo ?? undefined}>
+        <Badge tone="danger">Suspensa</Badge>{' '}
+        {user.suspensaAte ? `até ${formatDate(user.suspensaAte)}` : 'sem prazo'}
+      </span>
+    );
+  };
+
+  const renderActions = (user: PanelUser) => {
+    if (user.root) return '—';
+    return (
+      <span className="panel-row-actions">
+        {user.suspensa ? (
+          <button type="button" className="btn btn-ghost" onClick={() => reactivate(user)}>
+            Reativar
+          </button>
+        ) : (
+          <button type="button" className="btn btn-ghost" onClick={() => setModeration({ kind: 'suspend', user })}>
+            Suspender
+          </button>
+        )}
+        <button type="button" className="btn btn-danger" onClick={() => setModeration({ kind: 'delete', user })}>
+          Excluir
+        </button>
+      </span>
+    );
+  };
+
   const renderBody = () => {
     if (error) {
-      return <ErrorState title="Não foi possível carregar" message={error} onRetry={() => setAttempt((n) => n + 1)} />;
+      return <ErrorState title="Não foi possível carregar" message={error} onRetry={reload} />;
     }
     if (loading && !result) return <LoadingState label="Buscando usuários..." />;
     if (!result || result.itens.length === 0) {
@@ -66,6 +129,8 @@ export default function UsersTab() {
                 <th scope="col">Mesas como jogador</th>
                 <th scope="col">Fichas</th>
                 <th scope="col">Chamados</th>
+                <th scope="col">Situação</th>
+                <th scope="col">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -80,6 +145,8 @@ export default function UsersTab() {
                   <td>{user.participacoesComoJogador}</td>
                   <td>{user.fichas}</td>
                   <td>{user.chamados}</td>
+                  <td>{renderStatus(user)}</td>
+                  <td>{renderActions(user)}</td>
                 </tr>
               ))}
             </tbody>
@@ -109,6 +176,20 @@ export default function UsersTab() {
         )}
       </div>
       {renderBody()}
+      {moderation?.kind === 'suspend' && (
+        <SuspendDialog
+          user={moderation.user}
+          onClose={() => setModeration(null)}
+          onDone={() => finishModeration(`A conta ${moderation.user.username} foi suspensa.`)}
+        />
+      )}
+      {moderation?.kind === 'delete' && (
+        <DeleteAccountDialog
+          user={moderation.user}
+          onClose={() => setModeration(null)}
+          onDone={() => finishModeration(`A conta ${moderation.user.username} foi excluída.`)}
+        />
+      )}
     </div>
   );
 }

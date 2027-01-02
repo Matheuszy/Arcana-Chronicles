@@ -17,6 +17,7 @@ import com.arcana.backend.chat.sessao.MesaAtiva;
 import com.arcana.backend.table.AcessoMesaDto;
 import com.arcana.backend.table.MesaStatusAlteradoEvent;
 import com.arcana.backend.table.ParticipanteRemovidoEvent;
+import com.arcana.backend.user.AcessoDaContaRevogadoEvent;
 import com.arcana.backend.table.ParticipantesAlteradosEvent;
 import com.arcana.backend.user.UsuarioRenomeadoEvent;
 import com.arcana.backend.table.model.StatusMesa;
@@ -310,6 +311,20 @@ public class MesaChatHandler extends TextWebSocketHandler {
             broadcast(mesa, eventoDaMesa(tableId, ChatMessage.Type.PARTICIPANTES), null);
             broadcast(mesa, presenca(mesa, tableId), null);
         }, () -> combateChat.aoJogadorSairSemSessao(evento.mesaId(), evento.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    public void aoRevogarAcessoDaConta(AcessoDaContaRevogadoEvent evento) {
+        for (MesaAtiva mesa : gerenciadorMesas.ativas()) {
+            ChatMessage aviso = eventoDaMesa(String.valueOf(mesa.getMesaId()), ChatMessage.Type.REMOVIDO_DA_MESA);
+            aviso.setContent(evento.aviso());
+            for (WebSocketSession sessao : mesa.sessoesDoUsuario(evento.usuarioId())) {
+                enviarParaSessao(sessao, aviso);
+                try {
+                    sessao.close(CloseStatus.POLICY_VIOLATION.withReason("Acesso da conta revogado"));
+                } catch (IOException | IllegalStateException ignored) {}
+            }
+        }
     }
 
     private void agendarEncerramentoPorAusenciaDoMestre(MesaAtiva mesa) {

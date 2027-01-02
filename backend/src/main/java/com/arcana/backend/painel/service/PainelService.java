@@ -60,6 +60,7 @@ public class PainelService {
             throw new IllegalArgumentException("A busca deve ter no máximo " + LIMITE_DA_BUSCA + " caracteres.");
         }
         int paginaValida = Math.max(pagina, 0);
+        LocalDateTime agora = LocalDateTime.now(clock);
         List<UsuarioDoPainelDto> itens = consultas
                 .listarUsuarios(termo, TAMANHO_DA_PAGINA, paginaValida * TAMANHO_DA_PAGINA).stream()
                 .map(linha -> new UsuarioDoPainelDto(
@@ -71,9 +72,16 @@ public class PainelService {
                         linha.mesasComoMestre(),
                         linha.participacoesComoJogador(),
                         linha.fichas(),
-                        linha.chamados()))
+                        linha.chamados(),
+                        estaSuspensa(linha, agora),
+                        linha.suspensaAte(),
+                        linha.suspensaoMotivo()))
                 .toList();
         return PaginaDto.de(itens, paginaValida, TAMANHO_DA_PAGINA, consultas.contarUsuariosPorUsername(termo));
+    }
+
+    private static boolean estaSuspensa(ConsultasDoPainel.LinhaDeUsuario linha, LocalDateTime agora) {
+        return linha.suspensaEm() != null && (linha.suspensaAte() == null || linha.suspensaAte().isAfter(agora));
     }
 
     @Transactional(readOnly = true)

@@ -43,6 +43,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(ContaSuspensaException.class)
+    public ResponseEntity<ApiErrorResponse> handleContaSuspensa(
+            ContaSuspensaException ex, HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiErrorResponse> handleAcessoNegado(
             AccessDeniedException ex, HttpServletRequest request) {

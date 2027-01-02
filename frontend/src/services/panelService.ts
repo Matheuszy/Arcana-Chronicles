@@ -13,6 +13,24 @@ export const panelService = {
     return apiRequest<Page<PanelUser>>(`${PANEL}/usuarios?${query.toString()}`);
   },
 
+  suspend(userId: number, motivo: string, dias: number | null): Promise<void> {
+    return apiRequest<void>(`${PANEL}/usuarios/${userId}/suspensao`, {
+      method: 'POST',
+      body: JSON.stringify({ motivo, dias }),
+    });
+  },
+
+  reactivate(userId: number): Promise<void> {
+    return apiRequest<void>(`${PANEL}/usuarios/${userId}/suspensao`, { method: 'DELETE' });
+  },
+
+  deleteAccount(userId: number, motivo: string, confirmacao: string): Promise<void> {
+    return apiRequest<void>(`${PANEL}/usuarios/${userId}/exclusao`, {
+      method: 'POST',
+      body: JSON.stringify({ motivo, confirmacao }),
+    });
+  },
+
   audit(page: number): Promise<Page<AuditEntry>> {
     return apiRequest<Page<AuditEntry>>(`${PANEL}/auditoria?pagina=${page}`);
   },

@@ -22,7 +22,10 @@ public class ConsultasDoPainel {
             long mesasComoMestre,
             long participacoesComoJogador,
             long fichas,
-            long chamados
+            long chamados,
+            LocalDateTime suspensaEm,
+            LocalDateTime suspensaAte,
+            String suspensaoMotivo
     ) {}
 
     private static final String FILTRO_POR_USERNAME = " WHERE (:busca = '' OR u.username ILIKE :padrao ESCAPE '\\') ";
@@ -65,7 +68,7 @@ public class ConsultasDoPainel {
                 .addValue("limite", limite)
                 .addValue("deslocamento", deslocamento);
         return jdbc.query("""
-                SELECT u.id, u.username, u.papel, u.criado_em,
+                SELECT u.id, u.username, u.papel, u.criado_em, u.suspensa_em, u.suspensa_ate, u.suspensao_motivo,
                        (SELECT COUNT(*) FROM mesas m WHERE m.master_id = u.id) AS mesas_como_mestre,
                        (SELECT COUNT(*) FROM mesa_participantes p
                          WHERE p.user_id = u.id AND p.role = 'JOGADOR') AS participacoes_como_jogador,
@@ -76,17 +79,23 @@ public class ConsultasDoPainel {
                 ORDER BY u.id DESC
                 LIMIT :limite OFFSET :deslocamento
                 """, parametros, (linha, numero) -> {
-            Timestamp criadoEm = linha.getTimestamp("criado_em");
             return new LinhaDeUsuario(
                     linha.getLong("id"),
                     linha.getString("username"),
                     linha.getString("papel"),
-                    criadoEm == null ? null : criadoEm.toLocalDateTime(),
+                    dataHora(linha.getTimestamp("criado_em")),
                     linha.getLong("mesas_como_mestre"),
                     linha.getLong("participacoes_como_jogador"),
                     linha.getLong("fichas"),
-                    linha.getLong("chamados"));
+                    linha.getLong("chamados"),
+                    dataHora(linha.getTimestamp("suspensa_em")),
+                    dataHora(linha.getTimestamp("suspensa_ate")),
+                    linha.getString("suspensao_motivo"));
         });
+    }
+
+    private static LocalDateTime dataHora(Timestamp valor) {
+        return valor == null ? null : valor.toLocalDateTime();
     }
 
     private MapSqlParameterSource filtro(String busca) {

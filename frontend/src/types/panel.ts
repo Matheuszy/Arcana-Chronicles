@@ -1,10 +1,19 @@
-export type PanelAction = 'MANTER_CAPA' | 'REMOVER_CAPA' | 'ALTERAR_STATUS_CHAMADO';
+export type PanelAction =
+  | 'MANTER_CAPA'
+  | 'REMOVER_CAPA'
+  | 'ALTERAR_STATUS_CHAMADO'
+  | 'SUSPENDER_CONTA'
+  | 'REATIVAR_CONTA'
+  | 'EXCLUIR_CONTA';
 export type PanelTargetType = 'USUARIO' | 'MESA' | 'CHAMADO';
 
 export const PANEL_ACTION_LABEL: Record<PanelAction, string> = {
   MANTER_CAPA: 'Manteve capa',
   REMOVER_CAPA: 'Removeu capa',
   ALTERAR_STATUS_CHAMADO: 'Mudou status de chamado',
+  SUSPENDER_CONTA: 'Suspendeu conta',
+  REATIVAR_CONTA: 'Reativou conta',
+  EXCLUIR_CONTA: 'Excluiu conta',
 };
 
 export interface Page<T> {
@@ -33,6 +42,9 @@ export interface PanelUser {
   participacoesComoJogador: number;
   fichas: number;
   chamados: number;
+  suspensa: boolean;
+  suspensaAte: string | null;
+  suspensaoMotivo: string | null;
 }
 
 export interface AuditEntry {

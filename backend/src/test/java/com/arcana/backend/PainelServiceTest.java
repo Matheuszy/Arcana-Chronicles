@@ -88,8 +88,12 @@ class PainelServiceTest {
     void devePaginarAListaDeUsuariosEMarcarQuemEhRoot() {
         when(consultas.listarUsuarios("gua", PainelService.TAMANHO_DA_PAGINA, PainelService.TAMANHO_DA_PAGINA))
                 .thenReturn(List.of(
-                        new ConsultasDoPainel.LinhaDeUsuario(1L, "guardiao", "MESTRE", AGORA, 2, 0, 3, 1),
-                        new ConsultasDoPainel.LinhaDeUsuario(7L, "guarda", "JOGADOR", null, 0, 4, 1, 0)));
+                        new ConsultasDoPainel.LinhaDeUsuario(1L, "guardiao", "MESTRE", AGORA, 2, 0, 3, 1,
+                                null, null, null),
+                        new ConsultasDoPainel.LinhaDeUsuario(7L, "guarda", "JOGADOR", null, 0, 4, 1, 0,
+                                AGORA.minusDays(1), AGORA.plusDays(2), "Spam"),
+                        new ConsultasDoPainel.LinhaDeUsuario(8L, "guri", "JOGADOR", null, 0, 0, 0, 0,
+                                AGORA.minusDays(9), AGORA.minusDays(2), "Prazo vencido")));
         when(consultas.contarUsuariosPorUsername("gua")).thenReturn(22L);
 
         PaginaDto<UsuarioDoPainelDto> pagina = service.usuarios(root, "  gua ", 1);
@@ -100,6 +104,10 @@ class PainelServiceTest {
         assertTrue(pagina.itens().get(0).root());
         assertFalse(pagina.itens().get(1).root());
         assertEquals(4L, pagina.itens().get(1).participacoesComoJogador());
+        assertFalse(pagina.itens().get(0).suspensa());
+        assertTrue(pagina.itens().get(1).suspensa());
+        assertEquals("Spam", pagina.itens().get(1).suspensaoMotivo());
+        assertFalse(pagina.itens().get(2).suspensa());
     }
 
     @Test

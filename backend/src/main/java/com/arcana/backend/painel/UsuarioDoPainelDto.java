@@ -11,5 +11,8 @@ public record UsuarioDoPainelDto(
         long mesasComoMestre,
         long participacoesComoJogador,
         long fichas,
-        long chamados
+        long chamados,
+        boolean suspensa,
+        LocalDateTime suspensaAte,
+        String suspensaoMotivo
 ) {}
