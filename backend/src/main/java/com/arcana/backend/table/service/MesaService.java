@@ -63,6 +63,7 @@ public class MesaService {
     private final FotoDoPersonagemService fotoDoPersonagemService;
     private final RegrasDePapel regrasDePapel;
     private final FotoDePerfilService fotoDePerfilService;
+    private final CapaDaMesaService capaDaMesaService;
 
     public MesaService(MesaRepository mesaRepository,
                        PersonagemRepository personagemRepository,
@@ -73,7 +74,8 @@ public class MesaService {
                        RolagemDeFichaRepository rolagemDeFichaRepository,
                        FotoDoPersonagemService fotoDoPersonagemService,
                        RegrasDePapel regrasDePapel,
-                       FotoDePerfilService fotoDePerfilService) {
+                       FotoDePerfilService fotoDePerfilService,
+                       CapaDaMesaService capaDaMesaService) {
         this.mesaRepository = mesaRepository;
         this.personagemRepository = personagemRepository;
         this.solicitacaoRepository = solicitacaoRepository;
@@ -84,10 +86,19 @@ public class MesaService {
         this.fotoDoPersonagemService = fotoDoPersonagemService;
         this.regrasDePapel = regrasDePapel;
         this.fotoDePerfilService = fotoDePerfilService;
+        this.capaDaMesaService = capaDaMesaService;
     }
 
     private MesaResponseDto resposta(Mesa mesa) {
-        return MesaResponseDto.from(mesa, fotoDePerfilService.atualizacoes(idsDosParticipantes(List.of(mesa))));
+        return MesaResponseDto.from(mesa, fotoDePerfilService.atualizacoes(idsDosParticipantes(List.of(mesa))),
+                capaAtualizadaEm(mesa));
+    }
+
+    private LocalDateTime capaAtualizadaEm(Mesa mesa) {
+        if (mesa.getId() == null) {
+            return null;
+        }
+        return capaDaMesaService.atualizacoes(List.of(mesa.getId())).get(mesa.getId());
     }
 
     private Set<Long> idsDosParticipantes(List<Mesa> mesas) {
@@ -101,8 +112,9 @@ public class MesaService {
     public List<MesaResponseDto> listarTodas() {
         List<Mesa> mesas = mesaRepository.findAll();
         Map<Long, LocalDateTime> fotos = fotoDePerfilService.atualizacoes(idsDosParticipantes(mesas));
+        Map<Long, LocalDateTime> capas = capaDaMesaService.atualizacoes(mesas.stream().map(Mesa::getId).toList());
         return mesas.stream()
-                .map(mesa -> MesaResponseDto.from(mesa, fotos))
+                .map(mesa -> MesaResponseDto.from(mesa, fotos, capas.get(mesa.getId())))
                 .toList();
     }
 
