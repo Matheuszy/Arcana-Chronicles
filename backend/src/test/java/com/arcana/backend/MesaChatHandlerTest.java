@@ -650,4 +650,83 @@ class MesaChatHandlerTest {
         assertTrue(mensagensRecebidas(jogador).get(0).get("content").asText().startsWith("A mesa está pausada."));
         assertTrue(mensagensRecebidas(colega).isEmpty());
     }
+
+    private void enviarSegredo(WebSocketSession sessao, String conteudo) throws Exception {
+        handler.handleMessage(sessao, new TextMessage(
+                objectMapper.writeValueAsString(Map.of("type", "TEXTO_SECRETO", "content", conteudo))));
+    }
+
+    private List<JsonNode> segredosRecebidos(WebSocketSession sessao) throws Exception {
+        return mensagensRecebidas(sessao).stream()
+                .filter(mensagem -> "TEXTO_SECRETO".equals(mensagem.path("type").asText()))
+                .toList();
+    }
+
+    @Test
+    void deveEntregarOSegredoSoParaOsJogadoresDaMesa() throws Exception {
+        WebSocketSession mestre = conectarMestre("m");
+        clearInvocations(mestre, remetente, outroJogador, jogadorDeOutraMesa);
+
+        enviarSegredo(remetente, "vamos roubar o mapa do mestre");
+
+        List<JsonNode> recebidos = segredosRecebidos(outroJogador);
+        assertEquals(1, recebidos.size());
+        assertEquals("SEGREDO", recebidos.get(0).get("canal").asText());
+        assertEquals("joao", recebidos.get(0).get("authorName").asText());
+        assertEquals(1, segredosRecebidos(remetente).size());
+        assertTrue(mensagensRecebidas(mestre).isEmpty());
+        assertTrue(mensagensRecebidas(jogadorDeOutraMesa).isEmpty());
+    }
+
+    @Test
+    void deveRecusarQueOMestreEscrevaNoCanalSecreto() throws Exception {
+        WebSocketSession mestre = conectarMestre("m");
+        clearInvocations(mestre, remetente, outroJogador);
+
+        enviarSegredo(mestre, "estou ouvindo");
+
+        assertTrue(segredosRecebidos(remetente).isEmpty());
+        assertTrue(segredosRecebidos(outroJogador).isEmpty());
+        JsonNode aviso = mensagensRecebidas(mestre).get(0);
+        assertEquals("SISTEMA", aviso.get("type").asText());
+        assertEquals("O canal secreto é só dos jogadores.", aviso.get("content").asText());
+        assertTrue(gerenciador.buscar(1L).orElseThrow().historico(Canal.SEGREDO).isEmpty());
+    }
+
+    @Test
+    void deveEsconderOHistoricoSecretoDoMestreMasNaoDosJogadores() throws Exception {
+        enviarSegredo(remetente, "emboscada na ponte");
+        enviarTexto(remetente, "bom dia, mestre");
+
+        WebSocketSession mestre = conectarMestre("m");
+        JsonNode historicoDoMestre = mensagensRecebidas(mestre).get(0).get("historico");
+        assertFalse(historicoDoMestre.has("SEGREDO"));
+        assertEquals(1, historicoDoMestre.get("CONVERSA").size());
+
+        WebSocketSession novoJogador = sessaoAutenticada("d", new AcessoMesaDto(1L, 6L, "ana", "JOGADOR", StatusMesa.ABERTA));
+        handler.afterConnectionEstablished(novoJogador);
+        JsonNode historicoDoJogador = mensagensRecebidas(novoJogador).get(0).get("historico");
+        assertEquals("emboscada na ponte", historicoDoJogador.get("SEGREDO").get(0).get("content").asText());
+    }
+
+    @Test
+    void devePermitirSegredoComAMesaPausadaEValidarOTamanho() throws Exception {
+        gerenciador.buscar(1L).orElseThrow().alterarStatus(StatusMesa.PAUSADA);
+        clearInvocations(remetente, outroJogador);
+
+        enviarSegredo(remetente, "enquanto ele pausa, a gente planeja");
+        enviarSegredo(remetente, "a".repeat(MesaChatHandler.LIMITE_CARACTERES_TEXTO + 1));
+
+        assertEquals(1, segredosRecebidos(outroJogador).size());
+        assertEquals(1, gerenciador.buscar(1L).orElseThrow().historico(Canal.SEGREDO).size());
+    }
+
+    @Test
+    void deveRecusarSegredoEnviadoComoCanalDeConversa() throws Exception {
+        handler.handleMessage(remetente, new TextMessage("""
+                {"type":"TEXTO","canal":"SEGREDO","content":"oi"}
+                """));
+
+        assertTrue(gerenciador.buscar(1L).orElseThrow().historico(Canal.SEGREDO).isEmpty());
+    }
 }

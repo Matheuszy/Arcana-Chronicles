@@ -9,7 +9,15 @@ import { diceService, isRollCommand } from '../../services/diceService';
 import { CharacterEditor } from '../CharacterForm/CharacterForm';
 import { GameTable, TABLE_STATUS_LABEL, TableStatus } from '../../types/table';
 import { Character, Attributes, KIND_LABEL } from '../../types/character';
-import { CHANNEL_LABEL, CHANNELS, Channel, ChatMessage, Presence, RollRequest } from '../../types/chat';
+import {
+  CHANNEL_LABEL,
+  CHANNELS,
+  Channel,
+  ChatMessage,
+  PLAYERS_ONLY_CHANNEL,
+  Presence,
+  RollRequest,
+} from '../../types/chat';
 import {
   ChallengeTarget,
   challengeAuthor,
@@ -103,6 +111,7 @@ const TAB_ICON: Record<RoomTab, string> = {
   CONVERSA: '💬',
   ROLAGENS: '🎲',
   IMAGENS: '🖼',
+  SEGREDO: '🤫',
   STATUS: '❖',
   ITENS: '🎒',
 };
@@ -129,8 +138,8 @@ function isFirstArenaAlert(combatId: string): boolean {
 type MessagesByChannel = Record<Channel, ChatMessage[]>;
 type UnreadByChannel = Record<Channel, number>;
 
-const EMPTY_MESSAGES: MessagesByChannel = { CONVERSA: [], ROLAGENS: [], IMAGENS: [] };
-const NO_UNREAD: UnreadByChannel = { CONVERSA: 0, ROLAGENS: 0, IMAGENS: 0 };
+const EMPTY_MESSAGES: MessagesByChannel = { CONVERSA: [], ROLAGENS: [], IMAGENS: [], SEGREDO: [] };
+const NO_UNREAD: UnreadByChannel = { CONVERSA: 0, ROLAGENS: 0, IMAGENS: 0, SEGREDO: 0 };
 
 const CONNECTION_LABEL: Record<ConnectionState, string> = {
   CONECTANDO: 'conectando...',
@@ -143,7 +152,10 @@ const EMPTY_CHANNEL_TEXT: Record<Channel, string> = {
   CONVERSA: 'A mesa está silenciosa. Diga olá para o grupo.',
   ROLAGENS: 'Nenhuma rolagem ainda. Use o painel de dados ou digite /r 1d20+2 na conversa.',
   IMAGENS: 'Nenhuma imagem compartilhada nesta sessão.',
+  SEGREDO: 'Nenhum plano ainda. Combine aqui o que o mestre não pode saber.',
 };
+
+const SECRET_LIMIT = 2000;
 
 export default function TableRoom() {
   const { id } = useParams();
@@ -176,6 +188,7 @@ export default function TableRoom() {
   const [sideTab, setSideTab] = useState<SideTab>('MESA');
   const [editingSheet, setEditingSheet] = useState<{ id?: string; character?: Character } | null>(null);
   const [draft, setDraft] = useState('');
+  const [secretDraft, setSecretDraft] = useState('');
   const [composerError, setComposerError] = useState<string | null>(null);
   const [arenaOpen, setArenaOpen] = useState(false);
   const [arenaChatOpen, setArenaChatOpen] = useState(false);
@@ -381,6 +394,7 @@ export default function TableRoom() {
           CONVERSA: msg.historico?.CONVERSA ?? [],
           ROLAGENS: msg.historico?.ROLAGENS ?? [],
           IMAGENS: msg.historico?.IMAGENS ?? [],
+          SEGREDO: msg.historico?.SEGREDO ?? [],
         };
         historyIds.current = new Set(
           CHANNELS.flatMap((c) => restored[c]).flatMap((m) => (m.id ? [m.id] : [])),
@@ -512,6 +526,10 @@ export default function TableRoom() {
 
   const connected = connection.state === 'CONECTADO' && !sessionEndedReason;
   const canSend = connected && !isPaused;
+  const seesSecretChannel = table !== null && !isMaster;
+  const canSendSecret = connected && seesSecretChannel;
+  const visibleChannels = seesSecretChannel ? CHANNELS : CHANNELS.filter((channel) => channel !== PLAYERS_ONLY_CHANNEL);
+  const visibleTabs = seesSecretChannel ? ROOM_TABS : ROOM_TABS.filter((tab) => tab !== PLAYERS_ONLY_CHANNEL);
   const reconnecting = connection.state === 'RECONECTANDO' && !sessionEndedReason;
   const connectionLost = connection.state === 'DESCONECTADO' && !sessionEndedReason && !removedReason;
   const sheetRollBlockedReason = !connected
@@ -589,6 +607,13 @@ export default function TableRoom() {
     }
     setDraft('');
     setComposerError(null);
+  };
+
+  const sendSecret = () => {
+    const text = secretDraft.trim();
+    if (!text || !canSendSecret) return;
+    chatService.sendSecret(text);
+    setSecretDraft('');
   };
 
   const rollAttribute = (key: keyof Attributes) => {
@@ -1059,7 +1084,7 @@ export default function TableRoom() {
           idPrefix={TABS_ID}
           active={activeChannel}
           onChange={selectChannel}
-          tabs={ROOM_TABS.map((tab) => ({
+          tabs={visibleTabs.map((tab) => ({
             id: tab,
             label: TAB_LABEL[tab],
             icon: TAB_ICON[tab],
@@ -1067,7 +1092,7 @@ export default function TableRoom() {
           }))}
         />
         <div className="messages" ref={scrollRef}>
-          {CHANNELS.map((channel) => (
+          {visibleChannels.map((channel) => (
             <div
               key={channel}
               id={panelId(TABS_ID, channel)}
@@ -1076,6 +1101,11 @@ export default function TableRoom() {
               hidden={activeChannel !== channel}
               className="channel-panel"
             >
+              {channel === PLAYERS_ONLY_CHANNEL && (
+                <p className="secret-notice" role="note">
+                  Só os jogadores veem este canal. O mestre não tem acesso.
+                </p>
+              )}
               {messages[channel].length === 0 && (
                 <p className="muted center">{EMPTY_CHANNEL_TEXT[channel]}</p>
               )}
@@ -1174,6 +1204,24 @@ export default function TableRoom() {
               </button>
             </div>
           </>
+        )}
+
+        {activeChannel === PLAYERS_ONLY_CHANNEL && seesSecretChannel && (
+          <div className="composer composer--secret">
+            <input
+              type="text"
+              value={secretDraft}
+              maxLength={SECRET_LIMIT}
+              onChange={(e) => setSecretDraft(e.target.value)}
+              onKeyUp={(e) => e.key === 'Enter' && sendSecret()}
+              disabled={!canSendSecret}
+              aria-label="Mensagem secreta para os jogadores"
+              placeholder={canSendSecret ? 'Combine com os outros jogadores...' : 'Aguardando conexão com a mesa...'}
+            />
+            <button className="btn btn-primary" onClick={sendSecret} disabled={!canSendSecret || !secretDraft.trim()}>
+              Enviar
+            </button>
+          </div>
         )}
 
         {activeChannel === 'IMAGENS' && (
