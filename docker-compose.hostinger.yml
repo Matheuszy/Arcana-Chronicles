@@ -28,6 +28,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-arcana}
       JWT_SECRET: ${JWT_SECRET}
       ALLOWED_ORIGINS: https://${DOMAIN}
+      ARCANA_ROOTS: ${ARCANA_ROOTS:-}
     depends_on:
       postgres:
         condition: service_healthy
