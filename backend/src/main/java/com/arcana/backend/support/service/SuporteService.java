@@ -185,6 +185,16 @@ public class SuporteService {
         } else {
             capaDaMesaService.removerAposAnalise(mesaId);
         }
+        encerrarDenunciasPendentesDaCapa(mesaId, root, decisao);
+        auditoria.registrar(root,
+                decisao == DecisaoCapa.MANTIDA ? AcaoDoPainel.MANTER_CAPA : AcaoDoPainel.REMOVER_CAPA,
+                TipoDeAlvo.MESA, mesaId, chamado.getAssunto(), "Denúncia no chamado #" + chamado.getId());
+        return detalhe(exigirChamado(chamadoId), root);
+    }
+
+    @Transactional
+    public void encerrarDenunciasPendentesDaCapa(Long mesaId, Usuario root, DecisaoCapa decisao) {
+        acessoRoot.exigirRoot(root);
         LocalDateTime agora = LocalDateTime.now(clock);
         String aviso = decisao == DecisaoCapa.MANTIDA
                 ? "Analisamos a capa e ela não viola as regras do Arcana, então voltou a aparecer. Obrigado por avisar."
@@ -195,10 +205,6 @@ public class SuporteService {
             chamadoRepository.save(pendente);
             mensagemRepository.save(new MensagemDoChamado(pendente.getId(), root.getId(), true, aviso, agora));
         }
-        auditoria.registrar(root,
-                decisao == DecisaoCapa.MANTIDA ? AcaoDoPainel.MANTER_CAPA : AcaoDoPainel.REMOVER_CAPA,
-                TipoDeAlvo.MESA, mesaId, chamado.getAssunto(), "Denúncia no chamado #" + chamado.getId());
-        return detalhe(exigirChamado(chamadoId), root);
     }
 
     private void exigirVagaParaNovoChamado(Long autorId) {

@@ -17,6 +17,7 @@ import com.arcana.backend.config.exception.RecursoNaoEncontradoException;
 import com.arcana.backend.config.exception.RegraDeNegocioException;
 import com.arcana.backend.table.MesaRequestDto;
 import com.arcana.backend.table.MesaStatusAlteradoEvent;
+import com.arcana.backend.table.SessaoEncerradaPelaModeracaoEvent;
 import com.arcana.backend.table.ParticipanteRemovidoEvent;
 import com.arcana.backend.table.ParticipantesAlteradosEvent;
 import com.arcana.backend.table.model.Mesa;
@@ -1141,5 +1142,43 @@ class MesaServiceTest {
         var resultado = service.removerNpc(1L, 100L, 1L);
 
         assertFalse(resultado.npcIds().contains(100L));
+    }
+
+    @Test
+    void deveEncerrarPelaModeracaoAvisandoQueFoiAEquipe() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.setId(10L);
+        when(mesaRepository.findById(10L)).thenReturn(Optional.of(mesa));
+        when(mesaRepository.save(mesa)).thenReturn(mesa);
+
+        service.encerrarPelaModeracao(10L, "A equipe encerrou.");
+
+        assertEquals(StatusMesa.ENCERRADA, mesa.getStatus());
+        assertTrue(eventosPublicados.contains(new MesaStatusAlteradoEvent(10L, StatusMesa.ENCERRADA, "A equipe encerrou.")));
+    }
+
+    @Test
+    void naoDeveEncerrarPelaModeracaoUmaMesaJaEncerrada() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.setId(10L);
+        mesa.setStatus(StatusMesa.ENCERRADA);
+        when(mesaRepository.findById(10L)).thenReturn(Optional.of(mesa));
+
+        assertThrows(RegraDeNegocioException.class, () -> service.encerrarPelaModeracao(10L, "x"));
+        verify(mesaRepository, never()).save(any());
+    }
+
+    @Test
+    void deveDerrubarASessaoAntesDeExcluirAMesaPelaModeracao() {
+        Mesa mesa = mesaAbertaDoMestre(1L);
+        mesa.setId(10L);
+        mesasComSessaoAtiva.add(10L);
+        when(mesaRepository.findById(10L)).thenReturn(Optional.of(mesa));
+
+        service.excluirPelaModeracao(10L, "A equipe excluiu.");
+
+        verify(mesaRepository).delete(mesa);
+        assertEquals(new SessaoEncerradaPelaModeracaoEvent(10L, "A equipe excluiu."), eventosPublicados.get(0));
+        assertTrue(eventosPublicados.contains(new MesaStatusAlteradoEvent(10L, StatusMesa.ENCERRADA, "A equipe excluiu.")));
     }
 }

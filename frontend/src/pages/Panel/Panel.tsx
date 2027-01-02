@@ -5,9 +5,10 @@ import { useRootAccess } from '../../hooks/useRootAccess';
 import AuditTab from './AuditTab';
 import OverviewTab from './OverviewTab';
 import UsersTab from './UsersTab';
+import TablesTab from './TablesTab';
 import './Panel.css';
 
-type PanelTab = 'VISAO' | 'USUARIOS' | 'AUDITORIA';
+type PanelTab = 'VISAO' | 'USUARIOS' | 'MESAS' | 'AUDITORIA';
 
 const TAB_GROUP = 'panel';
 
@@ -36,6 +37,7 @@ export default function Panel() {
         tabs={[
           { id: 'VISAO', label: 'Visão geral' },
           { id: 'USUARIOS', label: 'Usuários' },
+          { id: 'MESAS', label: 'Mesas' },
           { id: 'AUDITORIA', label: 'Auditoria' },
         ]}
         active={tab}
@@ -46,6 +48,7 @@ export default function Panel() {
       <div role="tabpanel" id={panelId(TAB_GROUP, tab)} aria-labelledby={tabId(TAB_GROUP, tab)} className="panel-body">
         {tab === 'VISAO' && <OverviewTab />}
         {tab === 'USUARIOS' && <UsersTab />}
+        {tab === 'MESAS' && <TablesTab />}
         {tab === 'AUDITORIA' && <AuditTab />}
       </div>
     </section>

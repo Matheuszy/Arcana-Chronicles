@@ -4,7 +4,9 @@ export type PanelAction =
   | 'ALTERAR_STATUS_CHAMADO'
   | 'SUSPENDER_CONTA'
   | 'REATIVAR_CONTA'
-  | 'EXCLUIR_CONTA';
+  | 'EXCLUIR_CONTA'
+  | 'ENCERRAR_MESA'
+  | 'EXCLUIR_MESA';
 export type PanelTargetType = 'USUARIO' | 'MESA' | 'CHAMADO';
 
 export const PANEL_ACTION_LABEL: Record<PanelAction, string> = {
@@ -14,7 +16,21 @@ export const PANEL_ACTION_LABEL: Record<PanelAction, string> = {
   SUSPENDER_CONTA: 'Suspendeu conta',
   REATIVAR_CONTA: 'Reativou conta',
   EXCLUIR_CONTA: 'Excluiu conta',
+  ENCERRAR_MESA: 'Encerrou mesa',
+  EXCLUIR_MESA: 'Excluiu mesa',
 };
+
+export interface PanelTable {
+  id: number;
+  nome: string;
+  mestre: string;
+  status: 'ABERTA' | 'EM_ANDAMENTO' | 'PAUSADA' | 'ENCERRADA';
+  criadaEm: string;
+  jogadores: number;
+  sessaoAtiva: boolean;
+  temCapa: boolean;
+  capaOculta: boolean;
+}
 
 export interface Page<T> {
   itens: T[];

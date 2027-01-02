@@ -20,6 +20,7 @@ import com.arcana.backend.table.FichaDeParticipante;
 import com.arcana.backend.table.MesaRequestDto;
 import com.arcana.backend.table.MesaResponseDto;
 import com.arcana.backend.table.MesaStatusAlteradoEvent;
+import com.arcana.backend.table.SessaoEncerradaPelaModeracaoEvent;
 import com.arcana.backend.table.ParticipanteRemovidoEvent;
 import com.arcana.backend.table.ParticipantesAlteradosEvent;
 import com.arcana.backend.table.SessoesAtivasDeMesa;
@@ -559,6 +560,28 @@ public class MesaService {
         }
 
         solicitacaoRepository.deleteByUserId(userId);
+    }
+
+    @Transactional
+    public Mesa encerrarPelaModeracao(Long mesaId, String aviso) {
+        Mesa mesa = findOrThrow(mesaId);
+        if (mesa.getStatus() == StatusMesa.ENCERRADA) {
+            throw new RegraDeNegocioException("Esta mesa já está encerrada.");
+        }
+        mesa.setStatus(StatusMesa.ENCERRADA);
+        Mesa salva = mesaRepository.save(mesa);
+        eventPublisher.publishEvent(new MesaStatusAlteradoEvent(mesaId, StatusMesa.ENCERRADA, aviso));
+        return salva;
+    }
+
+    @Transactional
+    public Mesa excluirPelaModeracao(Long mesaId, String aviso) {
+        Mesa mesa = findOrThrow(mesaId);
+        eventPublisher.publishEvent(new SessaoEncerradaPelaModeracaoEvent(mesaId, aviso));
+        solicitacaoRepository.deleteByMesaId(mesaId);
+        mesaRepository.delete(mesa);
+        eventPublisher.publishEvent(new MesaStatusAlteradoEvent(mesaId, StatusMesa.ENCERRADA, aviso));
+        return mesa;
     }
 
     /** Remove a mesa (apenas o mestre pode fazer isso) */

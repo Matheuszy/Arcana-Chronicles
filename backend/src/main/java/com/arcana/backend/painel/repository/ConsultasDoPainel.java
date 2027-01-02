@@ -28,6 +28,20 @@ public class ConsultasDoPainel {
             String suspensaoMotivo
     ) {}
 
+    public record LinhaDeMesa(
+            Long id,
+            String nome,
+            String mestre,
+            String status,
+            LocalDateTime criadaEm,
+            long jogadores,
+            boolean temCapa,
+            boolean capaOculta
+    ) {}
+
+    private static final String FILTRO_DE_MESA =
+            " WHERE (:busca = '' OR m.name ILIKE :padrao ESCAPE '\\' OR m.master_name ILIKE :padrao ESCAPE '\\') ";
+
     private static final String FILTRO_POR_USERNAME = " WHERE (:busca = '' OR u.username ILIKE :padrao ESCAPE '\\') ";
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -92,6 +106,36 @@ public class ConsultasDoPainel {
                     dataHora(linha.getTimestamp("suspensa_ate")),
                     linha.getString("suspensao_motivo"));
         });
+    }
+
+    public long contarMesasPorBusca(String busca) {
+        return contar("SELECT COUNT(*) FROM mesas m" + FILTRO_DE_MESA, filtro(busca));
+    }
+
+    public List<LinhaDeMesa> listarMesas(String busca, int limite, int deslocamento) {
+        MapSqlParameterSource parametros = filtro(busca)
+                .addValue("limite", limite)
+                .addValue("deslocamento", deslocamento);
+        return jdbc.query("""
+                SELECT m.id, m.name, m.master_name, m.status, m.created_at,
+                       (SELECT COUNT(*) FROM mesa_participantes p
+                         WHERE p.mesa_id = m.id AND p.role = 'JOGADOR') AS jogadores,
+                       c.mesa_id IS NOT NULL AS tem_capa,
+                       COALESCE(c.oculta_por_denuncia, FALSE) AS capa_oculta
+                FROM mesas m
+                LEFT JOIN mesa_capas c ON c.mesa_id = m.id
+                """ + FILTRO_DE_MESA + """
+                ORDER BY m.id DESC
+                LIMIT :limite OFFSET :deslocamento
+                """, parametros, (linha, numero) -> new LinhaDeMesa(
+                linha.getLong("id"),
+                linha.getString("name"),
+                linha.getString("master_name"),
+                linha.getString("status"),
+                dataHora(linha.getTimestamp("created_at")),
+                linha.getLong("jogadores"),
+                linha.getBoolean("tem_capa"),
+                linha.getBoolean("capa_oculta")));
     }
 
     private static LocalDateTime dataHora(Timestamp valor) {

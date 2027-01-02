@@ -1,4 +1,4 @@
-import { AuditEntry, Page, PanelNumbers, PanelUser } from '../types/panel';
+import { AuditEntry, Page, PanelNumbers, PanelTable, PanelUser } from '../types/panel';
 import { apiRequest } from './httpClient';
 
 const PANEL = '/painel';
@@ -28,6 +28,32 @@ export const panelService = {
     return apiRequest<void>(`${PANEL}/usuarios/${userId}/exclusao`, {
       method: 'POST',
       body: JSON.stringify({ motivo, confirmacao }),
+    });
+  },
+
+  tables(search: string, page: number): Promise<Page<PanelTable>> {
+    const query = new URLSearchParams({ busca: search, pagina: String(page) });
+    return apiRequest<Page<PanelTable>>(`${PANEL}/mesas?${query.toString()}`);
+  },
+
+  closeTable(tableId: number, motivo: string): Promise<void> {
+    return apiRequest<void>(`${PANEL}/mesas/${tableId}/encerramento`, {
+      method: 'POST',
+      body: JSON.stringify({ motivo }),
+    });
+  },
+
+  deleteTable(tableId: number, motivo: string): Promise<void> {
+    return apiRequest<void>(`${PANEL}/mesas/${tableId}/exclusao`, {
+      method: 'POST',
+      body: JSON.stringify({ motivo }),
+    });
+  },
+
+  removeTableCover(tableId: number, motivo: string): Promise<void> {
+    return apiRequest<void>(`${PANEL}/mesas/${tableId}/remocao-da-capa`, {
+      method: 'POST',
+      body: JSON.stringify({ motivo }),
     });
   },
 

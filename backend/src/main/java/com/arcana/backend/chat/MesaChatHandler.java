@@ -17,6 +17,7 @@ import com.arcana.backend.chat.sessao.MesaAtiva;
 import com.arcana.backend.table.AcessoMesaDto;
 import com.arcana.backend.table.MesaStatusAlteradoEvent;
 import com.arcana.backend.table.ParticipanteRemovidoEvent;
+import com.arcana.backend.table.SessaoEncerradaPelaModeracaoEvent;
 import com.arcana.backend.user.AcessoDaContaRevogadoEvent;
 import com.arcana.backend.table.ParticipantesAlteradosEvent;
 import com.arcana.backend.user.UsuarioRenomeadoEvent;
@@ -30,6 +31,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
+import org.springframework.context.event.EventListener;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -200,7 +202,8 @@ public class MesaChatHandler extends TextWebSocketHandler {
         if (evento.status() == StatusMesa.ENCERRADA) {
             combateChat.esquecerCombatesDaMesa(evento.mesaId());
             gerenciadorMesas.encerrar(evento.mesaId())
-                    .ifPresent(mesa -> finalizarSessao(mesa, "O mestre encerrou a mesa."));
+                    .ifPresent(mesa -> finalizarSessao(mesa,
+                            evento.aviso() != null ? evento.aviso() : "O mestre encerrou a mesa."));
             return;
         }
 
@@ -311,6 +314,12 @@ public class MesaChatHandler extends TextWebSocketHandler {
             broadcast(mesa, eventoDaMesa(tableId, ChatMessage.Type.PARTICIPANTES), null);
             broadcast(mesa, presenca(mesa, tableId), null);
         }, () -> combateChat.aoJogadorSairSemSessao(evento.mesaId(), evento.userId()));
+    }
+
+    @EventListener
+    public void aoEncerrarSessaoPelaModeracao(SessaoEncerradaPelaModeracaoEvent evento) {
+        gerenciadorMesas.encerrar(evento.mesaId()).ifPresent(mesa -> finalizarSessao(mesa, evento.aviso()));
+        combateChat.esquecerCombatesDaMesa(evento.mesaId());
     }
 
     @TransactionalEventListener(fallbackExecution = true)
