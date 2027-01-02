@@ -20,6 +20,18 @@ export const tableService = {
     });
   },
 
+  cover(tableId: string): Promise<Blob | null> {
+    return apiBlobRequest(`${BASE_PATH}/${tableId}/capa`);
+  },
+
+  saveCover(tableId: string, image: Blob): Promise<void> {
+    return apiRequest<void>(`${BASE_PATH}/${tableId}/capa`, { method: 'PUT', body: image });
+  },
+
+  removeCover(tableId: string): Promise<void> {
+    return apiRequest<void>(`${BASE_PATH}/${tableId}/capa`, { method: 'DELETE' });
+  },
+
   pendingRequestsForMaster(): Promise<JoinRequest[]> {
     return apiRequest<JoinRequest[]>(`${BASE_PATH}/solicitacoes/pendentes`);
   },
