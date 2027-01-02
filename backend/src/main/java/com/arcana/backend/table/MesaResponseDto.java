@@ -17,7 +17,8 @@ public record MesaResponseDto(
         String masterName,
         List<ParticipanteDto> participants,
         List<Long> npcIds,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        LocalDateTime capaAtualizadaEm
 
 ) {
     public record ParticipanteDto(
@@ -29,10 +30,11 @@ public record MesaResponseDto(
     ) {}
 
     public static MesaResponseDto from(Mesa m) {
-        return from(m, Map.of());
+        return from(m, Map.of(), null);
     }
 
-    public static MesaResponseDto from(Mesa m, Map<Long, LocalDateTime> fotosAtualizadasEm) {
+    public static MesaResponseDto from(Mesa m, Map<Long, LocalDateTime> fotosAtualizadasEm,
+                                       LocalDateTime capaAtualizadaEm) {
         List<ParticipanteDto> parts = m.getParticipants() == null ? List.of() :
                 m.getParticipants().stream()
                         .map(p -> new ParticipanteDto(
@@ -52,7 +54,8 @@ public record MesaResponseDto(
                 m.getMasterName(),
                 parts,
                 m.getNpcIds() != null ? m.getNpcIds() : List.of(),
-                m.getCreatedAt()
+                m.getCreatedAt(),
+                capaAtualizadaEm
         );
     }
 }

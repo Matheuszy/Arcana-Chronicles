@@ -26,6 +26,7 @@ import com.arcana.backend.table.model.StatusMesa;
 import com.arcana.backend.table.model.StatusSolicitacao;
 import com.arcana.backend.table.repository.MesaRepository;
 import com.arcana.backend.table.repository.SolicitacaoEntradaRepository;
+import com.arcana.backend.table.service.CapaDaMesaService;
 import com.arcana.backend.table.service.MesaService;
 import com.arcana.backend.table.MesaResponseDto;
 import com.arcana.backend.user.FotoDePerfilAlteradaEvent;
@@ -76,6 +77,9 @@ class MesaServiceTest {
     @Mock
     private FotoDePerfilService fotoDePerfilService;
 
+    @Mock
+    private CapaDaMesaService capaDaMesaService;
+
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 10, 29, 15, 0);
 
     private final List<Object> eventosPublicados = new ArrayList<>();
@@ -87,7 +91,7 @@ class MesaServiceTest {
         Clock relogio = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
         service = new MesaService(mesaRepository, personagemRepository, solicitacaoRepository, relogio,
                 eventosPublicados::add, mesasComSessaoAtiva::contains, rolagemDeFichaRepository,
-                fotoDoPersonagemService, new RegrasDePapel(), fotoDePerfilService);
+                fotoDoPersonagemService, new RegrasDePapel(), fotoDePerfilService, capaDaMesaService);
     }
 
     private SolicitacaoEntrada solicitacaoRecusadaHa(Duration tempoDesdeARecusa) {
