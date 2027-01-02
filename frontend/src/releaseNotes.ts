@@ -15,6 +15,54 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: '1.7.0',
+    capa: 'Livro das Vozes',
+    title: 'Capas, segredos e o balcão da estalagem',
+    date: '2027-01-02',
+    prologue: [
+      'A estalagem ganhou um mural mais bonito, um canto para cochichos e um balcão onde qualquer viajante pode falar com quem cuida da casa.',
+      'Também pregamos na porta as regras da casa, para que todas as mesas sigam boas de jogar. Este livro conta cada novidade.',
+    ],
+    chapters: [
+      {
+        title: 'Capas para as mesas',
+        paragraphs: [
+          'O mestre agora pode dar uma capa à sua mesa, como o pôster de uma aventura. Dá para escolher na hora de abrir a mesa ou depois, pelo próprio card no Mural de missões.',
+          'A capa fica em pé, no formato de um pôster. Escolha qualquer imagem: o Arcana recorta o centro e ajusta o tamanho sozinho. Trocar ou remover a capa é um toque no card.',
+        ],
+      },
+      {
+        title: 'Sussurros entre aventureiros',
+        paragraphs: [
+          'Dentro da mesa, os jogadores ganharam a aba Segredo. É um canal só deles: o mestre não vê a aba, não lê as mensagens e não consegue escrever nela.',
+          'Use para combinar um plano, desconfiar de um NPC ou preparar uma surpresa. O canal funciona até com a mesa pausada e, como o resto do chat, some quando a sessão termina.',
+        ],
+      },
+      {
+        title: 'A régua de todos',
+        paragraphs: [
+          'No volume anterior, a régua da Arena era só sua. Agora ela é compartilhada com todos do combate, ao vivo.',
+          'Cada jogador ganha uma cor ao entrar no combate, e o mestre mede sempre em dourado. A régua dos outros mostra o nome de quem está medindo e a distância, e some quando a pessoa limpa, fecha a Arena ou sai.',
+        ],
+      },
+      {
+        title: 'O balcão da estalagem',
+        paragraphs: [
+          'No menu há um novo lugar: Suporte. Ali você abre um chamado para contar um erro, dar uma sugestão ou denunciar alguém, e conversa com a Equipe Arcana até tudo se resolver.',
+          'Se uma capa de mesa parecer imprópria, toque em Denunciar capa no card. Ela some para todos até a equipe analisar e decidir se fica ou sai.',
+        ],
+      },
+      {
+        title: 'As regras da estalagem',
+        paragraphs: [
+          'As regras de uso do Arcana agora estão escritas: respeito, nada de discriminação, cuidado com a linguagem, nenhum conteúdo impróprio e nada de golpes. Elas ficam em Minha conta, em Regras da estalagem, e também na tela de entrada.',
+          'Um aviso com carinho: a equipe do Arcana cuida para que a estalagem siga acolhedora. Quem desrespeitar as regras pode ter conteúdo removido, mesas encerradas e a conta suspensa ou excluída.',
+        ],
+      },
+    ],
+    epilogue: 'Este é o sétimo volume da estante. Pendure a sua capa, cochiche com os companheiros e boas aventuras.',
+  },
+  {
     version: '1.6.0',
     capa: 'Grimório da Nova Era',
     title: 'As regras de 2024',
