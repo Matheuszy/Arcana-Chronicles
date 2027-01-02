@@ -126,3 +126,11 @@
   100% { opacity: 0.95; transform: scale(1.02); }
 }
 
+
+.login-rules {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--on-surface-muted);
+}
+.login-rules a { color: var(--ember-bright); }

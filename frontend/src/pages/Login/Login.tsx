@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   INVALID_EMAIL_MESSAGE,
   MAX_EMAIL_LENGTH,
@@ -138,6 +138,10 @@ export default function Login() {
               ? 'Abrir o portal'
               : 'Forjar minha conta'}
           </button>
+          <p className="login-rules">
+            {mode === 'login' ? 'Conheça as ' : 'Ao forjar sua conta, você concorda com as '}
+            <Link to="/regras">Regras da estalagem</Link>.
+          </p>
         </form>
       </div>
     </section>

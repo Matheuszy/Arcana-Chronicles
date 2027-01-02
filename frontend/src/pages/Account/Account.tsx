@@ -307,6 +307,18 @@ export default function Account() {
             </div>
           </section>
 
+          <section className="card account-rules" aria-labelledby="accountRules">
+            <h2 id="accountRules">Regras da estalagem</h2>
+            <p className="muted">
+              O que vale no Arcana: respeito, linguagem, conteúdo permitido e como denunciar quem não cumpre.
+            </p>
+            <div>
+              <Link to="/regras" className="btn btn-ghost">
+                Ler as regras de uso
+              </Link>
+            </div>
+          </section>
+
           <section className="card account-friend guild-card" aria-labelledby="accountFriendCode">
             <div className="guild-card-head">
               <span className="guild-crest" aria-hidden="true"><SwordShieldIcon /></span>

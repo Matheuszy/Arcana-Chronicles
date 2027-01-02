@@ -17,6 +17,7 @@ import AccountMerge from './pages/Account/AccountMerge';
 import ReleaseNotesPage from './pages/ReleaseNotes/ReleaseNotes';
 import Support from './pages/Support/Support';
 import Panel from './pages/Panel/Panel';
+import Rules from './pages/Rules/Rules';
 import { useRootAccess } from './hooks/useRootAccess';
 import { useOpenTicketCount } from './hooks/useOpenTicketCount';
 import { ROLE_NAME, otherRole, useRoleSwitch } from './hooks/useRoleSwitch';
@@ -127,6 +128,7 @@ function Shell() {
       <main className="stage">
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/regras" element={<Rules />} />
 
           <Route path="/" element={
             <PrivateRoute><Navigate to="/mesas" replace /></PrivateRoute>
