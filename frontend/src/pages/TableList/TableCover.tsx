@@ -1,9 +1,13 @@
 import { ChangeEvent, useEffect, useState } from 'react';
 import { tableService } from '../../services/tableService';
+import { supportService } from '../../services/supportService';
 import { useConfirm } from '../../components/ui/Confirm';
+import Modal from '../../components/ui/Modal';
+import { useToast } from '../../components/ui/Toast';
 import { cropImage } from '../../utils/shrinkImage';
 
 const COVER_CROP = { width: 800, height: 1200, maxBytes: 800 * 1024 };
+const REPORT_REASON_LIMIT = 500;
 
 export const prepareCover = (file: File) => cropImage(file, COVER_CROP);
 
@@ -11,12 +15,17 @@ interface TableCoverProps {
   tableId: string;
   tableName: string;
   updatedAt?: string | null;
+  hidden?: boolean;
   editable: boolean;
   onChanged: () => void;
 }
 
-export default function TableCover({ tableId, tableName, updatedAt, editable, onChanged }: TableCoverProps) {
+export default function TableCover({ tableId, tableName, updatedAt, hidden, editable, onChanged }: TableCoverProps) {
   const confirm = useConfirm();
+  const { notify } = useToast();
+  const [reporting, setReporting] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportError, setReportError] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,7 +53,7 @@ export default function TableCover({ tableId, tableName, updatedAt, editable, on
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [tableId, updatedAt]);
+  }, [tableId, updatedAt, hidden]);
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -82,6 +91,22 @@ export default function TableCover({ tableId, tableName, updatedAt, editable, on
     }
   };
 
+  const sendReport = async () => {
+    setBusy(true);
+    setReportError(null);
+    try {
+      await supportService.reportCover(tableId, reportReason.trim());
+      setReporting(false);
+      setReportReason('');
+      notify('Denúncia enviada. A capa fica oculta até a equipe analisar.', 'success');
+      onChanged();
+    } catch (e: unknown) {
+      setReportError(e instanceof Error ? e.message : 'Não foi possível enviar a denúncia.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!editable && !url) return null;
 
   return (
@@ -92,6 +117,51 @@ export default function TableCover({ tableId, tableName, updatedAt, editable, on
         </div>
       )}
       {loadFailed && <p className="table-cover-note">Não foi possível carregar a capa.</p>}
+      {editable && hidden && (
+        <p className="table-cover-note table-cover-note--alert" role="status">
+          Esta capa foi denunciada e está oculta para os outros até a equipe analisar.
+        </p>
+      )}
+      {!editable && url && (
+        <button type="button" className="table-cover-report" onClick={() => setReporting(true)}>
+          Denunciar capa
+        </button>
+      )}
+      {reporting && (
+        <Modal
+          title="Denunciar capa"
+          size="sm"
+          onClose={() => !busy && setReporting(false)}
+          footer={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setReporting(false)} disabled={busy}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn-danger" onClick={sendReport} disabled={busy}>
+                {busy ? 'Enviando...' : 'Enviar denúncia'}
+              </button>
+            </>
+          }
+        >
+          <div className="field">
+            <label htmlFor={`coverReport${tableId}`}>O que há de errado com a capa de "{tableName}"? (opcional)</label>
+            <textarea
+              id={`coverReport${tableId}`}
+              rows={3}
+              maxLength={REPORT_REASON_LIMIT}
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              placeholder="Ex.: conteúdo ofensivo, violento, sexual ou discriminatório."
+            />
+          </div>
+          <p className="table-cover-note">A capa some para todos até a equipe decidir se ela fica ou sai.</p>
+          {reportError && (
+            <p className="form-error" role="alert">
+              {reportError}
+            </p>
+          )}
+        </Modal>
+      )}
       {editable && (
         <div className="table-cover-actions">
           <label className={`btn btn-ghost${busy ? ' is-disabled' : ''}`}>

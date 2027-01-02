@@ -30,6 +30,9 @@ public class CapaDaMesa {
     @Column(name = "atualizada_em", nullable = false)
     private LocalDateTime atualizadaEm;
 
+    @Column(name = "oculta_por_denuncia", nullable = false)
+    private boolean ocultaPorDenuncia;
+
     protected CapaDaMesa() {}
 
     public CapaDaMesa(Long mesaId, FormatoDeFoto formato, byte[] conteudo, int larguraPx, int alturaPx,
@@ -45,5 +48,13 @@ public class CapaDaMesa {
         this.larguraPx = larguraPx;
         this.alturaPx = alturaPx;
         this.atualizadaEm = atualizadaEm;
+    }
+
+    public void ocultarPorDenuncia() {
+        this.ocultaPorDenuncia = true;
+    }
+
+    public void liberar() {
+        this.ocultaPorDenuncia = false;
     }
 }

@@ -34,6 +34,7 @@ public class TransferenciaDeConta {
         transferirConvitesDeMesa(contas);
         transferirBloqueios(contas);
         transferirAmizades(contas);
+        transferirSuporte(contas);
         atualizarNomeExibido(contas);
 
         executar(contas, """
@@ -48,6 +49,20 @@ public class TransferenciaDeConta {
                 SET username = :username, password = :senha, papel_ativo = :papelAtivo
                 WHERE id = :destino
                 """);
+    }
+
+    private void transferirSuporte(MapSqlParameterSource contas) {
+        executar(contas, "UPDATE suporte_chamados SET autor_id = :destino WHERE autor_id = :origem");
+        executar(contas, "UPDATE suporte_mensagens SET autor_id = :destino WHERE autor_id = :origem");
+        executar(contas, """
+                DELETE FROM capa_denuncias c
+                WHERE c.denunciante_id = :origem
+                  AND EXISTS (SELECT 1 FROM capa_denuncias d
+                              WHERE d.denunciante_id = :destino
+                                AND d.mesa_id = c.mesa_id
+                                AND d.capa_atualizada_em = c.capa_atualizada_em)
+                """);
+        executar(contas, "UPDATE capa_denuncias SET denunciante_id = :destino WHERE denunciante_id = :origem");
     }
 
     private void transferirMesas(MapSqlParameterSource contas) {

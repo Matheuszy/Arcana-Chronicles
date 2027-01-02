@@ -25,8 +25,8 @@ public class CapaDaMesaController {
     }
 
     @GetMapping
-    public ResponseEntity<byte[]> buscar(@PathVariable Long mesaId) {
-        return CapaDaMesaDto.comoResposta(capaDaMesaService.buscar(mesaId));
+    public ResponseEntity<byte[]> buscar(@PathVariable Long mesaId, @AuthenticationPrincipal Usuario usuario) {
+        return CapaDaMesaDto.comoResposta(capaDaMesaService.buscar(mesaId, usuario));
     }
 
     @PutMapping

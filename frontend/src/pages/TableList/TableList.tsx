@@ -270,6 +270,7 @@ export default function TableList() {
                 tableId={t.id}
                 tableName={t.name}
                 updatedAt={t.capaAtualizadaEm}
+                hidden={t.capaOculta}
                 editable={isOwner(t)}
                 onChanged={refresh}
               />
